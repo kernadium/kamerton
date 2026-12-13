@@ -1,0 +1,1 @@
+{"command":"report","data":null,"errors":[{"code":"BENCH_RESULTS_UNVERIFIED","message":"result bundles failed verification: results/job-fixture/cell-fixture/result-invalid (BENCH_PUBLIC_SCHEMA)"}],"schema":"kamerton.benchmark-command-envelope/v1","status":"error"}

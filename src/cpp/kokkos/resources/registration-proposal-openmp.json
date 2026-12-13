@@ -1,0 +1,216 @@
+{
+  "schema": "kamerton.kokkos-inactive-registration-proposal/v1",
+  "registered": false,
+  "requested_execution": {
+    "engine_id": "cpp_kokkos",
+    "backend_id": "kokkos_openmp",
+    "provider_id": "project_owned_kokkos",
+    "configuration_id": "cpp_kokkos_openmp_cpu_fp32",
+    "target_id": "cpu",
+    "device_id": "openmp_cpu",
+    "master_dtype": "fp32",
+    "compute_dtype": "fp32",
+    "accumulation_dtype": "fp32",
+    "storage_dtype": "fp32",
+    "materialization_permission": "forbid"
+  },
+  "availability": {
+    "capability_predicate_id": "cpp_kokkos_kokkos_openmp_fp32_route_available",
+    "reason_code": "kokkos_openmp_fp32_route_unavailable",
+    "requires": [
+      "selected_kokkos_openmp_context_query",
+      "executed_fp32_store_add_probe",
+      "host_strict_scalar_witness"
+    ],
+    "source_bindings": [
+      {
+        "path": "src/cpp/kokkos/source/backend/runtime_capability.cpp",
+        "symbol": "kamerton::kokkos::engine::detail::query_runtime_capability",
+        "observation": "The same selected Kokkos::OpenMP context allocates, executes, fences, and supplies its ordinal to the host OpenMP query; binary32_type_present requires the executed 1.5 + 0.25 store/add probe to equal 1.75."
+      },
+      {
+        "path": "src/cpp/kokkos/source/backend/device_storage/device_tensor.cpp",
+        "symbol": "kamerton::kokkos::backend::detail::runtime_device_properties(int)",
+        "observation": "Queries the active Kokkos::OpenMP concurrency and host CPU name at runtime; no dtype acceleration or matrix-core predicate is inferred."
+      },
+      {
+        "path": "src/cpp/determinism/source/strict_scalar_math.cpp",
+        "symbol": "kamerton::determinism::strict_scalar_semantics_supported",
+        "observation": "The executing host must satisfy the existing selected strict scalar witness."
+      }
+    ]
+  },
+  "strict_scalar_predicate_proposal": {
+    "registered": false,
+    "provider_route_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos",
+    "predicate_kind": "execution_environment_strict_scalar_semantics",
+    "predicate_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos.execution_environment_strict_scalar_semantics",
+    "evaluation_classification": "runtime_query",
+    "unsupported_reason_code": "strict_scalar_semantics_not_supported",
+    "battery_revision": "strict_scalar_semantics_battery_v1",
+    "fixture_identity": {
+      "source_path": "canonical-reference/tests/fixtures/strict_math/strict-math-kats.json",
+      "schema_version": "kamerton.strict-math-kats.v1"
+    }
+  },
+  "capability_predicate_registration_proposals": [
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos",
+      "dtype": "bf16",
+      "predicate_kind": "route_available",
+      "predicate_id": "cpp_kokkos_kokkos_openmp_bf16_route_available",
+      "evaluation_classification": "runtime_query",
+      "unsupported_reason_code": "kokkos_openmp_bf16_route_unavailable"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos",
+      "dtype": "fp32",
+      "predicate_kind": "route_available",
+      "predicate_id": "cpp_kokkos_kokkos_openmp_fp32_route_available",
+      "evaluation_classification": "runtime_query",
+      "unsupported_reason_code": "kokkos_openmp_fp32_route_unavailable"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos",
+      "dtype": "bf16",
+      "predicate_kind": "library_accelerated",
+      "predicate_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos.bf16.library_accelerated",
+      "evaluation_classification": "compile_target",
+      "unsupported_reason_code": "library_acceleration_not_supported"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos",
+      "dtype": "bf16",
+      "predicate_kind": "native_matrix_core_on_this_device",
+      "predicate_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos.bf16.native_matrix_core_on_this_device",
+      "evaluation_classification": "compile_target",
+      "unsupported_reason_code": "native_matrix_core_not_supported_on_this_device"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos",
+      "dtype": "bf16",
+      "predicate_kind": "type_present",
+      "predicate_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos.bf16.type_present",
+      "evaluation_classification": "runtime_query",
+      "unsupported_reason_code": "dtype_not_present"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos",
+      "dtype": null,
+      "predicate_kind": "execution_environment_strict_scalar_semantics",
+      "predicate_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos.execution_environment_strict_scalar_semantics",
+      "evaluation_classification": "runtime_query",
+      "unsupported_reason_code": "strict_scalar_semantics_not_supported"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos",
+      "dtype": "fp32",
+      "predicate_kind": "library_accelerated",
+      "predicate_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos.fp32.library_accelerated",
+      "evaluation_classification": "compile_target",
+      "unsupported_reason_code": "library_acceleration_not_supported"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos",
+      "dtype": "fp32",
+      "predicate_kind": "native_matrix_core_on_this_device",
+      "predicate_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos.fp32.native_matrix_core_on_this_device",
+      "evaluation_classification": "compile_target",
+      "unsupported_reason_code": "native_matrix_core_not_supported_on_this_device"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos",
+      "dtype": "fp32",
+      "predicate_kind": "type_present",
+      "predicate_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos.fp32.type_present",
+      "evaluation_classification": "runtime_query",
+      "unsupported_reason_code": "dtype_not_present"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos",
+      "dtype": null,
+      "predicate_kind": "target_identity_observed",
+      "predicate_id": "cpp_kokkos.kokkos_openmp.project_owned_kokkos.target_identity_observed",
+      "evaluation_classification": "runtime_query",
+      "unsupported_reason_code": "target_identity_not_observed"
+    }
+  ],
+  "capability_registration_proposal_bindings": {
+    "status": "Prospective only: registered=false remains authoritative for the OpenMP CPU route until explicitly installed in spec registries.",
+    "type_present_bf16": {
+      "source_path": "src/cpp/kokkos/source/backend/runtime_capability.cpp",
+      "symbol": "query_bfloat16",
+      "evaluation": "runtime_query",
+      "basis": "Both actual 16-bit Kokkos::Experimental::bhalf_t RNE store/load/add/store probes must read back the expected words on Kokkos::OpenMP."
+    },
+    "type_present_fp32": {
+      "source_path": "src/cpp/kokkos/source/backend/runtime_capability.cpp",
+      "symbol": "query_runtime_capability",
+      "evaluation": "runtime_query",
+      "basis": "Actual binary32 store/add/readback on Kokkos::OpenMP must equal 1.75."
+    },
+    "library_accelerated_all_dtypes": {
+      "source_path": "src/cpp/kokkos/source/engine/capabilities.cpp",
+      "symbol": "observe_capability_assessment",
+      "evaluation": "compile_target",
+      "basis": "Matrix products widen operands to FP32 and call KokkosBlas::gemm through Kokkos Kernels host BLAS, while both library_accelerated answers remain not_claimed pending an executed acceleration proof."
+    },
+    "native_matrix_core_all_dtypes": {
+      "source_path": "src/cpp/kokkos/source/engine/capabilities.cpp",
+      "symbol": "observe_capability_assessment",
+      "evaluation": "compile_target",
+      "basis": "This source compiles no native matrix-core kernel path on CPU OpenMP; both answers remain not_claimed and instruction_routes is empty."
+    },
+    "target_identity_observed": {
+      "source_path": "src/cpp/kokkos/source/backend/device_storage/device_tensor.cpp",
+      "symbol": "runtime_device_properties",
+      "evaluation": "runtime_query",
+      "basis": "Exact equality against the observed OpenMP CPU target identity openmp_cpu."
+    },
+    "topology": {
+      "source_path": "src/cpp/kokkos/source/backend/runtime_capability.cpp",
+      "symbol": "query_runtime_capability",
+      "basis": "All nine hardware topology slots (compute_unit_count, wave_width, shared_memory_size, and the six cache hierarchy slots) remain not_exposed on OpenMP; active Kokkos::OpenMP().concurrency() is recorded strictly as runtime configuration evidence in runtime_device.openmp_concurrency."
+    },
+    "caller_variables": {
+      "status": "Prospective only; active exclusively when KAMERTON_KOKKOS_EXECUTION_SPACE=OpenMP.",
+      "variables": [
+        {
+          "name": "KAMERTON_KOKKOS_OPENMP_ROOT",
+          "role": "Kokkos 5.3.1 OpenMP installation prefix preferred over Kokkos_ROOT so a HIP-first Kokkos_ROOT list does not shadow the OpenMP package; falls back to Kokkos_ROOT when unset and fails closed without fallback if invalid or HIP-enabled."
+        },
+        {
+          "name": "KAMERTON_KOKKOS_KERNELS_OPENMP_ROOT",
+          "role": "Kokkos Kernels 5.3.0 OpenMP installation prefix preferred over KokkosKernels_ROOT when set; falls back to KokkosKernels_ROOT when unset and fails closed without fallback if invalid."
+        }
+      ]
+    }
+  },
+  "additional_requested_execution_proposals": [
+    {
+      "registered": false,
+      "requested_execution": {
+        "engine_id": "cpp_kokkos",
+        "backend_id": "kokkos_openmp",
+        "provider_id": "project_owned_kokkos",
+        "configuration_id": "cpp_kokkos_openmp_cpu_bf16",
+        "target_id": "cpu",
+        "device_id": "openmp_cpu",
+        "master_dtype": "fp32",
+        "compute_dtype": "bf16",
+        "accumulation_dtype": "fp32",
+        "storage_dtype": "bf16",
+        "materialization_permission": "forbid"
+      },
+      "availability": {
+        "capability_predicate_id": "cpp_kokkos_kokkos_openmp_bf16_route_available",
+        "reason_code": "kokkos_openmp_bf16_route_unavailable",
+        "requires": [
+          "selected_kokkos_openmp_context_query",
+          "executed_uint16_bf16_even_odd_rne_store_add_probe",
+          "host_strict_scalar_witness"
+        ]
+      }
+    }
+  ]
+}

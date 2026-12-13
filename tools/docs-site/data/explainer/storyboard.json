@@ -1,0 +1,3813 @@
+{
+ "schema": "kamerton.docs-explainer-storyboard/v3",
+ "trace": "trace.json",
+ "narration": "narration.json",
+ "glossary": "glossary.json",
+ "about": {
+  "purpose": "The script for the explainer videos: every step the player plays, in order, per track, with the trace values each step shows. The words live in narration.json (per track); names and colours in glossary.json; every number in trace.json.",
+  "ids": "Step ids are the ids the player uses (deep links #step-<id>, transcript data-sid, narration and audio lookup): letters, digits and dashes only, unique within a page.",
+  "tracks": "Two tracks share one player. 'guided' (the default) is for a curious beginner: one idea per step, build-up before the whole, recaps, full names. 'expert' is the dense version. A step with \"tracks\" plays only in those tracks; a step without the field plays in both.",
+  "videos": "'inference' and 'training' are the two pages. 'optim.<optimizer>' is the training page's update chapter for one optimizer (the selector swaps it; AdamW is the default) and 'optim.race' the loss race that follows; they mirror the narration groups. 'part_of' names the page.",
+  "pointers": "values, keyframes and narration placeholders are JSON Pointers (RFC 6901) into trace.json.",
+  "placeholders": "A narration placeholder {{/json/pointer|n}} is replaced by that trace number with n decimal places. Narration never types in a number that is not in trace.json, except fixed hyperparameters and coefficients named in the text.",
+  "mode_toggle": "Pointers under /inference/fp32 and /training/fp32 have the same structure under /inference/bf16 and /training/bf16; a precision toggle swaps that one segment. Optimizer runs are FP32 only.",
+  "interpolation": "Animations may tween between two recorded values for presentation. Only keyframe values are real states; a tweened frame is never captioned, labelled or tooltipped as a real network or optimizer state. Steps that tween say so in interpolation_note.",
+  "durations": "duration_ms is a suggestion at playback rate 1; the player makes a step last the longer of its animation and its narration, plus a hold. hold_ms marks a key result to dwell on; playback_rate > 1 marks a step meant to run quicker.",
+  "comparisons": "Steps that show Adam or SGD with momentum carry a badge saying they are educational comparisons. AdamW and Muon (muon_hybrid32) come from the canonical reference; Muon is an optional optimizer under OPT-STATE-001, implemented in the canonical reference and the .NET educational engine.",
+  "visual": "visual is a one-line description of what the step shows; the scenes implement it.",
+  "concepts": "The knowledge map: every idea the videos teach has an id in \"concepts\", with how each track says it. Every step lists the ids it teaches (\"concepts\"); every id appears in both tracks (tests/explainer/check_trace.py checks parity).",
+  "compare_with": "Each step lists the step or steps of the other track that teach the same moment (\"compare_with\"). A step that plays in both tracks lists itself. Links between track-only steps go both ways. Every number a Guided step shows (its values and its narration's placeholders) also appears in its mapped Expert steps.",
+  "bridge": "Each chapter ends with a quiet bridge card: Guided \"The same ideas, written as maths\" linking to the chapter's Expert steps; Expert \"The same ideas, in plain words\" linking to the Guided steps. The transcript repeats it.",
+  "focus": "A step may name its camera focus (\"focus\": a CSS selector of the scene elements the step is about)."
+ },
+ "tracks": {
+  "guided": {
+   "label": "Guided",
+   "default": true,
+   "for": "a curious beginner: full names instead of symbols, one idea per step, a you-are-here map and a colour legend"
+  },
+  "expert": {
+   "label": "Expert",
+   "default": false,
+   "for": "the dense version with standard symbols; every symbol has a hover label and the legend lists them"
+  }
+ },
+ "actions": {
+  "appear": "draw the element (path drawing or fade in)",
+  "morph": "transform one recorded value or shape into the next recorded one (tweened frames are presentation only)",
+  "zoom": "move the camera into or out of a region",
+  "flow": "pulse particles along the connectors to show data moving (reverse direction for the backward pass)",
+  "highlight": "dim everything else and emphasise the named values",
+  "count_up": "roll a number from 0 (or its previous recorded value) to the recorded value, ending exactly on it; the rolling digits are presentation only, never labelled or tooltipped as values"
+ },
+ "regions": {
+  "network": {
+   "label": "Whole network",
+   "contains": "input, input projection, block 1, final RMSNorm, output projection, loss"
+  },
+  "input": {
+   "label": "Input and input projection",
+   "contains": "the input row, the input projection, the hidden values"
+  },
+  "input_projection": {
+   "label": "Input projection",
+   "contains": "W_in and the residual stream h0"
+  },
+  "block0": {
+   "label": "Block 1",
+   "contains": "RMSNorm, up and gate projections, SwiGLU, down projection, residual add"
+  },
+  "block0.rmsnorm": {
+   "label": "RMSNorm (block 1)",
+   "contains": "squares, mean, epsilon, square root, inverse RMS, gain"
+  },
+  "block0.dot_product": {
+   "label": "One neuron's dot product",
+   "contains": "two inputs, two weights, two products, their sum"
+  },
+  "block0.swiglu": {
+   "label": "SwiGLU",
+   "contains": "sigmoid curve, SiLU, the product with the up value"
+  },
+  "block0.down_projection": {
+   "label": "Down projection",
+   "contains": "W_down and the correction delta"
+  },
+  "block0.residual_add": {
+   "label": "Residual add",
+   "contains": "skip path, correction, next residual stream"
+  },
+  "final_rmsnorm": {
+   "label": "Final RMSNorm",
+   "contains": "the final normalization"
+  },
+  "output_projection": {
+   "label": "Output projection",
+   "contains": "W_out, b_out, predictions"
+  },
+  "output": {
+   "label": "Predictions",
+   "contains": "p for both rows"
+  },
+  "loss": {
+   "label": "Loss",
+   "contains": "predictions, targets, misses, squares, mean"
+  },
+  "backward": {
+   "label": "Backward pass",
+   "contains": "the network with gradients flowing in reverse"
+  },
+  "backward.output_projection": {
+   "label": "Output head gradients",
+   "contains": "dW_out, db_out"
+  },
+  "backward.block0.down_projection": {
+   "label": "One weight's gradient",
+   "contains": "W_down[1,1], its two contributions and their sum"
+  },
+  "optimizer": {
+   "label": "Optimizer",
+   "contains": "the optimizer selector and the weight being updated"
+  },
+  "optimizer.zoom": {
+   "label": "One weight's update",
+   "contains": "the update arithmetic for W_down[1,1]"
+  },
+  "optimizer.newton_schulz": {
+   "label": "Muon",
+   "contains": "the variant card, the gradient, momentum and look-ahead tables, the unit circle and its ellipse through each Newton-Schulz iterate, the stretch bars and the band, the weights"
+  },
+  "loss_chart": {
+   "label": "Loss over steps",
+   "contains": "the recorded losses per optimizer: the start plus one after every step"
+  },
+  "input_projection.dot_product": {
+   "label": "Input projection, up close",
+   "contains": "the input row, the table of input weights, products, the hidden values"
+  },
+  "input_projection.product": {
+   "label": "One input times one weight",
+   "contains": "one input, one weight, their product"
+  },
+  "block0.projections": {
+   "label": "Up and gate projections",
+   "contains": "normalised values, up and gate weights, products, up and gate values"
+  },
+  "optimizer.cast": {
+   "label": "Three weights",
+   "contains": "three real weights: weight, gradient, the optimizer's memories, the step on a number line"
+  },
+  "optimizer.lens": {
+   "label": "Weight decay up close",
+   "contains": "one weight before and after the decay, magnified"
+  },
+  "optimizer.board": {
+   "label": "Every parameter",
+   "contains": "all twenty-six parameters before and after the step, and the loss"
+  },
+  "story.card": "the story card: the two made-up evenings",
+  "units.nodes": "neuron view of the input projection: inputs left, linear units right",
+  "gated.nodes": "neuron view of the gated hidden neurons, with the shortcut band",
+  "down.nodes": "neuron view of the down recombination, with the shortcut band",
+  "out.nodes": "neuron view of the output linear units and bias",
+  "learning.data": "the learning chapter: dataset and cards",
+  "learning.maps": "the learning chapter: before and after maps of predicted sleepiness"
+ },
+ "zoom_targets": {
+  "input_projection": {
+   "step": "/inference/fp32/steps/input_projection",
+   "row": 0,
+   "neuron": 0
+  },
+  "dot_product": {
+   "step": "/inference/fp32/steps/block0.up_projection",
+   "row": 0,
+   "neuron": 0
+  },
+  "gradient": {
+   "parameter": "blocks.00000000.down_projection.weight",
+   "element": [
+    0,
+    0
+   ]
+  },
+  "update": {
+   "parameters": [
+    "input_projection.weight",
+    "blocks.00000000.up_projection.weight",
+    "output_projection.bias"
+   ],
+   "elements": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     0
+    ],
+    [
+     0
+    ]
+   ],
+   "detail_step": 1
+  },
+  "newton_schulz": {
+   "parameter": "blocks.00000000.up_projection.weight",
+   "optimizer_step": 1
+  }
+ },
+ "optimizer_selector": {
+  "default": "adamw",
+  "options": [
+   {
+    "id": "adamw",
+    "label": "AdamW (ours)",
+    "provenance": "canonical-reference",
+    "trace": "/optimizers/adamw"
+   },
+   {
+    "id": "adam",
+    "label": "Adam (educational comparison)",
+    "provenance": "derived-comparison",
+    "trace": "/optimizers/adam"
+   },
+   {
+    "id": "sgd_momentum",
+    "label": "SGD with momentum (educational comparison)",
+    "provenance": "derived-comparison",
+    "trace": "/optimizers/sgd_momentum"
+   },
+   {
+    "id": "muon",
+    "label": "Muon (canonical optional variant)",
+    "provenance": "canonical-reference",
+    "trace": "/optimizers/muon"
+   }
+  ]
+ },
+ "videos": {
+  "inference": {
+   "title": "Should I watch a film tonight? How the network computes two scores",
+   "mode": "fp32",
+   "chapters": [
+    {
+     "id": "intro",
+     "title": "The question",
+     "steps": [
+      {
+       "id": "title",
+       "camera": {
+        "region": "network",
+        "zoom": "out"
+       },
+       "action": "appear",
+       "duration_ms": 4500,
+       "values": [
+        "/network/configuration/parameter_count",
+        "/network/parameter_order"
+       ],
+       "visual": "The whole network: six boxes from input to prediction, drawn left to right.",
+       "concepts": [
+        "story-question"
+       ],
+       "compare_with": [
+        "title"
+       ]
+      },
+      {
+       "id": "g-story",
+       "camera": {
+        "region": "story.card"
+       },
+       "action": "appear",
+       "duration_ms": 5200,
+       "values": [
+        "/inference/fp32/steps/input/values/input/value/0/0",
+        "/inference/fp32/steps/input/values/input/value/0/1",
+        "/inference/fp32/steps/input/values/input/value/1/0",
+        "/inference/fp32/steps/input/values/input/value/1/1"
+       ],
+       "visual": "Two evening cards, left to right, marked \"made-up examples\": film rated 7/10 (0.7), tiredness 0.2; film rated 9/10 (0.9), tiredness 0.8.",
+       "focus": ".xs-story",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "story-question",
+        "fictional-examples"
+       ],
+       "compare_with": [
+        "story"
+       ]
+      },
+      {
+       "id": "g-features",
+       "camera": {
+        "region": "input"
+       },
+       "action": "highlight",
+       "duration_ms": 4200,
+       "values": [
+        "/inference/fp32/steps/input/values/input/value/0/0",
+        "/inference/fp32/steps/input/values/input/value/0/1"
+       ],
+       "visual": "Evening 1's two numbers become two input nodes on the left of the network diagram, labelled film rating and tiredness.",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "input-features"
+       ],
+       "compare_with": [
+        "input"
+       ]
+      },
+      {
+       "id": "g-scores",
+       "camera": {
+        "region": "output"
+       },
+       "action": "highlight",
+       "duration_ms": 4200,
+       "values": [],
+       "visual": "The two output nodes on the right are labelled enjoyment score and sleepiness score, each with a 0-to-1 target scale; no values yet.",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "output-scores"
+       ],
+       "compare_with": [
+        "story"
+       ]
+      },
+      {
+       "id": "g-interaction",
+       "camera": {
+        "region": "story.card"
+       },
+       "action": "appear",
+       "duration_ms": 6000,
+       "values": [
+        "/inference/fp32/steps/input/values/input/value/1/0",
+        "/inference/fp32/steps/input/values/input/value/1/1"
+       ],
+       "visual": "Evening 2's card: brilliant film, quite tired, yet low sleepiness. A plain-words note: \"the effect of tiredness depends on the film\".",
+       "hold_ms": 1500,
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "interaction"
+       ],
+       "compare_with": [
+        "story"
+       ]
+      },
+      {
+       "id": "story",
+       "camera": {
+        "region": "story.card"
+       },
+       "action": "appear",
+       "duration_ms": 6500,
+       "values": [
+        "/inference/fp32/steps/input/values/input/value/0/0",
+        "/inference/fp32/steps/input/values/input/value/0/1",
+        "/inference/fp32/steps/input/values/input/value/1/0",
+        "/inference/fp32/steps/input/values/input/value/1/1"
+       ],
+       "visual": "Expert card: the batch matrix of the two fictional evenings, the targets' names and scale, and the note \"regression outputs under MSE; the targets contain an interaction\".",
+       "tracks": [
+        "expert"
+       ],
+       "concepts": [
+        "story-question",
+        "fictional-examples",
+        "output-scores",
+        "interaction"
+       ],
+       "compare_with": [
+        "g-story",
+        "g-scores",
+        "g-interaction"
+       ]
+      },
+      {
+       "id": "input",
+       "tracks": [
+        "expert"
+       ],
+       "camera": {
+        "region": "input"
+       },
+       "action": "flow",
+       "duration_ms": 4500,
+       "values": [
+        "/inference/fp32/steps/input/values/input/value/0",
+        "/inference/fp32/steps/input_projection/values/weight/value",
+        "/inference/fp32/steps/input_projection/values/residual_stream/value/0",
+        "/inference/fp32/steps/input/values/input/value/0/0",
+        "/inference/fp32/steps/input/values/input/value/0/1"
+       ],
+       "visual": "The input row flows into the input projection and the hidden values come out.",
+       "concepts": [
+        "input-features",
+        "batch"
+       ],
+       "compare_with": [
+        "g-features"
+       ]
+      }
+     ],
+     "bridge": {
+      "guided": {
+       "text": "The same ideas, written as maths",
+       "to": [
+        "title",
+        "story",
+        "input"
+       ]
+      },
+      "expert": {
+       "text": "The same ideas, in plain words",
+       "to": [
+        "title",
+        "g-story",
+        "g-features",
+        "g-scores",
+        "g-interaction"
+       ]
+      }
+     }
+    },
+    {
+     "id": "units",
+     "title": "Neurons: weigh and add",
+     "steps": [
+      {
+       "id": "g-units",
+       "camera": {
+        "region": "units.nodes"
+       },
+       "action": "zoom",
+       "duration_ms": 4800,
+       "values": [
+        "/inference/fp32/steps/input_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/input_projection/values/weight/value/0/1",
+        "/inference/fp32/steps/input_projection/values/weight/value/1/0",
+        "/inference/fp32/steps/input_projection/values/weight/value/1/1"
+       ],
+       "visual": "Neuron view, left to right: two input nodes, two neuron nodes; four lines from inputs to neurons, each labelled with its weight. The shortcut is not part of this layer.",
+       "focus": ".xs-units",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "weights",
+        "neuron-weighted-sum"
+       ],
+       "compare_with": [
+        "units"
+       ]
+      },
+      {
+       "id": "g-unit1",
+       "camera": {
+        "region": "units.nodes"
+       },
+       "action": "count_up",
+       "duration_ms": 5200,
+       "values": [
+        "/inference/fp32/steps/input/values/input/value/0/0",
+        "/inference/fp32/steps/input/values/input/value/0/1",
+        "/inference/fp32/steps/input_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/input_projection/values/weight/value/0/1",
+        "/inference/fp32/steps/input_projection/values/terms/value/0/0/0",
+        "/inference/fp32/steps/input_projection/values/terms/value/0/0/1"
+       ],
+       "visual": "The first neuron's two incoming lines light up; each shows input times weight and its product.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "key_result": true,
+       "hold_ms": 1600,
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "neuron-weighted-sum"
+       ],
+       "compare_with": [
+        "units"
+       ]
+      },
+      {
+       "id": "g-unit1-sum",
+       "camera": {
+        "region": "units.nodes"
+       },
+       "action": "count_up",
+       "duration_ms": 4200,
+       "values": [
+        "/inference/fp32/steps/input_projection/values/terms/value/0/0/0",
+        "/inference/fp32/steps/input_projection/values/terms/value/0/0/1",
+        "/inference/fp32/steps/input_projection/values/residual_stream/value/0/0"
+       ],
+       "visual": "The two products flow into the first neuron node and add up to its output.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "key_result": true,
+       "hold_ms": 1400,
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "neuron-weighted-sum",
+        "linear-unit"
+       ],
+       "compare_with": [
+        "units"
+       ]
+      },
+      {
+       "id": "g-unit2",
+       "camera": {
+        "region": "units.nodes"
+       },
+       "action": "count_up",
+       "duration_ms": 4800,
+       "values": [
+        "/inference/fp32/steps/input_projection/values/terms/value/0/1/0",
+        "/inference/fp32/steps/input_projection/values/terms/value/0/1/1",
+        "/inference/fp32/steps/input_projection/values/residual_stream/value/0/1"
+       ],
+       "visual": "The second neuron does the same; both outputs become the running values, drawn as a band leaving to the right.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "neuron-weighted-sum",
+        "residual-stream"
+       ],
+       "compare_with": [
+        "units"
+       ]
+      },
+      {
+       "id": "g-units-matrix",
+       "camera": {
+        "region": "input_projection.dot_product"
+       },
+       "action": "morph",
+       "duration_ms": 5000,
+       "values": [
+        "/inference/fp32/steps/input/values/input/value/0/0",
+        "/inference/fp32/steps/input/values/input/value/0/1",
+        "/inference/fp32/steps/input_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/input_projection/values/weight/value/0/1",
+        "/inference/fp32/steps/input_projection/values/weight/value/1/0",
+        "/inference/fp32/steps/input_projection/values/weight/value/1/1",
+        "/inference/fp32/steps/input_projection/values/residual_stream/value/0/0",
+        "/inference/fp32/steps/input_projection/values/residual_stream/value/0/1"
+       ],
+       "visual": "The node view folds into the matrix view: the weight table, one row per neuron, times the input gives both outputs at once.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "matrix-at-once"
+       ],
+       "compare_with": [
+        "units"
+       ]
+      },
+      {
+       "id": "units",
+       "camera": {
+        "region": "input_projection.dot_product"
+       },
+       "action": "count_up",
+       "duration_ms": 6000,
+       "values": [
+        "/inference/fp32/steps/input/values/input/value/0/0",
+        "/inference/fp32/steps/input/values/input/value/0/1",
+        "/inference/fp32/steps/input_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/input_projection/values/weight/value/0/1",
+        "/inference/fp32/steps/input_projection/values/weight/value/1/0",
+        "/inference/fp32/steps/input_projection/values/weight/value/1/1",
+        "/inference/fp32/steps/input_projection/values/terms/value/0/0/0",
+        "/inference/fp32/steps/input_projection/values/terms/value/0/0/1",
+        "/inference/fp32/steps/input_projection/values/residual_stream/value/0/0",
+        "/inference/fp32/steps/input_projection/values/residual_stream/value/0/1",
+        "/inference/fp32/steps/input_projection/values/terms/value/0/1/0",
+        "/inference/fp32/steps/input_projection/values/terms/value/0/1/1"
+       ],
+       "visual": "Expert: the neuron view with symbols beside the matrix product h = x W_in^T; the first unit's dot product is spelled out.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "tracks": [
+        "expert"
+       ],
+       "concepts": [
+        "weights",
+        "neuron-weighted-sum",
+        "linear-unit",
+        "matrix-at-once",
+        "residual-stream"
+       ],
+       "compare_with": [
+        "g-units",
+        "g-unit1",
+        "g-unit1-sum",
+        "g-unit2",
+        "g-units-matrix"
+       ]
+      }
+     ],
+     "bridge": {
+      "guided": {
+       "text": "The same ideas, written as maths",
+       "to": [
+        "units"
+       ]
+      },
+      "expert": {
+       "text": "The same ideas, in plain words",
+       "to": [
+        "g-units",
+        "g-unit1",
+        "g-unit1-sum",
+        "g-unit2",
+        "g-units-matrix"
+       ]
+      }
+     }
+    },
+    {
+     "id": "rms",
+     "title": "Even out the size (RMSNorm)",
+     "steps": [
+      {
+       "id": "block",
+       "camera": {
+        "region": "block0",
+        "zoom": "in"
+       },
+       "action": "zoom",
+       "duration_ms": 3000,
+       "values": [
+        "/inference/fp32/steps/block0.rmsnorm/values/residual_stream/value/0"
+       ],
+       "visual": "Zoom into the block: the skip road above, the transform road through four boxes below, and the plus at the end.",
+       "concepts": [
+        "block-two-roads",
+        "residual-stream"
+       ],
+       "compare_with": [
+        "block"
+       ]
+      },
+      {
+       "id": "g-block-roads",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "block0"
+       },
+       "action": "highlight",
+       "duration_ms": 4000,
+       "values": [
+        "/inference/fp32/steps/block0.rmsnorm/values/residual_stream/value/0"
+       ],
+       "visual": "The skip road glows first, then the transform road box by box, then the plus where they meet.",
+       "concepts": [
+        "block-two-roads"
+       ],
+       "compare_with": [
+        "block"
+       ]
+      },
+      {
+       "id": "rms-intro",
+       "camera": {
+        "region": "block0.rmsnorm",
+        "zoom": "in"
+       },
+       "action": "zoom",
+       "duration_ms": 3500,
+       "values": [
+        "/inference/fp32/steps/block0.rmsnorm/values/residual_stream/value/0",
+        "/inference/fp32/steps/input_projection/values/residual_stream/value/0/0",
+        "/inference/fp32/steps/input_projection/values/residual_stream/value/0/1"
+       ],
+       "visual": "Inside the first box: the two hidden values as cells and as bars on a number line.",
+       "concepts": [
+        "normalize-size"
+       ],
+       "compare_with": [
+        "rms-intro"
+       ]
+      },
+      {
+       "id": "rms-square",
+       "camera": {
+        "region": "block0.rmsnorm"
+       },
+       "action": "count_up",
+       "duration_ms": 3500,
+       "values": [
+        "/inference/fp32/steps/block0.rmsnorm/values/squares/value/0",
+        "/inference/fp32/steps/block0.rmsnorm/values/squares/value/0/0",
+        "/inference/fp32/steps/block0.rmsnorm/values/squares/value/0/1"
+       ],
+       "visual": "Each bar grows into a square whose area is the value squared.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "normalize-size"
+       ],
+       "compare_with": [
+        "rms-square"
+       ]
+      },
+      {
+       "id": "rms-mean",
+       "camera": {
+        "region": "block0.rmsnorm"
+       },
+       "action": "count_up",
+       "duration_ms": 3000,
+       "values": [
+        "/inference/fp32/steps/block0.rmsnorm/values/mean_square/value/0",
+        "/inference/fp32/steps/block0.rmsnorm/values/square_sum/value/0"
+       ],
+       "visual": "The two squares merge into one square of the average area.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "normalize-size"
+       ],
+       "compare_with": [
+        "rms-mean"
+       ]
+      },
+      {
+       "id": "rms-root",
+       "camera": {
+        "region": "block0.rmsnorm"
+       },
+       "action": "morph",
+       "duration_ms": 3500,
+       "values": [
+        "/inference/fp32/steps/block0.rmsnorm/values/inverse_root_mean_square/value/0",
+        "/inference/fp32/steps/block0.rmsnorm/values/rms_epsilon/value",
+        "/inference/fp32/steps/block0.rmsnorm/values/root_argument/value/0",
+        "/inference/fp32/steps/block0.rmsnorm/values/root_mean_square/value/0"
+       ],
+       "visual": "The side of that square is the typical size; the scale factor (one over it) appears.",
+       "key_result": true,
+       "hold_ms": 2000,
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "normalize-size",
+        "normalization-epsilon"
+       ],
+       "compare_with": [
+        "rms-root"
+       ]
+      },
+      {
+       "id": "rms-scale",
+       "camera": {
+        "region": "block0.rmsnorm"
+       },
+       "action": "morph",
+       "duration_ms": 4500,
+       "values": [
+        "/inference/fp32/steps/block0.rmsnorm/values/inverse_root_mean_square/value/0",
+        "/inference/fp32/steps/block0.rmsnorm/values/normalized/value/0",
+        "/inference/fp32/steps/block0.rmsnorm/values/normalized/value/0/0",
+        "/inference/fp32/steps/block0.rmsnorm/values/normalized/value/0/1",
+        "/inference/fp32/steps/block0.rmsnorm/values/scale/value",
+        "/inference/fp32/steps/block0.rmsnorm/values/scale/value/0"
+       ],
+       "visual": "Both bars stretch by the scale factor; the cells roll to the normalised values; the learned gain of 1 is noted.",
+       "key_result": true,
+       "hold_ms": 2000,
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "normalize-size",
+        "normalization-gain"
+       ],
+       "compare_with": [
+        "rms-scale"
+       ]
+      },
+      {
+       "id": "g-rms-recap",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "block0.rmsnorm"
+       },
+       "action": "highlight",
+       "duration_ms": 3500,
+       "values": [
+        "/inference/fp32/steps/block0.rmsnorm/values/normalized/value/0"
+       ],
+       "visual": "The evened-out bars step back behind a short \"So far\" card.",
+       "concepts": [
+        "normalize-size"
+       ],
+       "compare_with": [
+        "rms-scale"
+       ]
+      }
+     ],
+     "bridge": {
+      "guided": {
+       "text": "The same ideas, written as maths",
+       "to": [
+        "block",
+        "rms-intro",
+        "rms-square",
+        "rms-mean",
+        "rms-root",
+        "rms-scale"
+       ]
+      },
+      "expert": {
+       "text": "The same ideas, in plain words",
+       "to": [
+        "block",
+        "g-block-roads",
+        "rms-intro",
+        "rms-square",
+        "rms-mean",
+        "rms-root",
+        "rms-scale",
+        "g-rms-recap"
+       ]
+      }
+     }
+    },
+    {
+     "id": "gated",
+     "title": "Gated hidden neurons (SwiGLU)",
+     "steps": [
+      {
+       "id": "g-gated",
+       "camera": {
+        "region": "gated.nodes"
+       },
+       "action": "zoom",
+       "duration_ms": 5200,
+       "values": [
+        "/inference/fp32/steps/block0.up_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/block0.up_projection/values/weight/value/0/1",
+        "/inference/fp32/steps/block0.gate_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/block0.gate_projection/values/weight/value/0/1",
+        "/inference/fp32/steps/block0.up_projection/values/weight/value/1/0",
+        "/inference/fp32/steps/block0.up_projection/values/weight/value/1/1",
+        "/inference/fp32/steps/block0.gate_projection/values/weight/value/1/0",
+        "/inference/fp32/steps/block0.gate_projection/values/weight/value/1/1"
+       ],
+       "visual": "Neuron view: two evened-out value nodes on the left, two gated hidden neurons on the right, each with an up port and a gate port; up lines and gate lines labelled with their weights. The shortcut band runs above, around the block.",
+       "focus": ".xs-gated",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "gated-hidden-neuron"
+       ],
+       "compare_with": [
+        "proj-intro"
+       ]
+      },
+      {
+       "id": "g-gated-up",
+       "camera": {
+        "region": "gated.nodes"
+       },
+       "action": "count_up",
+       "duration_ms": 4800,
+       "values": [
+        "/inference/fp32/steps/block0.rmsnorm/values/normalized/value/0/0",
+        "/inference/fp32/steps/block0.rmsnorm/values/normalized/value/0/1",
+        "/inference/fp32/steps/block0.up_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/block0.up_projection/values/weight/value/0/1",
+        "/inference/fp32/steps/block0.up_projection/values/terms/value/0/0/0",
+        "/inference/fp32/steps/block0.up_projection/values/terms/value/0/0/1",
+        "/inference/fp32/steps/block0.up_projection/values/up_projection/value/0/0"
+       ],
+       "visual": "The first neuron's up lines light up; their products add up at its up port.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "gated-hidden-neuron",
+        "neuron-weighted-sum"
+       ],
+       "compare_with": [
+        "proj-dot"
+       ]
+      },
+      {
+       "id": "g-gated-gate",
+       "camera": {
+        "region": "gated.nodes"
+       },
+       "action": "count_up",
+       "duration_ms": 4200,
+       "values": [
+        "/inference/fp32/steps/block0.gate_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/block0.gate_projection/values/weight/value/0/1",
+        "/inference/fp32/steps/block0.gate_projection/values/gate_projection/value/0/0",
+        "/inference/fp32/steps/block0.up_projection/values/up_projection/value/0/1",
+        "/inference/fp32/steps/block0.gate_projection/values/gate_projection/value/0/1"
+       ],
+       "visual": "Its gate lines light up and add up at its gate port; then the second neuron fills its up and gate values the same way, in fast-forward.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "gated-hidden-neuron"
+       ],
+       "compare_with": [
+        "proj-ff"
+       ]
+      },
+      {
+       "id": "proj-intro",
+       "camera": {
+        "region": "block0.projections",
+        "zoom": "in"
+       },
+       "action": "zoom",
+       "duration_ms": 3500,
+       "values": [
+        "/inference/fp32/steps/block0.rmsnorm/values/normalized/value/0",
+        "/inference/fp32/steps/block0.up_projection/values/weight/value",
+        "/inference/fp32/steps/block0.gate_projection/values/gate_projection/value/0/0",
+        "/inference/fp32/steps/block0.gate_projection/values/gate_projection/value/0/1",
+        "/inference/fp32/steps/block0.gate_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/block0.gate_projection/values/weight/value/0/1",
+        "/inference/fp32/steps/block0.gate_projection/values/weight/value/1/0",
+        "/inference/fp32/steps/block0.gate_projection/values/weight/value/1/1",
+        "/inference/fp32/steps/block0.rmsnorm/values/normalized/value/0/0",
+        "/inference/fp32/steps/block0.rmsnorm/values/normalized/value/0/1",
+        "/inference/fp32/steps/block0.up_projection/values/up_projection/value/0/0",
+        "/inference/fp32/steps/block0.up_projection/values/up_projection/value/0/1",
+        "/inference/fp32/steps/block0.up_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/block0.up_projection/values/weight/value/0/1",
+        "/inference/fp32/steps/block0.up_projection/values/weight/value/1/0",
+        "/inference/fp32/steps/block0.up_projection/values/weight/value/1/1"
+       ],
+       "visual": "The next box: the normalised values on top, the up weights below (one row per neuron), empty up values on the right.",
+       "tracks": [
+        "expert"
+       ],
+       "concepts": [
+        "gated-hidden-neuron",
+        "matrix-at-once"
+       ],
+       "compare_with": [
+        "g-gated",
+        "g-gated-matrix"
+       ]
+      },
+      {
+       "id": "proj-dot",
+       "camera": {
+        "region": "block0.projections"
+       },
+       "action": "count_up",
+       "duration_ms": 4500,
+       "values": [
+        "/inference/fp32/steps/block0.up_projection/values/terms/value/0/0",
+        "/inference/fp32/steps/block0.up_projection/values/up_projection_pre_round/value/0/0",
+        "/inference/fp32/steps/block0.up_projection/values/up_projection/value/0/0",
+        "/inference/fp32/steps/block0.rmsnorm/values/normalized/value/0/0",
+        "/inference/fp32/steps/block0.rmsnorm/values/normalized/value/0/1",
+        "/inference/fp32/steps/block0.up_projection/values/terms/value/0/0/0",
+        "/inference/fp32/steps/block0.up_projection/values/terms/value/0/0/1",
+        "/inference/fp32/steps/block0.up_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/block0.up_projection/values/weight/value/0/1"
+       ],
+       "visual": "The first weight row slides up over the normalised values, the two products pop out and fly into the first up value.",
+       "key_result": true,
+       "hold_ms": 2000,
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "tracks": [
+        "expert"
+       ],
+       "concepts": [
+        "neuron-weighted-sum"
+       ],
+       "compare_with": [
+        "g-gated-up"
+       ]
+      },
+      {
+       "id": "proj-ff",
+       "tracks": [
+        "expert"
+       ],
+       "camera": {
+        "region": "block0.projections"
+       },
+       "action": "flow",
+       "duration_ms": 3000,
+       "values": [
+        "/inference/fp32/steps/block0.up_projection/values/up_projection/value/0",
+        "/inference/fp32/steps/block0.gate_projection/values/gate_projection/value/0",
+        "/inference/fp32/steps/block0.gate_projection/values/gate_projection/value/0/0",
+        "/inference/fp32/steps/block0.gate_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/block0.gate_projection/values/weight/value/0/1"
+       ],
+       "visual": "The second up value, then both gate values, in fast-forward.",
+       "playback_rate": 2.5,
+       "concepts": [
+        "gated-hidden-neuron"
+       ],
+       "compare_with": [
+        "g-gated-gate"
+       ]
+      },
+      {
+       "id": "silu-curve",
+       "camera": {
+        "region": "block0.swiglu"
+       },
+       "action": "appear",
+       "duration_ms": 4000,
+       "values": [],
+       "visual": "The SiLU curve of the gate multiplier draws itself: flat near zero on the left, a small dip below zero, then rising along the diagonal.",
+       "concepts": [
+        "gate-scales-signal"
+       ],
+       "compare_with": [
+        "silu-curve"
+       ]
+      },
+      {
+       "id": "silu-ride",
+       "camera": {
+        "region": "block0.swiglu"
+       },
+       "action": "morph",
+       "duration_ms": 4000,
+       "values": [
+        "/inference/fp32/steps/block0.gate_projection/values/gate_projection/value/0/0",
+        "/inference/fp32/steps/block0.gate_projection/values/gate_projection/value/0/1",
+        "/inference/fp32/steps/block0.swiglu/values/gate_projection/value/0",
+        "/inference/fp32/steps/block0.swiglu/values/gate_projection/value/0/0",
+        "/inference/fp32/steps/block0.swiglu/values/sigmoid_gate/value/0",
+        "/inference/fp32/steps/block0.swiglu/values/silu_gate/value/0",
+        "/inference/fp32/steps/block0.swiglu/values/silu_gate/value/0/0",
+        "/inference/fp32/steps/block0.swiglu/values/silu_gate/value/0/1"
+       ],
+       "visual": "Each gate value rides along the SiLU curve to its gate multiplier; the camera follows them into the dip.",
+       "keyframes": [
+        "/inference/fp32/steps/block0.swiglu/values/gate_projection/value/0/0",
+        "/inference/fp32/steps/block0.swiglu/values/silu_gate/value/0/0"
+       ],
+       "interpolate": true,
+       "interpolation_note": "the dot's path along the curve between the gate value and its gate multiplier is presentation only; only the two end points are recorded values",
+       "concepts": [
+        "gate-scales-signal"
+       ],
+       "compare_with": [
+        "silu-ride"
+       ]
+      },
+      {
+       "id": "g-gated-out",
+       "camera": {
+        "region": "gated.nodes"
+       },
+       "action": "count_up",
+       "duration_ms": 4500,
+       "values": [
+        "/inference/fp32/steps/block0.up_projection/values/up_projection/value/0/0",
+        "/inference/fp32/steps/block0.swiglu/values/silu_gate/value/0/0",
+        "/inference/fp32/steps/block0.swiglu/values/gated_activation/value/0/0"
+       ],
+       "visual": "Inside the first neuron, the up value meets the gate multiplier; their product is the neuron's output.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "key_result": true,
+       "hold_ms": 1400,
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "gated-hidden-neuron",
+        "gate-scales-signal"
+       ],
+       "compare_with": [
+        "swiglu-mul"
+       ]
+      },
+      {
+       "id": "g-gated-two",
+       "camera": {
+        "region": "gated.nodes"
+       },
+       "action": "count_up",
+       "duration_ms": 4500,
+       "values": [
+        "/inference/fp32/steps/block0.up_projection/values/up_projection/value/0/1",
+        "/inference/fp32/steps/block0.swiglu/values/silu_gate/value/0/1",
+        "/inference/fp32/steps/block0.swiglu/values/gated_activation/value/0/1"
+       ],
+       "visual": "The second neuron: its negative multiplier turns its output negative.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "key_result": true,
+       "hold_ms": 1400,
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "gated-hidden-neuron",
+        "gate-scales-signal"
+       ],
+       "compare_with": [
+        "swiglu-mul"
+       ]
+      },
+      {
+       "id": "g-gated-matrix",
+       "camera": {
+        "region": "block0.projections"
+       },
+       "action": "morph",
+       "duration_ms": 4800,
+       "values": [
+        "/inference/fp32/steps/block0.rmsnorm/values/normalized/value/0/0",
+        "/inference/fp32/steps/block0.rmsnorm/values/normalized/value/0/1",
+        "/inference/fp32/steps/block0.up_projection/values/up_projection/value/0/0",
+        "/inference/fp32/steps/block0.up_projection/values/up_projection/value/0/1",
+        "/inference/fp32/steps/block0.gate_projection/values/gate_projection/value/0/0",
+        "/inference/fp32/steps/block0.gate_projection/values/gate_projection/value/0/1"
+       ],
+       "visual": "The neuron view folds into the two matrices, up weights and gate weights, computing every up and gate value at once.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "matrix-at-once",
+        "gated-hidden-neuron"
+       ],
+       "compare_with": [
+        "proj-intro"
+       ]
+      },
+      {
+       "id": "swiglu-mul",
+       "camera": {
+        "region": "block0.swiglu"
+       },
+       "action": "count_up",
+       "duration_ms": 3500,
+       "values": [
+        "/inference/fp32/steps/block0.swiglu/values/gated_activation/value/0",
+        "/inference/fp32/steps/block0.swiglu/values/gated_activation/value/0/0",
+        "/inference/fp32/steps/block0.swiglu/values/gated_activation/value/0/1",
+        "/inference/fp32/steps/block0.swiglu/values/silu_gate/value/0",
+        "/inference/fp32/steps/block0.swiglu/values/silu_gate/value/0/0",
+        "/inference/fp32/steps/block0.swiglu/values/silu_gate/value/0/1",
+        "/inference/fp32/steps/block0.swiglu/values/up_projection/value/0",
+        "/inference/fp32/steps/block0.up_projection/values/up_projection/value/0/0",
+        "/inference/fp32/steps/block0.up_projection/values/up_projection/value/0/1"
+       ],
+       "visual": "The plot fades back; a small table multiplies each up value by its gate multiplier.",
+       "key_result": true,
+       "hold_ms": 2000,
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "gated-hidden-neuron",
+        "gate-scales-signal"
+       ],
+       "compare_with": [
+        "swiglu-mul"
+       ]
+      },
+      {
+       "id": "g-swiglu-recap",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "block0.swiglu"
+       },
+       "action": "highlight",
+       "duration_ms": 3500,
+       "values": [
+        "/inference/fp32/steps/block0.swiglu/values/gated_activation/value/0"
+       ],
+       "visual": "The two neuron outputs step back behind a \"So far\" card.",
+       "concepts": [
+        "gated-hidden-neuron"
+       ],
+       "compare_with": [
+        "swiglu-mul"
+       ]
+      }
+     ],
+     "bridge": {
+      "guided": {
+       "text": "The same ideas, written as maths",
+       "to": [
+        "proj-intro",
+        "proj-dot",
+        "proj-ff",
+        "silu-curve",
+        "silu-ride",
+        "swiglu-mul"
+       ]
+      },
+      "expert": {
+       "text": "The same ideas, in plain words",
+       "to": [
+        "g-gated",
+        "g-gated-up",
+        "g-gated-gate",
+        "silu-curve",
+        "silu-ride",
+        "g-gated-out",
+        "g-gated-two",
+        "g-gated-matrix",
+        "swiglu-mul",
+        "g-swiglu-recap"
+       ]
+      }
+     }
+    },
+    {
+     "id": "add",
+     "title": "Recombine and add back",
+     "steps": [
+      {
+       "id": "g-down",
+       "camera": {
+        "region": "down.nodes"
+       },
+       "action": "flow",
+       "duration_ms": 5200,
+       "values": [
+        "/inference/fp32/steps/block0.swiglu/values/gated_activation/value/0/0",
+        "/inference/fp32/steps/block0.swiglu/values/gated_activation/value/0/1",
+        "/inference/fp32/steps/block0.down_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/block0.down_projection/values/weight/value/1/0",
+        "/inference/fp32/steps/block0.down_projection/values/weight/value/0/1",
+        "/inference/fp32/steps/block0.down_projection/values/weight/value/1/1",
+        "/inference/fp32/steps/block0.down_projection/values/block_delta/value/0/0",
+        "/inference/fp32/steps/block0.down_projection/values/block_delta/value/0/1"
+       ],
+       "visual": "Neuron view: the two gated neurons on the left send their outputs along their own outgoing weights (labelled) to two correction nodes on the right; the shortcut band from the block's start runs above.",
+       "focus": ".xs-down",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "down-recombination"
+       ],
+       "compare_with": [
+        "down"
+       ]
+      },
+      {
+       "id": "down",
+       "camera": {
+        "region": "block0.down_projection"
+       },
+       "action": "flow",
+       "duration_ms": 3500,
+       "values": [
+        "/inference/fp32/steps/block0.down_projection/values/block_delta/value/0",
+        "/inference/fp32/steps/block0.down_projection/values/block_delta/value/0/0",
+        "/inference/fp32/steps/block0.down_projection/values/block_delta/value/0/1",
+        "/inference/fp32/steps/block0.down_projection/values/terms/value/0",
+        "/inference/fp32/steps/block0.down_projection/values/weight/value",
+        "/inference/fp32/steps/block0.down_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/block0.down_projection/values/weight/value/0/1",
+        "/inference/fp32/steps/block0.down_projection/values/weight/value/1/0",
+        "/inference/fp32/steps/block0.down_projection/values/weight/value/1/1",
+        "/inference/fp32/steps/block0.swiglu/values/gated_activation/value/0/0",
+        "/inference/fp32/steps/block0.swiglu/values/gated_activation/value/0/1"
+       ],
+       "visual": "The down weights mix the two neuron outputs into the correction, row by row in fast-forward.",
+       "playback_rate": 2.2,
+       "concepts": [
+        "down-recombination",
+        "matrix-at-once"
+       ],
+       "compare_with": [
+        "down"
+       ]
+      },
+      {
+       "id": "residual",
+       "camera": {
+        "region": "block0.residual_add"
+       },
+       "action": "morph",
+       "duration_ms": 4000,
+       "values": [
+        "/inference/fp32/steps/block0.down_projection/values/block_delta/value/0/0",
+        "/inference/fp32/steps/block0.residual_add/values/block_delta/value/0",
+        "/inference/fp32/steps/block0.residual_add/values/next_residual_stream/value/0",
+        "/inference/fp32/steps/block0.residual_add/values/next_residual_stream/value/0/0",
+        "/inference/fp32/steps/block0.residual_add/values/next_residual_stream/value/0/1",
+        "/inference/fp32/steps/block0.residual_add/values/residual_stream/value/0",
+        "/inference/fp32/steps/input_projection/values/residual_stream/value/0/0"
+       ],
+       "visual": "The skip road and the correction arrive at the plus; the numbers add into the new hidden values.",
+       "key_result": true,
+       "hold_ms": 2000,
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "residual-shortcut"
+       ],
+       "compare_with": [
+        "residual"
+       ]
+      },
+      {
+       "id": "g-add-recap",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "block0.residual_add"
+       },
+       "action": "highlight",
+       "duration_ms": 3500,
+       "values": [
+        "/inference/fp32/steps/block0.residual_add/values/next_residual_stream/value/0"
+       ],
+       "visual": "The new hidden values step back behind a \"So far\" card.",
+       "concepts": [
+        "residual-shortcut"
+       ],
+       "compare_with": [
+        "residual"
+       ]
+      }
+     ],
+     "bridge": {
+      "guided": {
+       "text": "The same ideas, written as maths",
+       "to": [
+        "down",
+        "residual"
+       ]
+      },
+      "expert": {
+       "text": "The same ideas, in plain words",
+       "to": [
+        "g-down",
+        "down",
+        "residual",
+        "g-add-recap"
+       ]
+      }
+     }
+    },
+    {
+     "id": "out",
+     "title": "The two scores",
+     "steps": [
+      {
+       "id": "g-out-norm",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "final_rmsnorm",
+        "zoom": "out"
+       },
+       "action": "flow",
+       "duration_ms": 4000,
+       "values": [
+        "/inference/fp32/steps/block0.residual_add/values/next_residual_stream/value/0",
+        "/inference/fp32/steps/final_rmsnorm/values/inverse_root_mean_square/value/0",
+        "/inference/fp32/steps/final_rmsnorm/values/normalized/value/0"
+       ],
+       "visual": "The camera pulls out of the block; the new hidden values pulse into the final evening-out box.",
+       "concepts": [
+        "final-normalize"
+       ],
+       "compare_with": [
+        "out"
+       ]
+      },
+      {
+       "id": "g-out-units",
+       "camera": {
+        "region": "out.nodes"
+       },
+       "action": "count_up",
+       "duration_ms": 5600,
+       "values": [
+        "/inference/fp32/steps/final_rmsnorm/values/normalized/value/0/0",
+        "/inference/fp32/steps/final_rmsnorm/values/normalized/value/0/1",
+        "/inference/fp32/steps/output_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/output_projection/values/weight/value/0/1",
+        "/inference/fp32/steps/output_projection/values/weight/value/1/0",
+        "/inference/fp32/steps/output_projection/values/weight/value/1/1",
+        "/inference/fp32/steps/output_projection/values/bias/value/0",
+        "/inference/fp32/steps/output_projection/values/bias/value/1",
+        "/inference/fp32/steps/output_projection/values/output/value/0/0",
+        "/inference/fp32/steps/output_projection/values/output/value/0/1"
+       ],
+       "visual": "Neuron view: two evened-out value nodes on the left, two output neurons on the right, lines labelled with their weights and a small bias input on each; the outputs are labelled enjoyment score and sleepiness score.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "focus": ".xs-out",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "output-units-bias",
+        "linear-unit"
+       ],
+       "compare_with": [
+        "out"
+       ]
+      },
+      {
+       "id": "g-out-scores",
+       "camera": {
+        "region": "out.nodes"
+       },
+       "action": "highlight",
+       "duration_ms": 4200,
+       "values": [
+        "/inference/fp32/steps/output_projection/values/output/value/0/0",
+        "/inference/fp32/steps/output_projection/values/output/value/0/1"
+       ],
+       "visual": "Both scores sit below the 0-to-1 target scale drawn beside them; nothing is clipped.",
+       "hold_ms": 1200,
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "scores-are-estimates",
+        "output-scores"
+       ],
+       "compare_with": [
+        "out"
+       ]
+      },
+      {
+       "id": "out",
+       "tracks": [
+        "expert"
+       ],
+       "camera": {
+        "region": "output_projection",
+        "zoom": "out"
+       },
+       "action": "flow",
+       "duration_ms": 4000,
+       "values": [
+        "/inference/fp32/steps/final_rmsnorm/values/inverse_root_mean_square/value/0",
+        "/inference/fp32/steps/final_rmsnorm/values/normalized/value/0",
+        "/inference/fp32/steps/output_projection/values/bias/value",
+        "/inference/fp32/steps/output_projection/values/output/value/0",
+        "/inference/fp32/steps/block0.residual_add/values/next_residual_stream/value/0",
+        "/inference/fp32/steps/final_rmsnorm/values/normalized/value/0/0",
+        "/inference/fp32/steps/final_rmsnorm/values/normalized/value/0/1",
+        "/inference/fp32/steps/output_projection/values/bias/value/0",
+        "/inference/fp32/steps/output_projection/values/bias/value/1",
+        "/inference/fp32/steps/output_projection/values/output/value/0/0",
+        "/inference/fp32/steps/output_projection/values/output/value/0/1",
+        "/inference/fp32/steps/output_projection/values/weight/value/0/0",
+        "/inference/fp32/steps/output_projection/values/weight/value/0/1",
+        "/inference/fp32/steps/output_projection/values/weight/value/1/0",
+        "/inference/fp32/steps/output_projection/values/weight/value/1/1"
+       ],
+       "visual": "Back out: the new hidden values, the final evening out and the output projection give the prediction.",
+       "concepts": [
+        "final-normalize",
+        "output-units-bias",
+        "linear-unit",
+        "scores-are-estimates"
+       ],
+       "compare_with": [
+        "g-out-norm",
+        "g-out-units",
+        "g-out-scores"
+       ]
+      },
+      {
+       "id": "batch",
+       "camera": {
+        "region": "network",
+        "zoom": "out"
+       },
+       "action": "zoom",
+       "duration_ms": 4000,
+       "values": [
+        "/inference/fp32/steps/input/values/input/value",
+        "/inference/fp32/steps/output_projection/values/output/value",
+        "/inference/fp32/steps/output_projection/values/output/value/1/0",
+        "/inference/fp32/steps/output_projection/values/output/value/1/1"
+       ],
+       "visual": "Both input rows and both prediction rows appear side by side on the network.",
+       "concepts": [
+        "batch"
+       ],
+       "compare_with": [
+        "batch"
+       ]
+      },
+      {
+       "id": "g-recap",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "network"
+       },
+       "action": "highlight",
+       "duration_ms": 4500,
+       "values": [
+        "/inference/fp32/steps/output_projection/values/output/value"
+       ],
+       "visual": "The whole network, lit end to end, steps back behind a \"So far\" card: weigh and add, even out, gate, recombine and add back, even out, weigh and add.",
+       "key_result": true,
+       "hold_ms": 2400,
+       "concepts": [
+        "story-question"
+       ],
+       "compare_with": [
+        "batch"
+       ]
+      }
+     ],
+     "bridge": {
+      "guided": {
+       "text": "The same ideas, written as maths",
+       "to": [
+        "out",
+        "batch"
+       ]
+      },
+      "expert": {
+       "text": "The same ideas, in plain words",
+       "to": [
+        "g-out-norm",
+        "g-out-units",
+        "g-out-scores",
+        "batch",
+        "g-recap"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "training": {
+   "title": "How the network learns from what happened",
+   "mode": "fp32",
+   "chapters": [
+    {
+     "id": "fwd",
+     "title": "Forward, with memory",
+     "steps": [
+      {
+       "id": "title",
+       "camera": {
+        "region": "network",
+        "zoom": "out"
+       },
+       "action": "appear",
+       "duration_ms": 4500,
+       "values": [
+        "/network/configuration/parameter_count"
+       ],
+       "visual": "The network diagram and the title card: forward, loss, backward, update.",
+       "concepts": [
+        "training-loop"
+       ],
+       "compare_with": [
+        "title"
+       ]
+      },
+      {
+       "id": "forward",
+       "camera": {
+        "region": "network"
+       },
+       "action": "flow",
+       "duration_ms": 4000,
+       "values": [
+        "/training/fp32/forward/bitwise_identical",
+        "/training/fp32/loss/values/prediction/value",
+        "/training/fp32/loss/values/prediction/value/0/0",
+        "/training/fp32/loss/values/prediction/value/0/1",
+        "/training/fp32/loss/values/prediction/value/1/0",
+        "/training/fp32/loss/values/prediction/value/1/1"
+       ],
+       "visual": "Both input rows flow through the network and come out as predictions; a note says the numbers are kept.",
+       "playback_rate": 2.0,
+       "concepts": [
+        "batch",
+        "activation-cache"
+       ],
+       "compare_with": [
+        "forward"
+       ]
+      },
+      {
+       "id": "g-memory",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "network"
+       },
+       "action": "highlight",
+       "duration_ms": 3500,
+       "values": [
+        "/training/fp32/loss/values/prediction/value"
+       ],
+       "visual": "The memory note glows under the block.",
+       "concepts": [
+        "activation-cache"
+       ],
+       "compare_with": [
+        "forward"
+       ]
+      }
+     ],
+     "bridge": {
+      "guided": {
+       "text": "The same ideas, written as maths",
+       "to": [
+        "title",
+        "forward"
+       ]
+      },
+      "expert": {
+       "text": "The same ideas, in plain words",
+       "to": [
+        "title",
+        "forward",
+        "g-memory"
+       ]
+      }
+     }
+    },
+    {
+     "id": "loss",
+     "title": "The loss: how wrong were we?",
+     "steps": [
+      {
+       "id": "g-targets",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "loss"
+       },
+       "action": "appear",
+       "duration_ms": 3500,
+       "values": [
+        "/training/fp32/loss/values/prediction/value",
+        "/training/fp32/loss/values/target/value"
+       ],
+       "visual": "The loss panel slides in: predictions on top, targets below.",
+       "concepts": [
+        "targets-what-happened"
+       ],
+       "compare_with": [
+        "loss-errors"
+       ]
+      },
+      {
+       "id": "g-misses",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "loss"
+       },
+       "action": "morph",
+       "duration_ms": 4000,
+       "values": [
+        "/training/fp32/loss/values/error/value"
+       ],
+       "visual": "Four bars grow from zero: each output's miss, prediction minus target.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "miss"
+       ],
+       "compare_with": [
+        "loss-errors"
+       ]
+      },
+      {
+       "id": "g-square-misses",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "loss"
+       },
+       "action": "morph",
+       "duration_ms": 4000,
+       "values": [
+        "/training/fp32/loss/values/squares/value"
+       ],
+       "visual": "Each bar becomes a square whose area is the squared miss.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "squared-miss"
+       ],
+       "compare_with": [
+        "loss-squares"
+       ]
+      },
+      {
+       "id": "g-loss-average",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "loss"
+       },
+       "action": "count_up",
+       "duration_ms": 4000,
+       "values": [
+        "/training/fp32/loss/values/loss_sum/value",
+        "/training/fp32/loss/values/loss/value"
+       ],
+       "visual": "The four squares merge into one average square: the loss.",
+       "key_result": true,
+       "hold_ms": 2400,
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "loss-how-wrong"
+       ],
+       "compare_with": [
+        "loss-squares"
+       ]
+      },
+      {
+       "id": "loss-errors",
+       "tracks": [
+        "expert"
+       ],
+       "camera": {
+        "region": "loss"
+       },
+       "action": "appear",
+       "duration_ms": 3500,
+       "values": [
+        "/training/fp32/loss/values/prediction/value",
+        "/training/fp32/loss/values/target/value",
+        "/training/fp32/loss/values/error/value",
+        "/training/fp32/loss/values/error/value/0/1",
+        "/training/fp32/loss/values/target/value/0/0",
+        "/training/fp32/loss/values/target/value/0/1",
+        "/training/fp32/loss/values/target/value/1/0",
+        "/training/fp32/loss/values/target/value/1/1"
+       ],
+       "visual": "The loss panel: predictions, targets and the four misses as bars.",
+       "concepts": [
+        "targets-what-happened",
+        "miss"
+       ],
+       "compare_with": [
+        "g-targets",
+        "g-misses"
+       ]
+      },
+      {
+       "id": "loss-squares",
+       "tracks": [
+        "expert"
+       ],
+       "camera": {
+        "region": "loss"
+       },
+       "action": "count_up",
+       "duration_ms": 4500,
+       "values": [
+        "/training/fp32/loss/values/squares/value",
+        "/training/fp32/loss/values/loss_sum/value",
+        "/training/fp32/loss/values/loss/value"
+       ],
+       "visual": "Bars become squares, then merge into the average square: the loss.",
+       "hold_ms": 1800,
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "squared-miss",
+        "loss-how-wrong"
+       ],
+       "compare_with": [
+        "g-square-misses",
+        "g-loss-average"
+       ]
+      }
+     ],
+     "bridge": {
+      "guided": {
+       "text": "The same ideas, written as maths",
+       "to": [
+        "loss-errors",
+        "loss-squares"
+       ]
+      },
+      "expert": {
+       "text": "The same ideas, in plain words",
+       "to": [
+        "g-targets",
+        "g-misses",
+        "g-square-misses",
+        "g-loss-average"
+       ]
+      }
+     }
+    },
+    {
+     "id": "back",
+     "title": "Backward: sharing out the blame",
+     "steps": [
+      {
+       "id": "back-dy",
+       "camera": {
+        "region": "loss",
+        "direction": "reverse"
+       },
+       "action": "morph",
+       "duration_ms": 4000,
+       "values": [
+        "/training/fp32/loss/values/output_gradient/value",
+        "/training/fp32/loss/values/output_gradient/value/1/0",
+        "/training/fp32/loss/values/output_gradient/value/1/1"
+       ],
+       "visual": "Gradient bars grow in the gradient colour: half the size of each miss.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "blame-on-outputs"
+       ],
+       "compare_with": [
+        "back-dy"
+       ]
+      },
+      {
+       "id": "back-flow",
+       "camera": {
+        "region": "backward",
+        "direction": "reverse"
+       },
+       "action": "flow",
+       "duration_ms": 3500,
+       "values": [
+        "/training/fp32/backward/steps/final_rmsnorm/values/input_gradient/value",
+        "/training/fp32/backward/steps/output_projection/values/bias_gradient/value",
+        "/training/fp32/backward/steps/output_projection/values/bias_gradient/value/0",
+        "/training/fp32/backward/steps/output_projection/values/bias_gradient/value/1"
+       ],
+       "visual": "Arrows in the gradient colour run right to left through the network; gradient badges pop onto the boxes.",
+       "concepts": [
+        "blame-flows-back"
+       ],
+       "compare_with": [
+        "back-flow"
+       ]
+      },
+      {
+       "id": "g-grad-zoom",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "backward.block0.down_projection",
+        "zoom": "in"
+       },
+       "action": "count_up",
+       "duration_ms": 5000,
+       "values": [
+        "/training/fp32/backward/steps/block0.down_projection/values/layer_input/value/0/0",
+        "/training/fp32/backward/steps/block0.down_projection/values/incoming_gradient/value/0/0",
+        "/training/fp32/backward/steps/block0.down_projection/values/weight_gradient_terms/value/0/0/0"
+       ],
+       "visual": "Zoom into one down weight: for row one, the input it saw times the blame that came back.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "weight-gradient"
+       ],
+       "compare_with": [
+        "back-zoom"
+       ]
+      },
+      {
+       "id": "g-grad-sum",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "backward.block0.down_projection"
+       },
+       "action": "count_up",
+       "duration_ms": 4000,
+       "values": [
+        "/training/fp32/backward/steps/block0.down_projection/values/weight_gradient_terms/value/0/0",
+        "/training/fp32/backward/steps/block0.down_projection/values/weight_gradient/value/0/0"
+       ],
+       "visual": "Row two adds its product and the two sum to the weight's gradient.",
+       "key_result": true,
+       "hold_ms": 2400,
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "weight-gradient"
+       ],
+       "compare_with": [
+        "back-zoom"
+       ]
+      },
+      {
+       "id": "back-zoom",
+       "tracks": [
+        "expert"
+       ],
+       "camera": {
+        "region": "backward.block0.down_projection",
+        "zoom": "in"
+       },
+       "action": "count_up",
+       "duration_ms": 5000,
+       "values": [
+        "/training/fp32/backward/steps/block0.down_projection/values/incoming_gradient/value",
+        "/training/fp32/backward/steps/block0.down_projection/values/layer_input/value",
+        "/training/fp32/backward/steps/block0.down_projection/values/weight_gradient_terms/value/0/0",
+        "/training/fp32/backward/steps/block0.down_projection/values/weight_gradient/value/0/0",
+        "/training/fp32/backward/steps/block0.down_projection/values/incoming_gradient/value/0/0",
+        "/training/fp32/backward/steps/block0.down_projection/values/layer_input/value/0/0",
+        "/training/fp32/backward/steps/block0.down_projection/values/weight_gradient_terms/value/0/0/0",
+        "/training/fp32/backward/steps/block0.down_projection/values/weight_gradient_terms/value/0/0/1"
+       ],
+       "visual": "Zoom into one down weight: both rows' products and their sum, the weight's gradient.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "weight-gradient"
+       ],
+       "compare_with": [
+        "g-grad-zoom",
+        "g-grad-sum"
+       ]
+      },
+      {
+       "id": "back-all",
+       "camera": {
+        "region": "backward",
+        "zoom": "out"
+       },
+       "action": "appear",
+       "duration_ms": 4000,
+       "values": [
+        "/network/configuration/parameter_count",
+        "/training/fp32/gradients/blocks.00000000.down_projection.weight/value",
+        "/training/fp32/gradients/blocks.00000000.up_projection.weight/value",
+        "/training/fp32/gradients/input_projection.weight/value",
+        "/training/fp32/gradients/output_projection.bias/value",
+        "/training/fp32/gradients/output_projection.weight/value"
+       ],
+       "visual": "Back out: every box wears a gradient badge.",
+       "concepts": [
+        "every-weight-gradient"
+       ],
+       "compare_with": [
+        "back-all"
+       ]
+      },
+      {
+       "id": "g-back-recap",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "backward"
+       },
+       "action": "highlight",
+       "duration_ms": 3500,
+       "values": [
+        "/training/fp32/gradients/blocks.00000000.down_projection.weight/value"
+       ],
+       "visual": "The badged network steps back behind a \"So far\" card.",
+       "concepts": [
+        "blame-flows-back",
+        "every-weight-gradient"
+       ],
+       "compare_with": [
+        "back-all"
+       ]
+      }
+     ],
+     "bridge": {
+      "guided": {
+       "text": "The same ideas, written as maths",
+       "to": [
+        "back-dy",
+        "back-flow",
+        "back-zoom",
+        "back-all"
+       ]
+      },
+      "expert": {
+       "text": "The same ideas, in plain words",
+       "to": [
+        "back-dy",
+        "back-flow",
+        "g-grad-zoom",
+        "g-grad-sum",
+        "back-all",
+        "g-back-recap"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "optim.adamw": {
+   "title": "The update: AdamW",
+   "part_of": "training",
+   "sequence": "adamw",
+   "provenance": "canonical-reference",
+   "chapters": [
+    {
+     "id": "optimizer",
+     "title": "The update",
+     "steps": [
+      {
+       "id": "adamw-gradient",
+       "camera": {
+        "region": "optimizer.cast"
+       },
+       "action": "appear",
+       "duration_ms": 3500,
+       "values": [
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/gradient/0/0",
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/parameter_before/0/0",
+        "/optimizers/adamw/detail/1/input_projection.weight/gradient/0/1",
+        "/optimizers/adamw/detail/1/input_projection.weight/parameter_before/0/1",
+        "/optimizers/adamw/detail/1/output_projection.bias/gradient/0",
+        "/optimizers/adamw/detail/1/output_projection.bias/parameter_before/0"
+       ],
+       "visual": "Three real weights, one per row: the weight, its gradient, and two empty memory meters.",
+       "badge": "AdamW: the project's reference optimizer",
+       "concepts": [
+        "update-nudges-weights"
+       ],
+       "compare_with": [
+        "adamw-gradient"
+       ]
+      },
+      {
+       "id": "adamw-moments",
+       "camera": {
+        "region": "optimizer.cast"
+       },
+       "action": "count_up",
+       "duration_ms": 4500,
+       "values": [
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/first_moment/0/0",
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/second_moment/0/0",
+        "/optimizers/adamw/detail/1/input_projection.weight/first_moment/0/1",
+        "/optimizers/adamw/detail/1/input_projection.weight/second_moment/0/1",
+        "/optimizers/adamw/detail/1/output_projection.bias/first_moment/0",
+        "/optimizers/adamw/detail/1/output_projection.bias/second_moment/0",
+        "/optimizers/adamw/settings/beta_one",
+        "/optimizers/adamw/settings/beta_two"
+       ],
+       "visual": "The momentum meters fill to a tenth of the gradient; the squared-average squares to a hundredth of its square.",
+       "badge": "AdamW: the project's reference optimizer",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "momentum-memory",
+        "second-moment-memory"
+       ],
+       "compare_with": [
+        "adamw-moments"
+       ]
+      },
+      {
+       "id": "adamw-bias-correction",
+       "camera": {
+        "region": "optimizer.cast"
+       },
+       "action": "morph",
+       "duration_ms": 4000,
+       "values": [
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/corrected_first/0/0",
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/corrected_second/0/0",
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/first_bias_correction/0/0",
+        "/optimizers/adamw/detail/1/input_projection.weight/corrected_first/0/1",
+        "/optimizers/adamw/detail/1/input_projection.weight/corrected_second/0/1",
+        "/optimizers/adamw/detail/1/input_projection.weight/first_bias_correction/0/1",
+        "/optimizers/adamw/detail/1/input_projection.weight/second_bias_correction/0/1",
+        "/optimizers/adamw/detail/1/output_projection.bias/corrected_first/0",
+        "/optimizers/adamw/detail/1/output_projection.bias/corrected_second/0",
+        "/optimizers/adamw/detail/1/output_projection.bias/first_bias_correction/0"
+       ],
+       "visual": "Both memories stretch back up to full size.",
+       "badge": "AdamW: the project's reference optimizer",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "bias-correction"
+       ],
+       "compare_with": [
+        "adamw-bias-correction"
+       ]
+      },
+      {
+       "id": "g-adamw-ratio",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "optimizer.cast"
+       },
+       "action": "morph",
+       "duration_ms": 4000,
+       "values": [
+        "/optimizers/adamw/detail/1/input_projection.weight/second_moment_root/0/1",
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/second_moment_root/0/0",
+        "/optimizers/adamw/detail/1/output_projection.bias/second_moment_root/0",
+        "/optimizers/adamw/detail/1/input_projection.weight/adaptive_direction/0/1",
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/adaptive_direction/0/0",
+        "/optimizers/adamw/detail/1/output_projection.bias/adaptive_direction/0"
+       ],
+       "visual": "The side of each squared-average square laid against the momentum bar: their ratio has the gradient's sign and a size of about 1.",
+       "badge": "AdamW: the project's reference optimizer",
+       "key_result": true,
+       "hold_ms": 2000,
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "adaptive-ratio"
+       ],
+       "compare_with": [
+        "adamw-step-size"
+       ]
+      },
+      {
+       "id": "adamw-step-size",
+       "camera": {
+        "region": "optimizer.cast"
+       },
+       "action": "morph",
+       "duration_ms": 4500,
+       "values": [
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/adaptive_delta/0/0",
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/adaptive_direction/0/0",
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/second_moment_root/0/0",
+        "/optimizers/adamw/detail/1/input_projection.weight/adaptive_delta/0/1",
+        "/optimizers/adamw/detail/1/input_projection.weight/adaptive_direction/0/1",
+        "/optimizers/adamw/detail/1/input_projection.weight/second_moment_root/0/1",
+        "/optimizers/adamw/detail/1/output_projection.bias/adaptive_delta/0",
+        "/optimizers/adamw/detail/1/output_projection.bias/adaptive_direction/0",
+        "/optimizers/adamw/detail/1/output_projection.bias/second_moment_root/0",
+        "/optimizers/adamw/settings/learning_rate"
+       ],
+       "visual": "On number lines, each weight's adaptive step is close to the learning rate in size, against its gradient's sign, because every gradient here is much larger than epsilon; decay is added next.",
+       "badge": "AdamW: the project's reference optimizer",
+       "key_result": true,
+       "hold_ms": 2000,
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "adaptive-ratio",
+        "learning-rate"
+       ],
+       "compare_with": [
+        "adamw-step-size"
+       ]
+      },
+      {
+       "id": "adamw-decay",
+       "camera": {
+        "region": "optimizer.lens"
+       },
+       "action": "morph",
+       "duration_ms": 4500,
+       "values": [
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/decay_multiplier",
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/decayed_parameter/0/0",
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/parameter_before/0/0"
+       ],
+       "visual": "A magnifier on one weight: the decay pulls it slightly towards zero before the step.",
+       "badge": "AdamW: the project's reference optimizer",
+       "keyframes": [
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/parameter_before/0/0",
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/decayed_parameter/0/0"
+       ],
+       "interpolate": true,
+       "interpolation_note": "frames between the weight before and after the decay are presentation only",
+       "concepts": [
+        "weight-decay"
+       ],
+       "compare_with": [
+        "adamw-decay"
+       ]
+      },
+      {
+       "id": "adamw-exemptions",
+       "camera": {
+        "region": "optimizer.cast"
+       },
+       "action": "highlight",
+       "duration_ms": 3500,
+       "values": [
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/decay_multiplier",
+        "/optimizers/adamw/detail/1/output_projection.bias/decay_multiplier"
+       ],
+       "visual": "A rule card: every weight and gain is shrunk, except the output bias.",
+       "badge": "AdamW: the project's reference optimizer",
+       "concepts": [
+        "decay-exemptions"
+       ],
+       "compare_with": [
+        "adamw-exemptions"
+       ]
+      },
+      {
+       "id": "adamw-new-weights",
+       "camera": {
+        "region": "optimizer.board"
+       },
+       "action": "morph",
+       "duration_ms": 4500,
+       "values": [
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/parameter_after/0/0",
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/parameter_before/0/0",
+        "/optimizers/adamw/detail/1/input_projection.weight/parameter_after/0/1",
+        "/optimizers/adamw/detail/1/output_projection.bias/parameter_after/0",
+        "/optimizers/adamw/loss/value/0",
+        "/optimizers/adamw/loss/value/1"
+       ],
+       "visual": "The weights roll to their new values; zoom out to every parameter of the network, and the loss chip shows the fall.",
+       "badge": "AdamW: the project's reference optimizer",
+       "keyframes": [
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/parameter_before/0/0",
+        "/optimizers/adamw/detail/1/blocks.00000000.up_projection.weight/parameter_after/0/0"
+       ],
+       "interpolate": true,
+       "interpolation_note": "frames between the weight before and after the step are presentation only; the weight is never at an in-between value",
+       "concepts": [
+        "loss-drops",
+        "toy-scope"
+       ],
+       "compare_with": [
+        "adamw-new-weights"
+       ]
+      },
+      {
+       "id": "g-adamw-recap",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "optimizer.board"
+       },
+       "action": "highlight",
+       "duration_ms": 3500,
+       "values": [
+        "/optimizers/adamw/loss/value/1"
+       ],
+       "visual": "Every parameter steps back behind a \"So far\" card: one full turn of the loop, and the loss it lowered.",
+       "badge": "AdamW: the project's reference optimizer",
+       "concepts": [
+        "loss-drops",
+        "update-nudges-weights"
+       ],
+       "compare_with": [
+        "adamw-new-weights"
+       ]
+      },
+      {
+       "id": "g-toy",
+       "camera": {
+        "region": "optimizer.board"
+       },
+       "action": "highlight",
+       "duration_ms": 4800,
+       "values": [],
+       "visual": "A quiet card over the board: \"one step, two made-up evenings: the mechanics of learning, not a taste predictor\".",
+       "hold_ms": 1600,
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "toy-scope"
+       ],
+       "compare_with": [
+        "adamw-new-weights"
+       ]
+      }
+     ],
+     "bridge": {
+      "guided": {
+       "text": "The same ideas, written as maths",
+       "to": [
+        "adamw-gradient",
+        "adamw-moments",
+        "adamw-bias-correction",
+        "adamw-step-size",
+        "adamw-decay",
+        "adamw-exemptions",
+        "adamw-new-weights"
+       ]
+      },
+      "expert": {
+       "text": "The same ideas, in plain words",
+       "to": [
+        "adamw-gradient",
+        "adamw-moments",
+        "adamw-bias-correction",
+        "g-adamw-ratio",
+        "adamw-step-size",
+        "adamw-decay",
+        "adamw-exemptions",
+        "adamw-new-weights",
+        "g-adamw-recap",
+        "g-toy"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "optim.adam": {
+   "title": "The update: Adam (comparison)",
+   "part_of": "training",
+   "sequence": "adam",
+   "provenance": "derived-comparison",
+   "chapters": [
+    {
+     "id": "optimizer",
+     "title": "The update",
+     "steps": [
+      {
+       "id": "adam-same",
+       "camera": {
+        "region": "optimizer.cast"
+       },
+       "action": "appear",
+       "duration_ms": 3500,
+       "values": [
+        "/optimizers/adam/detail/1/blocks.00000000.up_projection.weight/gradient/0/0",
+        "/optimizers/adam/detail/1/input_projection.weight/gradient/0/1",
+        "/optimizers/adam/detail/1/output_projection.bias/gradient/0"
+       ],
+       "visual": "The same three weights with the same gradients, under a comparison header.",
+       "badge": "Comparison only: computed for this explainer, not one of our engines' optimizers",
+       "concepts": [
+        "adam-no-decay"
+       ],
+       "compare_with": [
+        "adam-same"
+       ]
+      },
+      {
+       "id": "adam-memories",
+       "camera": {
+        "region": "optimizer.cast"
+       },
+       "action": "morph",
+       "duration_ms": 4500,
+       "values": [
+        "/optimizers/adam/detail/1/blocks.00000000.up_projection.weight/adaptive_delta/0/0",
+        "/optimizers/adam/detail/1/blocks.00000000.up_projection.weight/first_moment/0/0",
+        "/optimizers/adam/detail/1/input_projection.weight/adaptive_delta/0/1",
+        "/optimizers/adam/detail/1/input_projection.weight/first_moment/0/1",
+        "/optimizers/adam/detail/1/output_projection.bias/adaptive_delta/0",
+        "/optimizers/adam/detail/1/output_projection.bias/first_moment/0",
+        "/optimizers/adam/settings/learning_rate"
+       ],
+       "visual": "Memories, correction and ratio replay at once: steps close to the learning rate in size, with no decay.",
+       "badge": "Comparison only: computed for this explainer, not one of our engines' optimizers",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "momentum-memory",
+        "second-moment-memory"
+       ],
+       "compare_with": [
+        "adam-memories"
+       ]
+      },
+      {
+       "id": "adam-one-difference",
+       "camera": {
+        "region": "optimizer.lens"
+       },
+       "action": "highlight",
+       "duration_ms": 4000,
+       "values": [
+        "/optimizers/adam/detail/1/blocks.00000000.up_projection.weight/decay_multiplier",
+        "/optimizers/adam/detail/1/blocks.00000000.up_projection.weight/decayed_parameter/0/0"
+       ],
+       "visual": "The magnifier: no pull towards zero; AdamW's decay drawn faintly for reference.",
+       "badge": "Comparison only: computed for this explainer, not one of our engines' optimizers",
+       "concepts": [
+        "adam-no-decay",
+        "weight-decay"
+       ],
+       "compare_with": [
+        "adam-one-difference"
+       ]
+      },
+      {
+       "id": "adam-new-weights",
+       "camera": {
+        "region": "optimizer.board"
+       },
+       "action": "morph",
+       "duration_ms": 4500,
+       "values": [
+        "/optimizers/adam/detail/1/blocks.00000000.up_projection.weight/parameter_after/0/0",
+        "/optimizers/adam/detail/1/blocks.00000000.up_projection.weight/parameter_before/0/0",
+        "/optimizers/adam/detail/1/input_projection.weight/parameter_after/0/1",
+        "/optimizers/adam/detail/1/output_projection.bias/parameter_after/0",
+        "/optimizers/adam/loss/value/1"
+       ],
+       "visual": "Adam's new weights; rings mark AdamW's for comparison.",
+       "badge": "Comparison only: computed for this explainer, not one of our engines' optimizers",
+       "keyframes": [
+        "/optimizers/adam/detail/1/blocks.00000000.up_projection.weight/parameter_before/0/0",
+        "/optimizers/adam/detail/1/blocks.00000000.up_projection.weight/parameter_after/0/0"
+       ],
+       "interpolate": true,
+       "interpolation_note": "frames between the two recorded weights are presentation only",
+       "concepts": [
+        "adam-no-decay",
+        "loss-drops"
+       ],
+       "compare_with": [
+        "adam-new-weights"
+       ]
+      },
+      {
+       "id": "g-adam-recap",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "optimizer.board"
+       },
+       "action": "highlight",
+       "duration_ms": 3500,
+       "values": [
+        "/optimizers/adam/loss/value/1"
+       ],
+       "visual": "The scene steps back behind a \"So far\" card.",
+       "badge": "Comparison only: computed for this explainer, not one of our engines' optimizers",
+       "concepts": [
+        "adam-no-decay"
+       ],
+       "compare_with": [
+        "adam-new-weights"
+       ]
+      }
+     ],
+     "bridge": {
+      "guided": {
+       "text": "The same ideas, written as maths",
+       "to": [
+        "adam-same",
+        "adam-memories",
+        "adam-one-difference",
+        "adam-new-weights"
+       ]
+      },
+      "expert": {
+       "text": "The same ideas, in plain words",
+       "to": [
+        "adam-same",
+        "adam-memories",
+        "adam-one-difference",
+        "adam-new-weights",
+        "g-adam-recap"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "optim.sgd": {
+   "title": "The update: SGD with momentum (comparison)",
+   "part_of": "training",
+   "sequence": "sgd",
+   "provenance": "derived-comparison",
+   "chapters": [
+    {
+     "id": "optimizer",
+     "title": "The update",
+     "steps": [
+      {
+       "id": "sgd-gradient",
+       "camera": {
+        "region": "optimizer.cast"
+       },
+       "action": "appear",
+       "duration_ms": 3500,
+       "values": [
+        "/optimizers/sgd_momentum/detail/1/blocks.00000000.up_projection.weight/gradient/0/0",
+        "/optimizers/sgd_momentum/detail/1/input_projection.weight/gradient/0/1",
+        "/optimizers/sgd_momentum/detail/1/output_projection.bias/gradient/0",
+        "/optimizers/sgd_momentum/settings/learning_rate",
+        "/optimizers/sgd_momentum/settings/momentum"
+       ],
+       "visual": "The same three weights and gradients, under a comparison header.",
+       "badge": "Comparison only: computed for this explainer, not one of our engines' optimizers",
+       "concepts": [
+        "sgd-momentum-step"
+       ],
+       "compare_with": [
+        "sgd-gradient"
+       ]
+      },
+      {
+       "id": "sgd-momentum",
+       "camera": {
+        "region": "optimizer.cast"
+       },
+       "action": "count_up",
+       "duration_ms": 4000,
+       "values": [
+        "/optimizers/sgd_momentum/detail/1/blocks.00000000.up_projection.weight/momentum/0/0",
+        "/optimizers/sgd_momentum/detail/1/input_projection.weight/momentum/0/1",
+        "/optimizers/sgd_momentum/detail/1/output_projection.bias/momentum/0"
+       ],
+       "visual": "One memory per weight, on one shared scale: as uneven as the gradients.",
+       "badge": "Comparison only: computed for this explainer, not one of our engines' optimizers",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "sgd-momentum-step",
+        "momentum-memory"
+       ],
+       "compare_with": [
+        "sgd-momentum"
+       ]
+      },
+      {
+       "id": "sgd-step",
+       "camera": {
+        "region": "optimizer.cast"
+       },
+       "action": "morph",
+       "duration_ms": 4500,
+       "values": [
+        "/optimizers/adamw/settings/learning_rate",
+        "/optimizers/sgd_momentum/detail/1/blocks.00000000.up_projection.weight/delta/0/0",
+        "/optimizers/sgd_momentum/detail/1/input_projection.weight/delta/0/1",
+        "/optimizers/sgd_momentum/detail/1/output_projection.bias/delta/0"
+       ],
+       "visual": "Steps proportional to the gradient, with AdamW's steps as thin arrows.",
+       "badge": "Comparison only: computed for this explainer, not one of our engines' optimizers",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "sgd-momentum-step",
+        "learning-rate"
+       ],
+       "compare_with": [
+        "sgd-step"
+       ]
+      },
+      {
+       "id": "sgd-new-weights",
+       "camera": {
+        "region": "optimizer.board"
+       },
+       "action": "morph",
+       "duration_ms": 4500,
+       "values": [
+        "/optimizers/sgd_momentum/detail/1/blocks.00000000.up_projection.weight/parameter_after/0/0",
+        "/optimizers/sgd_momentum/detail/1/blocks.00000000.up_projection.weight/parameter_before/0/0",
+        "/optimizers/sgd_momentum/detail/1/input_projection.weight/parameter_after/0/1",
+        "/optimizers/sgd_momentum/detail/1/output_projection.bias/parameter_after/0",
+        "/optimizers/sgd_momentum/loss/value/0",
+        "/optimizers/sgd_momentum/loss/value/1"
+       ],
+       "visual": "The new weights and every parameter of the network.",
+       "badge": "Comparison only: computed for this explainer, not one of our engines' optimizers",
+       "keyframes": [
+        "/optimizers/sgd_momentum/detail/1/blocks.00000000.up_projection.weight/parameter_before/0/0",
+        "/optimizers/sgd_momentum/detail/1/blocks.00000000.up_projection.weight/parameter_after/0/0"
+       ],
+       "interpolate": true,
+       "interpolation_note": "frames between the two recorded weights are presentation only",
+       "concepts": [
+        "sgd-momentum-step",
+        "loss-drops"
+       ],
+       "compare_with": [
+        "sgd-new-weights"
+       ]
+      },
+      {
+       "id": "g-sgd-recap",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "optimizer.board"
+       },
+       "action": "highlight",
+       "duration_ms": 3500,
+       "values": [
+        "/optimizers/sgd_momentum/loss/value/1"
+       ],
+       "visual": "The scene steps back behind a \"So far\" card.",
+       "badge": "Comparison only: computed for this explainer, not one of our engines' optimizers",
+       "concepts": [
+        "sgd-momentum-step"
+       ],
+       "compare_with": [
+        "sgd-new-weights"
+       ]
+      }
+     ],
+     "bridge": {
+      "guided": {
+       "text": "The same ideas, written as maths",
+       "to": [
+        "sgd-gradient",
+        "sgd-momentum",
+        "sgd-step",
+        "sgd-new-weights"
+       ]
+      },
+      "expert": {
+       "text": "The same ideas, in plain words",
+       "to": [
+        "sgd-gradient",
+        "sgd-momentum",
+        "sgd-step",
+        "sgd-new-weights",
+        "g-sgd-recap"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "optim.muon": {
+   "title": "The update: Muon (canonical optional variant)",
+   "part_of": "training",
+   "sequence": "muon",
+   "provenance": "canonical-reference",
+   "chapters": [
+    {
+     "id": "optimizer",
+     "title": "The update",
+     "steps": [
+      {
+       "id": "muon-variant",
+       "camera": {
+        "region": "optimizer.newton_schulz"
+       },
+       "action": "appear",
+       "duration_ms": 4500,
+       "values": [
+        "/optimizers/muon/definition/momentum/beta",
+        "/optimizers/muon/definition/newton_schulz/coefficients/a",
+        "/optimizers/muon/definition/newton_schulz/iterations",
+        "/optimizers/muon/definition/parameter_split/muon",
+        "/optimizers/muon/settings/learning_rate"
+       ],
+       "visual": "The canonical variant on a card (Expert: every parameter; Guided: the same facts in words), with Muon's status: optional variant implemented in the canonical reference and .NET educational engine.",
+       "badge": "Muon: canonical optional variant (reference implementation and .NET educational engine)",
+       "concepts": [
+        "muon-status",
+        "muon-recipe"
+       ],
+       "compare_with": [
+        "muon-variant"
+       ]
+      },
+      {
+       "id": "g-muon-where",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "optimizer.newton_schulz"
+       },
+       "action": "highlight",
+       "duration_ms": 3500,
+       "values": [
+        "/optimizers/muon/definition/parameter_split/muon"
+       ],
+       "visual": "The status card: optional OPT-STATE-001 optimizer, in a full-precision and a blockwise 8-bit version, implemented in the canonical reference and the .NET educational engine.",
+       "badge": "Muon: canonical optional variant (reference implementation and .NET educational engine)",
+       "concepts": [
+        "muon-status"
+       ],
+       "compare_with": [
+        "muon-variant"
+       ]
+      },
+      {
+       "id": "muon-recipe",
+       "tracks": [
+        "expert"
+       ],
+       "camera": {
+        "region": "optimizer.newton_schulz"
+       },
+       "action": "highlight",
+       "duration_ms": 4000,
+       "values": [
+        "/optimizers/muon/definition/momentum/beta",
+        "/optimizers/muon/definition/newton_schulz/iterations",
+        "/optimizers/muon/definition/newton_schulz/coefficients/a",
+        "/optimizers/muon/settings/learning_rate"
+       ],
+       "visual": "The card's list of parameters is outlined while the recipe is read out.",
+       "badge": "Muon: canonical optional variant (reference implementation and .NET educational engine)",
+       "concepts": [
+        "muon-recipe",
+        "muon-newton-schulz",
+        "muon-momentum-lookahead"
+       ],
+       "compare_with": [
+        "muon-variant"
+       ]
+      },
+      {
+       "id": "muon-momentum",
+       "camera": {
+        "region": "optimizer.newton_schulz"
+       },
+       "action": "appear",
+       "duration_ms": 4000,
+       "values": [
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/gradient",
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/momentum",
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/nesterov_input"
+       ],
+       "visual": "Three small tables: the gradients, the momentum, the look-ahead.",
+       "badge": "Muon: canonical optional variant (reference implementation and .NET educational engine)",
+       "concepts": [
+        "muon-momentum-lookahead"
+       ],
+       "compare_with": [
+        "muon-momentum"
+       ]
+      },
+      {
+       "id": "muon-ellipse",
+       "camera": {
+        "region": "optimizer.newton_schulz"
+       },
+       "action": "morph",
+       "duration_ms": 4500,
+       "values": [
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/input_singular_values",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/input_singular_values/0",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/input_singular_values/1"
+       ],
+       "visual": "The unit circle morphs into the look-ahead table's ellipse (shape only).",
+       "badge": "Muon: canonical optional variant (reference implementation and .NET educational engine)",
+       "keyframes": [
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/input_singular_values"
+       ],
+       "interpolation_note": "the circle-to-ellipse morph is presentation only; the ellipse's axes are the recorded values",
+       "concepts": [
+        "muon-even-stretches"
+       ],
+       "compare_with": [
+        "muon-ellipse"
+       ]
+      },
+      {
+       "id": "muon-normalize",
+       "camera": {
+        "region": "optimizer.newton_schulz"
+       },
+       "action": "morph",
+       "duration_ms": 4500,
+       "values": [
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/0",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/0/0",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/0/1",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/frobenius_norm"
+       ],
+       "visual": "Divided by its overall size, the ellipse sits inside the circle; two stretch bars appear.",
+       "badge": "Muon: canonical optional variant (reference implementation and .NET educational engine)",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "concepts": [
+        "muon-newton-schulz"
+       ],
+       "compare_with": [
+        "muon-normalize"
+       ]
+      },
+      {
+       "id": "muon-newton-schulz-1",
+       "camera": {
+        "region": "optimizer.newton_schulz"
+       },
+       "action": "morph",
+       "duration_ms": 4500,
+       "values": [
+        "/optimizers/muon/definition/newton_schulz/coefficients/a",
+        "/optimizers/muon/definition/newton_schulz/coefficients/b",
+        "/optimizers/muon/definition/newton_schulz/coefficients/c",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/0",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/0/0",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/0/1",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/1",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/1/0",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/1/1",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/scalar_map/1"
+       ],
+       "visual": "One Newton–Schulz step: the small stretch grows and the large one swings down, further from 1.",
+       "badge": "Muon: canonical optional variant (reference implementation and .NET educational engine)",
+       "keyframes": [
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/0",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/1"
+       ],
+       "interpolate": true,
+       "interpolation_note": "only the recorded iterates are real; the frames between them are presentation only and are not Newton-Schulz states",
+       "concepts": [
+        "muon-newton-schulz",
+        "muon-even-stretches"
+       ],
+       "compare_with": [
+        "muon-newton-schulz-1"
+       ]
+      },
+      {
+       "id": "muon-newton-schulz-all",
+       "camera": {
+        "region": "optimizer.newton_schulz"
+       },
+       "action": "morph",
+       "duration_ms": 6000,
+       "values": [
+        "/optimizers/muon/definition/newton_schulz/band/high",
+        "/optimizers/muon/definition/newton_schulz/band/low",
+        "/optimizers/muon/definition/newton_schulz/iterations",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/1",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/2",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/3",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/4",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/5",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/5/0",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/5/1",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/polar_factor"
+       ],
+       "visual": "Four more steps: the ellipse rounds towards the circle and both bars settle inside the band: approximately orthogonal.",
+       "badge": "Muon: canonical optional variant (reference implementation and .NET educational engine)",
+       "keyframes": [
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/1",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/2",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/3",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/4",
+        "/optimizers/muon/newton_schulz/1/blocks.00000000.up_projection.weight/ellipse/semi_axes/5"
+       ],
+       "interpolate": true,
+       "interpolation_note": "only the six recorded iterates are real; the frames between them are presentation only and are not Newton-Schulz states",
+       "key_result": true,
+       "hold_ms": 2400,
+       "concepts": [
+        "muon-newton-schulz",
+        "muon-even-stretches"
+       ],
+       "compare_with": [
+        "muon-newton-schulz-all"
+       ]
+      },
+      {
+       "id": "muon-scale",
+       "tracks": [
+        "expert"
+       ],
+       "camera": {
+        "region": "optimizer.newton_schulz"
+       },
+       "action": "highlight",
+       "duration_ms": 3500,
+       "values": [
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/scale",
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/parameter_before"
+       ],
+       "visual": "The match-RMS shape scale, 0.2 times the square root of the larger dimension: 0.2828 for a 2 by 2 table.",
+       "badge": "Muon: canonical optional variant (reference implementation and .NET educational engine)",
+       "concepts": [
+        "muon-shape-scale"
+       ],
+       "compare_with": [
+        "muon-weights"
+       ]
+      },
+      {
+       "id": "muon-weights",
+       "camera": {
+        "region": "optimizer.newton_schulz"
+       },
+       "action": "appear",
+       "duration_ms": 3000,
+       "values": [
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/parameter_before"
+       ],
+       "visual": "The up weights before the step.",
+       "badge": "Muon: canonical optional variant (reference implementation and .NET educational engine)",
+       "hold_ms": 2600,
+       "concepts": [
+        "muon-shape-scale"
+       ],
+       "compare_with": [
+        "muon-weights"
+       ]
+      },
+      {
+       "id": "muon-update",
+       "camera": {
+        "region": "optimizer.newton_schulz"
+       },
+       "action": "morph",
+       "duration_ms": 4500,
+       "values": [
+        "/optimizers/muon/definition/parameter_split/adamw",
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/adjusted_learning_rate",
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/decay_multiplier",
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/parameter_after",
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/parameter_after/0/0",
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/parameter_before/0/0",
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/scale",
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/update"
+       ],
+       "visual": "The weights roll to their new values.",
+       "badge": "Muon: canonical optional variant (reference implementation and .NET educational engine)",
+       "keyframes": [
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/parameter_before/0/0",
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/parameter_after/0/0"
+       ],
+       "interpolate": true,
+       "interpolation_note": "frames between the two recorded weights are presentation only",
+       "concepts": [
+        "muon-split",
+        "learning-rate",
+        "weight-decay",
+        "muon-shape-scale"
+       ],
+       "compare_with": [
+        "muon-update"
+       ]
+      },
+      {
+       "id": "g-muon-recap",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "optimizer.newton_schulz"
+       },
+       "action": "highlight",
+       "duration_ms": 3500,
+       "values": [
+        "/optimizers/muon/detail/1/blocks.00000000.up_projection.weight/parameter_after"
+       ],
+       "visual": "The scene steps back behind a \"So far\" card.",
+       "badge": "Muon: canonical optional variant (reference implementation and .NET educational engine)",
+       "concepts": [
+        "muon-even-stretches",
+        "muon-status"
+       ],
+       "compare_with": [
+        "muon-update"
+       ]
+      }
+     ],
+     "bridge": {
+      "guided": {
+       "text": "The same ideas, written as maths",
+       "to": [
+        "muon-variant",
+        "muon-recipe",
+        "muon-momentum",
+        "muon-ellipse",
+        "muon-normalize",
+        "muon-newton-schulz-1",
+        "muon-newton-schulz-all",
+        "muon-scale",
+        "muon-weights",
+        "muon-update"
+       ]
+      },
+      "expert": {
+       "text": "The same ideas, in plain words",
+       "to": [
+        "muon-variant",
+        "g-muon-where",
+        "muon-momentum",
+        "muon-ellipse",
+        "muon-normalize",
+        "muon-newton-schulz-1",
+        "muon-newton-schulz-all",
+        "muon-weights",
+        "muon-update",
+        "g-muon-recap"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "optim.race": {
+   "title": "Loss over thirty steps",
+   "part_of": "training",
+   "provenance": "mixed: AdamW and Muon canonical-reference; Adam and SGD with momentum derived-comparison",
+   "chapters": [
+    {
+     "id": "race",
+     "title": "Thirty steps later",
+     "steps": [
+      {
+       "id": "race-adamw",
+       "camera": {
+        "region": "loss_chart"
+       },
+       "action": "appear",
+       "duration_ms": 5000,
+       "values": [
+        "/optimizers/adamw/loss/value",
+        "/optimizers/adamw/loss/value/0",
+        "/optimizers/adamw/loss/value/30",
+        "/optimizers/steps"
+       ],
+       "visual": "AdamW's recorded losses are drawn step by step.",
+       "badge": "AdamW: the project's reference optimizer",
+       "concepts": [
+        "loss-over-steps"
+       ],
+       "compare_with": [
+        "race-adamw"
+       ]
+      },
+      {
+       "id": "race-all",
+       "camera": {
+        "region": "loss_chart"
+       },
+       "action": "appear",
+       "duration_ms": 5500,
+       "values": [
+        "/optimizers/adam/loss/value",
+        "/optimizers/muon/loss/value",
+        "/optimizers/sgd_momentum/loss/value",
+        "/optimizers/sgd_momentum/loss/value/10",
+        "/optimizers/sgd_momentum/loss/value/13",
+        "/optimizers/sgd_momentum/loss/value/6"
+       ],
+       "visual": "The other three curves are drawn from the same start: canonical optional Muon plus Adam and SGD with momentum as comparisons.",
+       "badge": "AdamW and Muon: canonical reference; Adam and SGD with momentum: educational comparisons",
+       "concepts": [
+        "loss-over-steps",
+        "muon-status"
+       ],
+       "compare_with": [
+        "race-all"
+       ]
+      },
+      {
+       "id": "g-race-sgd",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "loss_chart"
+       },
+       "action": "highlight",
+       "duration_ms": 4000,
+       "values": [
+        "/optimizers/sgd_momentum/loss/value/13"
+       ],
+       "visual": "SGD's curve is highlighted at its peak after the overshoot.",
+       "badge": "AdamW and Muon: canonical reference; Adam and SGD with momentum: educational comparisons",
+       "concepts": [
+        "no-guarantee"
+       ],
+       "compare_with": [
+        "race-all"
+       ]
+      },
+      {
+       "id": "race-tail",
+       "camera": {
+        "region": "loss_chart"
+       },
+       "action": "zoom",
+       "duration_ms": 4500,
+       "values": [
+        "/optimizers/adam/loss/value/30",
+        "/optimizers/adamw/loss/value/30",
+        "/optimizers/muon/loss/value/30",
+        "/optimizers/sgd_momentum/loss/value/30",
+        "/optimizers/steps"
+       ],
+       "visual": "The axes rescale to zoom into the last steps.",
+       "badge": "AdamW and Muon: canonical reference; Adam and SGD with momentum: educational comparisons",
+       "concepts": [
+        "no-guarantee",
+        "one-problem-no-ranking"
+       ],
+       "compare_with": [
+        "race-tail"
+       ]
+      },
+      {
+       "id": "g-race-recap",
+       "tracks": [
+        "guided"
+       ],
+       "camera": {
+        "region": "loss_chart"
+       },
+       "action": "highlight",
+       "duration_ms": 4500,
+       "values": [
+        "/optimizers/adamw/loss/value/30"
+       ],
+       "visual": "The curves step back behind a \"So far\" card; the narration gives the caveat.",
+       "badge": "AdamW and Muon: canonical reference; Adam and SGD with momentum: educational comparisons",
+       "key_result": true,
+       "hold_ms": 2400,
+       "concepts": [
+        "loss-over-steps",
+        "one-problem-no-ranking"
+       ],
+       "compare_with": [
+        "race-tail"
+       ]
+      }
+     ],
+     "bridge": {
+      "guided": {
+       "text": "The same ideas, written as maths",
+       "to": [
+        "race-adamw",
+        "race-all",
+        "race-tail"
+       ]
+      },
+      "expert": {
+       "text": "The same ideas, in plain words",
+       "to": [
+        "race-adamw",
+        "race-all",
+        "g-race-sgd",
+        "race-tail",
+        "g-race-recap"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  "learning": {
+   "title": "It learns the rule by itself",
+   "part_of": "training",
+   "mode": "fp32",
+   "provenance": "canonical-reference (the explainer network trained on fictional evenings; embedded at /learning in trace.json)",
+   "chapters": [
+    {
+     "id": "learning",
+     "title": "It learns the rule by itself",
+     "steps": [
+      {
+       "id": "g-learn-question",
+       "camera": {
+        "region": "learning.data"
+       },
+       "action": "appear",
+       "duration_ms": 4800,
+       "values": [],
+       "visual": "A card: \"Can it find a rule by itself?\" with the made-up rule in words: the better the film, the less tiredness matters.",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "learn-from-examples"
+       ],
+       "compare_with": [
+        "learn-setup"
+       ]
+      },
+      {
+       "id": "g-learn-data",
+       "camera": {
+        "region": "learning.data"
+       },
+       "action": "appear",
+       "duration_ms": 5200,
+       "values": [
+        "/learning/about/evening_count"
+       ],
+       "visual": "Four hundred dots appear on a rating (across) by tiredness (up) square, each coloured by its made-up sleepiness; a \"made-up evenings\" tag.",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "many-examples",
+        "fictional-examples"
+       ],
+       "compare_with": [
+        "learn-setup"
+       ]
+      },
+      {
+       "id": "g-learn-before",
+       "camera": {
+        "region": "learning.maps"
+       },
+       "action": "appear",
+       "duration_ms": 5200,
+       "values": [
+        "/learning/grid/before"
+       ],
+       "visual": "Left map: predicted sleepiness before training over rating (across) and tiredness (up); grey marks values below 0, outside the scale.",
+       "focus": ".xs-map-before",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "before-after-maps"
+       ],
+       "compare_with": [
+        "learn-maps"
+       ]
+      },
+      {
+       "id": "g-learn-train",
+       "camera": {
+        "region": "learning.maps"
+       },
+       "action": "morph",
+       "duration_ms": 5600,
+       "values": [
+        "/learning/about/training/steps",
+        "/learning/loss/value/0",
+        "/learning/loss/value/80"
+       ],
+       "visual": "A small loss curve beside the maps falls from its start to its end value as the step counter runs; the frames between recorded values are presentation only.",
+       "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
+       "keyframes": [
+        "/learning/loss/value/0",
+        "/learning/loss/value/80"
+       ],
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "training-many-steps"
+       ],
+       "compare_with": [
+        "learn-maps"
+       ]
+      },
+      {
+       "id": "g-learn-after",
+       "camera": {
+        "region": "learning.maps"
+       },
+       "action": "appear",
+       "duration_ms": 5600,
+       "values": [
+        "/learning/grid/after"
+       ],
+       "visual": "Right map: predicted sleepiness after training, beside the before map, same colour scale.",
+       "key_result": true,
+       "hold_ms": 2000,
+       "focus": ".xs-map-after",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "before-after-maps",
+        "learn-from-examples"
+       ],
+       "compare_with": [
+        "learn-maps"
+       ]
+      },
+      {
+       "id": "g-learn-new",
+       "camera": {
+        "region": "learning.maps"
+       },
+       "action": "highlight",
+       "duration_ms": 5000,
+       "values": [
+        "/learning/probes/0/after/1",
+        "/learning/probes/1/after/1"
+       ],
+       "visual": "Two new evenings are marked on the after map (tired, rating 9.5; tired, rating 3) with their predicted sleepiness.",
+       "key_result": true,
+       "hold_ms": 1600,
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "generalization-new-evening"
+       ],
+       "compare_with": [
+        "learn-probes"
+       ]
+      },
+      {
+       "id": "g-learn-limit",
+       "camera": {
+        "region": "learning.maps"
+       },
+       "action": "highlight",
+       "duration_ms": 5200,
+       "values": [
+        "/learning/probes/1/after/1",
+        "/learning/probes/1/rule/1",
+        "/learning/probes/3/after/1",
+        "/learning/probes/3/rule/1"
+       ],
+       "visual": "The after map beside the rule's map; the weak-film column is outlined where the two differ most.",
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "our-network-limit"
+       ],
+       "compare_with": [
+        "learn-limit"
+       ]
+      },
+      {
+       "id": "g-learn-lesson",
+       "camera": {
+        "region": "learning.data"
+       },
+       "action": "appear",
+       "duration_ms": 4800,
+       "values": [],
+       "visual": "A closing card: made-up evenings, a tiny network; real systems need real data, many more examples and checks.",
+       "hold_ms": 1600,
+       "tracks": [
+        "guided"
+       ],
+       "concepts": [
+        "lesson-real-data"
+       ],
+       "compare_with": [
+        "learn-lesson"
+       ]
+      },
+      {
+       "id": "learn-setup",
+       "camera": {
+        "region": "learning.data"
+       },
+       "action": "appear",
+       "duration_ms": 6000,
+       "values": [
+        "/learning/about/evening_count",
+        "/learning/about/training/steps"
+       ],
+       "visual": "Expert card: the rule as a formula, the sample count, seeds, optimizer settings and step count.",
+       "tracks": [
+        "expert"
+       ],
+       "concepts": [
+        "learn-from-examples",
+        "many-examples",
+        "fictional-examples",
+        "training-many-steps"
+       ],
+       "compare_with": [
+        "g-learn-question",
+        "g-learn-data"
+       ]
+      },
+      {
+       "id": "learn-maps",
+       "camera": {
+        "region": "learning.maps"
+       },
+       "action": "appear",
+       "duration_ms": 6000,
+       "values": [
+        "/learning/grid/before",
+        "/learning/grid/after",
+        "/learning/loss/value/0",
+        "/learning/loss/value/80",
+        "/learning/about/training/steps"
+       ],
+       "visual": "Both maps with axes and colour scale, and the loss values before and after.",
+       "tracks": [
+        "expert"
+       ],
+       "concepts": [
+        "before-after-maps",
+        "training-many-steps"
+       ],
+       "compare_with": [
+        "g-learn-before",
+        "g-learn-train",
+        "g-learn-after"
+       ]
+      },
+      {
+       "id": "learn-probes",
+       "camera": {
+        "region": "learning.maps"
+       },
+       "action": "highlight",
+       "duration_ms": 5200,
+       "values": [
+        "/learning/probes/0/after/1",
+        "/learning/probes/1/after/1",
+        "/learning/probes/0/rule/1",
+        "/learning/probes/1/rule/1"
+       ],
+       "visual": "Held-out probes on the after map, with the rule's values beside them.",
+       "tracks": [
+        "expert"
+       ],
+       "concepts": [
+        "generalization-new-evening"
+       ],
+       "compare_with": [
+        "g-learn-new"
+       ]
+      },
+      {
+       "id": "learn-limit",
+       "camera": {
+        "region": "learning.maps"
+       },
+       "action": "highlight",
+       "duration_ms": 6000,
+       "values": [
+        "/learning/measured/direction_radius/min",
+        "/learning/measured/direction_radius/max",
+        "/learning/measured/direction_radius/expected",
+        "/learning/measured/grid_mean_absolute_error/sleepiness",
+        "/learning/measured/grid_mean_absolute_error/enjoyment",
+        "/learning/probes/1/after/1",
+        "/learning/probes/1/rule/1",
+        "/learning/probes/3/after/1",
+        "/learning/probes/3/rule/1"
+       ],
+       "visual": "The outputs plotted in score space, close to one ellipse but not exactly on it; the measured radius, the epsilon-free radius and the grid errors.",
+       "tracks": [
+        "expert"
+       ],
+       "concepts": [
+        "our-network-limit"
+       ],
+       "compare_with": [
+        "g-learn-limit"
+       ]
+      },
+      {
+       "id": "learn-lesson",
+       "camera": {
+        "region": "learning.data"
+       },
+       "action": "appear",
+       "duration_ms": 4500,
+       "values": [],
+       "visual": "Closing card: fictional data; real use needs data, validation and more examples.",
+       "tracks": [
+        "expert"
+       ],
+       "concepts": [
+        "lesson-real-data"
+       ],
+       "compare_with": [
+        "g-learn-lesson"
+       ]
+      }
+     ],
+     "bridge": {
+      "guided": {
+       "text": "The same ideas, written as maths",
+       "to": [
+        "learn-setup",
+        "learn-maps",
+        "learn-probes",
+        "learn-limit",
+        "learn-lesson"
+       ]
+      },
+      "expert": {
+       "text": "The same ideas, in plain words",
+       "to": [
+        "g-learn-question",
+        "g-learn-data",
+        "g-learn-before",
+        "g-learn-train",
+        "g-learn-after",
+        "g-learn-new",
+        "g-learn-limit",
+        "g-learn-lesson"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ },
+ "concepts": {
+  "story-question": {
+   "title": "the question and the two scores",
+   "guided": "Should I watch a film tonight? Two scores help a person decide.",
+   "expert": "Regression on a batch of two evenings: two input features, two continuous targets."
+  },
+  "fictional-examples": {
+   "title": "made-up examples",
+   "guided": "The evenings are invented for the example, not real data.",
+   "expert": "Fictional illustrative training examples, not observed data."
+  },
+  "input-features": {
+   "title": "input features",
+   "guided": "The network only sees numbers that describe the evening; they are inputs, not neurons.",
+   "expert": "Input features x: rating divided by 10 and tiredness, a 2 x 2 batch matrix."
+  },
+  "output-scores": {
+   "title": "two scores, not probabilities",
+   "guided": "Two scores come out; they are estimates, not chances, and a person decides.",
+   "expert": "Two regression outputs under mean squared error: unbounded, uncalibrated, never probabilities."
+  },
+  "interaction": {
+   "title": "an interaction",
+   "guided": "When one input changes what another input does, a straight-line rule cannot capture it; hidden neurons can.",
+   "expert": "The targets contain an interaction no model linear in the inputs represents, so the network needs a nonlinear part: its gated hidden layer."
+  },
+  "weights": {
+   "title": "weights",
+   "guided": "Each connection carries a number the network learns, a weight.",
+   "expert": "Weight matrices, initialised from the seed, updated by training."
+  },
+  "neuron-weighted-sum": {
+   "title": "a neuron weighs and adds",
+   "guided": "A neuron is a tiny calculator: it multiplies each input by a weight and adds the results.",
+   "expert": "A unit computes a dot product of its input with its weight row."
+  },
+  "linear-unit": {
+   "title": "linear units",
+   "guided": "Neurons that only weigh and add (and maybe add a bias) are linear units.",
+   "expert": "Linear units: affine maps with no activation (input and output projections)."
+  },
+  "matrix-at-once": {
+   "title": "a matrix does it all at once",
+   "guided": "Stacking the weight rows into a table (a matrix) computes every neuron at once.",
+   "expert": "Matrix-vector product: all units of a layer in one product."
+  },
+  "residual-stream": {
+   "title": "the running values",
+   "guided": "The network keeps a short list of running values (the residual stream) that later steps add to.",
+   "expert": "The residual stream h, of width 2."
+  },
+  "block-two-roads": {
+   "title": "two roads in the block",
+   "guided": "A block has a shortcut and a road that computes a correction; at the end they are added.",
+   "expert": "Pre-norm residual block: h + F(h)."
+  },
+  "normalize-size": {
+   "title": "even out the size",
+   "guided": "The block divides the running values by their typical size, so they keep their direction but get a typical size of 1.",
+   "expert": "RMSNorm: multiply by the inverse root mean square."
+  },
+  "normalization-epsilon": {
+   "title": "a tiny safety number",
+   "guided": "A tiny number is added before the square root so it never divides by zero.",
+   "expert": "The RMSNorm epsilon inside the square root."
+  },
+  "normalization-gain": {
+   "title": "a learned gain",
+   "guided": "Each evened-out value is then multiplied by a learned gain that starts at 1.",
+   "expert": "The RMSNorm scale vector, initialised to ones."
+  },
+  "gated-hidden-neuron": {
+   "title": "gated hidden neurons",
+   "guided": "Each hidden neuron has an up row and a gate row of weights and gives one number: its up value times its gate multiplier.",
+   "expert": "SwiGLU channel: up_j times SiLU(gate_j), with rows of W_up and W_gate."
+  },
+  "gate-scales-signal": {
+   "title": "the gate scales the signal",
+   "guided": "The gate multiplier is near zero for strongly negative gates, close to the gate for large positive ones, and can even be negative.",
+   "expert": "SiLU(g) = g times sigmoid(g): minimum about -0.28, unbounded above."
+  },
+  "down-recombination": {
+   "title": "recombine",
+   "guided": "Each hidden neuron sends its output along its own outgoing weights; adding what arrives mixes them back into two numbers.",
+   "expert": "The down projection: a linear recombination; column j of W_down is neuron j's outgoing weights."
+  },
+  "residual-shortcut": {
+   "title": "the shortcut",
+   "guided": "The correction is added to the running values that took the shortcut, instead of replacing them.",
+   "expert": "Residual add h' = h + delta."
+  },
+  "final-normalize": {
+   "title": "a last evening-out",
+   "guided": "Before answering, the size is evened out once more.",
+   "expert": "Final RMSNorm before the head."
+  },
+  "output-units-bias": {
+   "title": "output neurons with a bias",
+   "guided": "Two output linear units weigh and add, plus a learned bias, to give the scores.",
+   "expert": "Output projection y = W_out n + b."
+  },
+  "scores-are-estimates": {
+   "title": "untrained estimates",
+   "guided": "With untrained weights the scores are rough estimates and can lie outside 0 to 1; we never clip them.",
+   "expert": "Untrained outputs fall outside the target range and are shown unclamped."
+  },
+  "batch": {
+   "title": "a batch",
+   "guided": "Both evenings go through the same weights together: a batch.",
+   "expert": "Batch of 2 rows sharing every parameter."
+  },
+  "training-loop": {
+   "title": "the training loop",
+   "guided": "Training repeats: score, measure how wrong, send the blame back, nudge the weights.",
+   "expert": "Forward, loss, backward, optimizer step."
+  },
+  "activation-cache": {
+   "title": "a memory of the forward pass",
+   "guided": "Training keeps every number from the forward pass for the way back.",
+   "expert": "The activation cache, including binary64 inverse root mean squares."
+  },
+  "targets-what-happened": {
+   "title": "targets",
+   "guided": "The targets are what really happened on each evening.",
+   "expert": "Targets y*: the observed scores of the fictional evenings."
+  },
+  "miss": {
+   "title": "misses",
+   "guided": "Each miss is a score minus its target.",
+   "expert": "Error e = y - y*."
+  },
+  "squared-miss": {
+   "title": "squared misses",
+   "guided": "Squaring makes every miss count as positive and big misses count much more.",
+   "expert": "Squared errors."
+  },
+  "loss-how-wrong": {
+   "title": "the loss (how wrong we were)",
+   "guided": "The loss is the average squared miss: one number for how wrong we were.",
+   "expert": "Mean squared error over all outputs."
+  },
+  "blame-on-outputs": {
+   "title": "blame on each score",
+   "guided": "Each score's share of the blame, its gradient, is its miss times 2 divided by 4.",
+   "expert": "dL/dy = 2e / 4."
+  },
+  "blame-flows-back": {
+   "title": "the blame flows back",
+   "guided": "The blame flows backwards through every step in reverse order (the chain rule).",
+   "expert": "Reverse-mode differentiation through every operation."
+  },
+  "weight-gradient": {
+   "title": "one weight's gradient",
+   "guided": "A weight's gradient adds, over the evenings, the value it carried times the blame it received.",
+   "expert": "dL/dW = sum over the batch of incoming gradient times layer input."
+  },
+  "every-weight-gradient": {
+   "title": "every weight has a gradient",
+   "guided": "All 26 numbers end up with a gradient.",
+   "expert": "A gradient for every parameter, stored in FP32."
+  },
+  "update-nudges-weights": {
+   "title": "the update nudges every weight",
+   "guided": "The optimizer nudges every weight a little against its gradient.",
+   "expert": "The optimizer step."
+  },
+  "momentum-memory": {
+   "title": "momentum",
+   "guided": "The optimizer keeps a running average of the gradients (momentum).",
+   "expert": "First moment m."
+  },
+  "second-moment-memory": {
+   "title": "the squared average",
+   "guided": "It also keeps a running average of the squared gradients, a typical size.",
+   "expert": "Second moment v."
+  },
+  "bias-correction": {
+   "title": "fair early estimates",
+   "guided": "Both averages start at zero, so early on they are scaled up to be fair (start-up correction).",
+   "expert": "Bias correction by 1 - beta^t."
+  },
+  "adaptive-ratio": {
+   "title": "the ratio",
+   "guided": "Momentum divided by the typical size gives a step direction with the gradient's sign, of size about 1 at first because the gradients are large compared with the tiny safety number.",
+   "expert": "m-hat over (sqrt(v-hat) + epsilon); at step 1 g / (|g| + epsilon), about sign(g) only for |g| >> epsilon, and 0 for g = 0."
+  },
+  "learning-rate": {
+   "title": "the learning rate",
+   "guided": "The learning rate sets how big each nudge is.",
+   "expert": "Learning rate eta."
+  },
+  "weight-decay": {
+   "title": "weight decay",
+   "guided": "AdamW also pulls every weight a little towards zero (weight decay).",
+   "expert": "Decoupled weight decay w(1 - eta lambda)."
+  },
+  "decay-exemptions": {
+   "title": "exemptions",
+   "guided": "The output bias is never shrunk.",
+   "expert": "Decay-exempt parameters."
+  },
+  "loss-drops": {
+   "title": "the loss drops",
+   "guided": "After the update the loss is smaller.",
+   "expert": "The loss after the step."
+  },
+  "toy-scope": {
+   "title": "a toy step",
+   "guided": "One step on two made-up evenings shows the mechanics, cannot learn the film rule, and need not improve every score.",
+   "expert": "Twenty-six parameters, one step: mechanics only; no monotone guarantee per example or output."
+  },
+  "adam-no-decay": {
+   "title": "Adam",
+   "guided": "Adam is AdamW without the pull towards zero.",
+   "expert": "Adam: weight decay 0."
+  },
+  "sgd-momentum-step": {
+   "title": "SGD with momentum",
+   "guided": "SGD with momentum steps in proportion to each gradient.",
+   "expert": "Heavy-ball SGD: b = mu b + g, w -= eta b."
+  },
+  "muon-status": {
+   "title": "Muon's place in the project",
+   "guided": "Muon is an optional optimizer of the project, built in the reference implementation and the .NET educational engine.",
+   "expert": "Optional OPT-STATE-001 optimizer (muon_hybrid32 and muon_hybrid_blockwise8bit), implemented in the canonical reference and .NET educational engine."
+  },
+  "muon-recipe": {
+   "title": "Muon's recipe",
+   "guided": "Canonical Muon runs in 32-bit floating point with momentum, five Newton-Schulz polish steps, and match-RMS shape scaling.",
+   "expert": "Canonical OPT-STATE-001 muon_hybrid32: ordered binary32 Nesterov EMA (beta = 0.5), five FP32 Newton-Schulz iterations, match-RMS scaling, and AdamW remainder."
+  },
+  "muon-momentum-lookahead": {
+   "title": "a look-ahead table",
+   "guided": "Muon keeps a running average of the gradient table and looks one step ahead.",
+   "expert": "Ordered binary32 Nesterov EMA momentum, beta = 0.5."
+  },
+  "muon-even-stretches": {
+   "title": "even out the stretches",
+   "guided": "A table stretches some directions more than others; Muon evens the stretches out.",
+   "expert": "Approximate orthogonalisation of the update."
+  },
+  "muon-newton-schulz": {
+   "title": "a fixed polynomial, five times",
+   "guided": "It divides the table by its overall size, then applies the same polynomial five times.",
+   "expert": "Frobenius normalisation, then five quintic Newton-Schulz iterations."
+  },
+  "muon-shape-scale": {
+   "title": "shape scale",
+   "guided": "Match-RMS shape scaling multiplies the step by 0.2 times the square root of the larger side (about 0.2828 for a 2 by 2 table).",
+   "expert": "Match-RMS shape scale 0.2 * sqrt(max(rows, cols)) = 0.28284273 in binary32 for 2 x 2 matrices."
+  },
+  "muon-split": {
+   "title": "which weights use Muon",
+   "guided": "Only the hidden tables use Muon; gains, biases and the outer layers keep AdamW.",
+   "expert": "Parameter split: hidden 2-D weights Muon, the rest AdamW."
+  },
+  "loss-over-steps": {
+   "title": "the loss over many steps",
+   "guided": "Repeating the loop keeps lowering the loss.",
+   "expert": "Loss curves over 30 steps."
+  },
+  "no-guarantee": {
+   "title": "bumps",
+   "guided": "An update does not have to lower the loss every time: several curves have bumps.",
+   "expert": "Updates need not be monotone: AdamW, Adam and SGD with momentum all have upward steps."
+  },
+  "one-problem-no-ranking": {
+   "title": "no ranking",
+   "guided": "One tiny problem says nothing about which optimizer is better in general.",
+   "expert": "One seed, one batch, untuned: no ranking."
+  },
+  "learn-from-examples": {
+   "title": "it finds the rule from examples",
+   "guided": "We never tell the network the rule; it finds the pattern from examples.",
+   "expert": "Generalisation from samples of an unstated rule."
+  },
+  "many-examples": {
+   "title": "many made-up evenings",
+   "guided": "We make many evenings from a stated rule with a little randomness.",
+   "expert": "400 samples from the rule plus Gaussian noise."
+  },
+  "training-many-steps": {
+   "title": "many nudges",
+   "guided": "Training nudges the weights thousands of times, two evenings at a time.",
+   "expert": "16,000 AdamW steps on mini-batches of 2."
+  },
+  "before-after-maps": {
+   "title": "before and after",
+   "guided": "A map of predicted sleepiness shows what the network believes before and after training.",
+   "expert": "Prediction maps over the input grid before and after training."
+  },
+  "generalization-new-evening": {
+   "title": "a brand-new evening",
+   "guided": "It gives sensible answers for evenings it never saw.",
+   "expert": "Held-out probes."
+  },
+  "our-network-limit": {
+   "title": "what this run did not learn",
+   "guided": "In this run its scores cluster close to a narrow curved band and it underplays tiredness for weak films; one run does not prove that the network could never learn it.",
+   "expert": "Final RMSNorm with epsilon = 1e-6 over a 2-wide stream h: squared radius 2 mean(h^2) / (mean(h^2) + epsilon), so the outputs lie near one ellipse, exactly on it only in the limit mean(h^2) >> epsilon; not an impossibility result."
+  },
+  "lesson-real-data": {
+   "title": "real data and checks",
+   "guided": "A real system needs real data, many more examples and careful checks.",
+   "expert": "Fictional data; real use needs data and validation."
+  }
+ }
+}

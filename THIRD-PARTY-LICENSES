@@ -1,0 +1,43 @@
+THIRD-PARTY CODE IN THIS REPOSITORY
+
+Kamerton itself is licensed under the Apache License, Version 2.0 (see LICENSE).
+This repository also includes third-party source code and ported algorithms
+under their respective open-source licenses:
+
+- cubecl-hip-sys 7.14.6085003 (Apache License 2.0 or MIT License):
+  vendor/cubecl-hip-sys-7.14.6085003/LICENSE-APACHE
+  vendor/cubecl-hip-sys-7.14.6085003/LICENSE-MIT
+
+- doctest 2.4.11 (MIT License):
+  src/cpp/test/vendor/doctest/LICENSE.txt
+
+- CORE-MATH binary32 logarithm (src/binary32/log/logf.c, MIT License; full
+  notice in NOTICE):
+  src/cpp/determinism/source/core_math_logarithm.cpp
+  src/dotnet/Kamerton.RandomNumberGeneration/CoreMathBinary32Logarithm.cs
+  src/julia/Kamerton/src/normal/normal_binary32_math.jl
+  src/mojo/kamerton_mojo/random_number_generation/core_math_logarithm.mojo
+  src/rust/determinism/src/core_math_logarithm.rs
+
+- bitsandbytes 0.49.1 8-bit dynamic quantization codebook tables (MIT License;
+  unsigned table modified at code 0 per OPT-STATE-001; full notice in NOTICE):
+  canonical-reference/src/kamerton_canonical/optimizer/state_persistence/_codebook_data.py
+  spec/optimizer-codebooks/bitsandbytes-0.49.1-unsigned-f32-le-u32.hex
+  spec/optimizer-codebooks/bitsandbytes-0.49.1-signed-f32-le-u32.hex
+  spec/optimizer-codebooks/second-moment-positive-f32-le-u32.hex
+  src/cpp/contracts/include/kamerton/contracts/q8_codebook_words.hpp
+  src/dotnet/Kamerton.OptimizerSupport/OptimizerQ8Codebooks.cs
+  src/julia/Kamerton/src/optimizer/q8/optimizer_q8_signed_codebook.jl
+  src/julia/Kamerton/src/optimizer/q8/optimizer_q8_unsigned_codebook.jl
+  src/mojo/kamerton_mojo/optimizer/q8/q8_signed_codebook.mojo
+  src/mojo/kamerton_mojo/optimizer/q8/q8_unsigned_codebook.mojo
+  src/python/shared/src/kamerton_python_shared/optimizer/state/q8_codebook.py
+  src/rust/dtypes/src/blockwise_q8_codebook.rs
+
+- Anime.js 4.5.0 (MIT License; pinned npm dependency bundled into generated
+  documentation builds with full license text in assets/licences/animejs-MIT.txt;
+  full notice in NOTICE)
+
+- Kokoro-82M (Apache License 2.0, hexgrad/Kokoro-82M, voice af_heart; used to
+  generate optional pre-rendered narration audio for published documentation
+  artifacts; notice in NOTICE)

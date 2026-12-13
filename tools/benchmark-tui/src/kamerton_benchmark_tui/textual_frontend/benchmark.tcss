@@ -1,0 +1,95 @@
+Screen {
+    background: $background;
+}
+
+#status-line {
+    height: 1;
+    background: $panel;
+}
+
+#readiness-banner {
+    height: auto;
+    min-height: 1;
+}
+
+#views {
+    height: 1fr;
+}
+
+TabPane {
+    padding: 0;
+}
+
+QueueView, RunningView, ResultsView, ReadinessView {
+    height: 1fr;
+}
+
+DataTable {
+    height: 1fr;
+    min-height: 4;
+}
+
+#observations-table {
+    height: auto;
+    max-height: 9;
+}
+
+.detail {
+    height: auto;
+    max-height: 12;
+    padding: 0 1;
+    border-top: solid $primary 40%;
+}
+
+.headline {
+    height: auto;
+    padding: 0 1 1 1;
+}
+
+#activity {
+    height: 5;
+    padding: 0 1;
+    border-top: solid $primary 40%;
+    background: $surface;
+}
+
+ConfirmDialog, AppendJobDialog {
+    align: center middle;
+    background: $background 70%;
+}
+
+.dialog {
+    width: 76;
+    max-width: 96%;
+    height: auto;
+    max-height: 94%;
+    overflow-y: auto;
+    padding: 1 2;
+    border: round $accent;
+    background: $surface;
+}
+
+.dialog.wide {
+    width: 110;
+}
+
+.dialog-title {
+    text-style: bold;
+    color: $accent;
+    margin-bottom: 1;
+}
+
+.dialog-buttons {
+    height: auto;
+    margin-top: 1;
+    align-horizontal: right;
+}
+
+.dialog-buttons Button {
+    margin-left: 1;
+}
+
+#plan-preview, #append-readiness {
+    height: auto;
+    margin-top: 1;
+}

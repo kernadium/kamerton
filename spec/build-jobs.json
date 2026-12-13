@@ -1,0 +1,71 @@
+{
+  "jobs": [
+    {
+      "engine": "cpp_hip",
+      "family": "cpp",
+      "route_scope": "mixed"
+    },
+    {
+      "engine": "cpp_kokkos",
+      "family": "cpp",
+      "route_scope": "mixed"
+    },
+    {
+      "engine": "dotnet_educational",
+      "family": "dotnet",
+      "route_scope": "cpu"
+    },
+    {
+      "engine": "dotnet_optimized",
+      "family": "dotnet",
+      "route_scope": "cpu"
+    },
+    {
+      "engine": "julia",
+      "family": "julia",
+      "route_scope": "mixed"
+    },
+    {
+      "engine": "mojo",
+      "family": "mojo",
+      "route_scope": "mixed"
+    },
+    {
+      "engine": "python_iree",
+      "family": "python",
+      "route_scope": "mixed"
+    },
+    {
+      "engine": "python_jax",
+      "family": "python",
+      "route_scope": "mixed"
+    },
+    {
+      "engine": "python_triton",
+      "family": "python",
+      "route_scope": "mixed"
+    },
+    {
+      "engine": "rust_burn",
+      "family": "rust",
+      "route_scope": "mixed"
+    },
+    {
+      "engine": "rust_cubecl",
+      "family": "rust",
+      "route_scope": "mixed"
+    },
+    {
+      "engine": "rust_educational",
+      "family": "rust",
+      "route_scope": "cpu"
+    },
+    {
+      "engine": "rust_optimized",
+      "family": "rust",
+      "route_scope": "cpu"
+    }
+  ],
+  "schema": "kamerton.build-jobs/v1",
+  "status": "job_inputs_only_not_a_configured_runner"
+}

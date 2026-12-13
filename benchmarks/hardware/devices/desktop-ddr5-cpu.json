@@ -1,0 +1,83 @@
+{
+  "architecture": {
+    "family": null,
+    "target": null
+  },
+  "id": "desktop-ddr5-cpu",
+  "instructions": {
+    "bf16": {
+      "matrix": {
+        "status": "unknown"
+      }
+    },
+    "fp32": {
+      "vector": {
+        "status": "unknown"
+      }
+    }
+  },
+  "kind": "cpu",
+  "measurements": {},
+  "memory": {
+    "advertised_bytes": {
+      "kind": "example",
+      "note": "Illustrative desktop build of two 32 GiB DDR5 modules; chosen for the reference page rather than measured on a specific host",
+      "value": 68719476736
+    },
+    "bandwidth_bytes_per_second": {
+      "measured": [],
+      "published": {
+        "kind": "not_published",
+        "note": "Processor memory-channel speed specification page not yet retrieved and verified",
+        "value": null
+      }
+    },
+    "note": "DDR5-5600 example desktop configuration, shared with the operating system",
+    "technology": "DDR5",
+    "topology": "host_ram",
+    "usable_bytes": {
+      "basis": "example_build",
+      "kind": "example",
+      "note": "Illustrative desktop build of two 32 GiB DDR5 modules; shared with the operating system and other programs",
+      "value": 68719476736
+    }
+  },
+  "name": "AMD Ryzen 9 9950X desktop, DDR5-5600",
+  "peaks_mops_per_second": {
+    "bf16": {
+      "matrix": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "unspecified",
+          "measured": [],
+          "published": {
+            "kind": "not_applicable",
+            "note": "Desktop CPU has no dedicated matrix core unit",
+            "value": null
+          },
+          "sparsity": "dense"
+        }
+      ]
+    },
+    "fp32": {
+      "vector": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "unspecified",
+          "measured": [],
+          "published": {
+            "kind": "not_published",
+            "note": "AMD does not publish a peak arithmetic rate for this processor",
+            "value": null
+          },
+          "sparsity": "dense"
+        }
+      ]
+    }
+  },
+  "schema": "kamerton.hardware-device/v1",
+  "short": "Desktop CPU",
+  "sources": {},
+  "tag": "Example desktop",
+  "vendor": "AMD"
+}

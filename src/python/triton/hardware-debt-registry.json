@@ -1,0 +1,259 @@
+{
+  "entries": [
+    {
+      "consumer": "tests/kernels/contraction/test_contraction_sensitive_inputs_triton.py",
+      "expiry": "2027-06-08T00:00:00Z",
+      "hardware_debt_registry_entry": "python_triton.contraction_sensitive_inputs.gfx1151",
+      "measured_toolchain": {
+        "torch": "2.15.0+rocm10.2.0",
+        "triton": "3.9.0+git0a6e13e6.rocm10.2.0"
+      },
+      "measurement_evidence": [
+        {
+          "label": "gpu-contraction-seven-row-replay.json",
+          "sha256": "e76709feb4cac9ecb4dcfe255d6d68ae9c30d0c654629a47bfe995320999fdf0"
+        },
+        {
+          "label": "seven-row.stdout.log",
+          "sha256": "df60c9b1d22af1f29b313e56f1ea12561130df49ed6e3e9e16246588c9d624e9"
+        },
+        {
+          "label": "seven-row.junit.xml",
+          "sha256": "64795d829c1ec1d35c02f0574830265401da63afb3cfb3e006a070d395c3fde7"
+        }
+      ],
+      "measurement_id": "python_triton-contraction-seven-row-replay-2026-12-08",
+      "named_target_id": "gfx1151",
+      "owner": "engine:python_triton",
+      "parameters": {
+        "rms_epsilon": 0.0001
+      },
+      "provenance_class": "measured_for_named_target",
+      "rows": {
+        "rms-norm-input-grad": {
+          "contracted_word": "0x3F11F611",
+          "inputs": {
+            "normalization_scale": {
+              "binary32_words": [
+                "0x3E56B3F1",
+                "0x3EDACF0A"
+              ],
+              "shape": [
+                2
+              ]
+            },
+            "residual_stream": {
+              "binary32_words": [
+                "0xC0549D8A",
+                "0xC08F973D"
+              ],
+              "shape": [
+                1,
+                2
+              ]
+            },
+            "result_gradient": {
+              "binary32_words": [
+                "0x41204712",
+                "0x41AC1D74"
+              ],
+              "shape": [
+                1,
+                2
+              ]
+            }
+          },
+          "output": "input_gradient",
+          "output_index": 1,
+          "strict_word": "0x3F11F610"
+        },
+        "rms-norm-normalized": {
+          "contracted_word": "0x3E921C2C",
+          "inputs": {
+            "normalization_scale": {
+              "binary32_words": [
+                "0x3E56B3F1",
+                "0x3EDACF0A"
+              ],
+              "shape": [
+                2
+              ]
+            },
+            "residual_stream": {
+              "binary32_words": [
+                "0x400C1136",
+                "0xBF1E1608"
+              ],
+              "shape": [
+                1,
+                2
+              ]
+            }
+          },
+          "output": "normalized",
+          "output_index": 0,
+          "strict_word": "0x3E921C2D"
+        },
+        "rms-norm-scale-grad": {
+          "contracted_word": "0xBFEED909",
+          "inputs": {
+            "normalization_scale": {
+              "binary32_words": [
+                "0x3EDD4F5F",
+                "0x3F46A12B"
+              ],
+              "shape": [
+                2
+              ]
+            },
+            "residual_stream": {
+              "binary32_words": [
+                "0x400682F4",
+                "0x3FCADC59",
+                "0x3EAC1331",
+                "0xBFE4B71B"
+              ],
+              "shape": [
+                2,
+                2
+              ]
+            },
+            "result_gradient": {
+              "binary32_words": [
+                "0xBF1A5BD5",
+                "0x3F90C48B",
+                "0xBF1B610D",
+                "0x40024631"
+              ],
+              "shape": [
+                2,
+                2
+              ]
+            }
+          },
+          "output": "normalization_scale_gradient",
+          "output_index": 1,
+          "strict_word": "0xBFEED908"
+        },
+        "silu-input-gradient": {
+          "contracted_word": "0xBC92CFF9",
+          "inputs": {
+            "gate_projection": {
+              "binary32_words": [
+                "0xBF8E7B38"
+              ],
+              "shape": [
+                1,
+                1
+              ]
+            },
+            "result_gradient": {
+              "binary32_words": [
+                "0xBEE4DDE6"
+              ],
+              "shape": [
+                1,
+                1
+              ]
+            }
+          },
+          "output": "input_gradient",
+          "output_index": 0,
+          "strict_word": "0xBC92CFF8"
+        },
+        "softmax-loss": {
+          "contracted_word": "0x40301ABC",
+          "inputs": {
+            "class_index": {
+              "shape": [
+                1
+              ],
+              "uint32_values": [
+                0
+              ]
+            },
+            "logits": {
+              "binary32_words": [
+                "0xBF846AE2",
+                "0xBF35C491",
+                "0xBFB069F7",
+                "0x3FBFA622"
+              ],
+              "shape": [
+                1,
+                4
+              ]
+            }
+          },
+          "output": "loss",
+          "output_index": 0,
+          "strict_word": "0x40301ABB"
+        },
+        "softmax-probability-tail": {
+          "contracted_word": "0x0041CD5A",
+          "inputs": {
+            "class_index": {
+              "shape": [
+                1
+              ],
+              "uint32_values": [
+                0
+              ]
+            },
+            "logits": {
+              "binary32_words": [
+                "0x00000000",
+                "0xC2B000FC"
+              ],
+              "shape": [
+                1,
+                2
+              ]
+            }
+          },
+          "output": "softmax_probability",
+          "output_index": 1,
+          "strict_word": "0x0041CD59"
+        },
+        "swiglu-gate-gradient": {
+          "contracted_word": "0x3C46E7B2",
+          "inputs": {
+            "gate_projection": {
+              "binary32_words": [
+                "0xBE81D1C7"
+              ],
+              "shape": [
+                1,
+                1
+              ]
+            },
+            "result_gradient": {
+              "binary32_words": [
+                "0x3E366998"
+              ],
+              "shape": [
+                1,
+                1
+              ]
+            },
+            "up_projection": {
+              "binary32_words": [
+                "0x3E3A4FC4"
+              ],
+              "shape": [
+                1,
+                1
+              ]
+            }
+          },
+          "output": "gate_gradient",
+          "output_index": 0,
+          "strict_word": "0x3C46E7B3"
+        }
+      },
+      "target_identity_scheme": "torch_gcn_arch_name",
+      "what_a_change_means": "A strict word that differs on the named target means the strict route or the pinned toolchain changed: re-measure with the contraction search instruments and renew this entry; never edit a word by hand. Another target has no measurement and its tests skip as environment_unavailable. The registered measurement covers seven fixed inputs (including softmax-loss and softmax-probability-tail for the binary32 exp and compensated log1p softmax route) on the recorded toolchain, and does not cover SiLU forward, SwiGLU forward, softmax backward, or loss-finalization binary identity because all four compile to instruction-identical AMDGCN binaries with and without fp fusion on triton 3.9.0+git0a6e13e6.rocm10.2.0."
+    }
+  ],
+  "schema": "kamerton.python_triton.hardware_debt_registry/v1"
+}

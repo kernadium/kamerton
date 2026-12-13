@@ -1,0 +1,43 @@
+{
+  "artifact_kind": "elementary_envelope_catalog_v1",
+  "contract_id": "kamerton:tolerance:1.0",
+  "payload": {
+    "asset_version": "tol001_elementary_envelope_catalog_v1",
+    "catalog_series_id": "tol001_elementary_envelopes_v1",
+    "predecessor_catalog_sha256": null,
+    "routes": [
+      {
+        "catalog_route_id": "canonical_strict_math_v1",
+        "function_envelopes": [
+          {
+            "evaluation_dtype": "binary32",
+            "function_family": "division",
+            "maximum_error_ulps": 0.5
+          },
+          {
+            "evaluation_dtype": "binary32",
+            "function_family": "log",
+            "maximum_error_ulps": 0.5
+          },
+          {
+            "evaluation_dtype": "binary32",
+            "function_family": "sqrt",
+            "maximum_error_ulps": 0.5
+          }
+        ],
+        "implementation_identity": "mpmath_1_3_0_dual_256_512_binary32_rne_v1",
+        "review_evidence": [
+          {
+            "evidence_id": "binary32-division-and-square-root-correctly-rounded",
+            "evidence_sha256": "70597e761485c0ded664a92d20d61507912a3efe8d97a30342df4853ed0981f4"
+          },
+          {
+            "evidence_id": "binary32-log-checked-at-two-precisions",
+            "evidence_sha256": "d4b25fd8970ba65f1ccc5f568d23b20ed15196a9c1d56dd8fa68584f7f4f62b1"
+          }
+        ]
+      }
+    ],
+    "tolerance_decision_id": "TOL-001"
+  }
+}

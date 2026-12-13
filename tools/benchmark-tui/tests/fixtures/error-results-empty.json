@@ -1,0 +1,1 @@
+{"command":"report","data":null,"errors":[{"code":"BENCH_RESULTS_EMPTY","message":"no complete development result bundle exists"}],"schema":"kamerton.benchmark-command-envelope/v1","status":"error"}

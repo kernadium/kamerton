@@ -1,0 +1,15 @@
+#!/bin/sh
+# The request selects OpenBLAS on CPU, or an isolated Reactant CPU or ROCm runtime.
+case "$0" in
+    */*) entry_parent=${0%/*} ;;
+    *) entry_parent=. ;;
+esac
+entry_directory=$(CDPATH= cd -- "${entry_parent:-/}" && pwd) || exit 1
+package_directory="$entry_directory/../../src/julia/Kamerton"
+. "$package_directory/src/configuration/kamerton-julia-threads.in"
+: "${XLA_REACTANT_GPU_PREALLOCATE:=false}"
+: "${XLA_REACTANT_GPU_MEM_FRACTION:=0.25}"
+export JULIA_LOAD_PATH=@:@stdlib XLA_REACTANT_GPU_PREALLOCATE XLA_REACTANT_GPU_MEM_FRACTION
+exec julia --optimize=2 --startup-file=no --history-file=no --depwarn=error --threads="$threads" \
+  --project="$package_directory/environments/reactant" \
+  "$package_directory/bin/julia.jl" "$@"

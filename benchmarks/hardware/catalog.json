@@ -1,0 +1,51 @@
+{
+  "compare_limits": {
+    "max": 4,
+    "min": 1
+  },
+  "custom_defaults": {
+    "bandwidth_bytes_per_second": 100000000000,
+    "bf16_dense_matrix_mops_per_second": null,
+    "usable_bytes": 17179869184
+  },
+  "default_compare": [
+    "strix-halo",
+    "radeon-ai-pro-r9700",
+    "geforce-rtx-5090"
+  ],
+  "groups": [
+    {
+      "devices": [
+        "strix-halo"
+      ],
+      "id": "ours",
+      "label": "Our machine"
+    },
+    {
+      "devices": [
+        "radeon-ai-pro-r9700",
+        "geforce-rtx-5080",
+        "geforce-rtx-5090",
+        "dgx-spark"
+      ],
+      "id": "gpu",
+      "label": "Workstation and consumer GPUs"
+    },
+    {
+      "devices": [
+        "instinct-mi300x",
+        "h100-sxm"
+      ],
+      "id": "datacentre",
+      "label": "Data-centre GPUs"
+    },
+    {
+      "devices": [
+        "desktop-ddr5-cpu"
+      ],
+      "id": "cpu",
+      "label": "Desktop CPU"
+    }
+  ],
+  "schema": "kamerton.hardware-catalog/v1"
+}

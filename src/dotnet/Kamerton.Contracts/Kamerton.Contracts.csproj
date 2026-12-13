@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kamerton.OptimizerSupport" />
+    <InternalsVisibleTo Include="Kamerton.Diagnostics" />
+    <InternalsVisibleTo Include="Kamerton.Educational" />
+    <InternalsVisibleTo Include="Kamerton.SnapshotArtifacts" />
+    <InternalsVisibleTo Include="Kamerton.Educational.Tests" />
+    <InternalsVisibleTo Include="Kamerton.Optimized" />
+    <InternalsVisibleTo Include="Kamerton.Optimized.Tests" />
+    <InternalsVisibleTo Include="Kamerton.RunnerSupport" />
+    <InternalsVisibleTo Include="Kamerton.TensorPack" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource
+      Include="../../../spec/assets/consumed-versions.json"
+      LogicalName="Kamerton.Contracts.ConsumedVersions"
+    />
+    <EmbeddedResource
+      Include="../../../canonical-reference/tests/fixtures/strict_math/strict-math-kats.json"
+      Link="Fixtures/strict_math/strict-math-kats.json"
+      LogicalName="Kamerton.Contracts.Fixtures.strict_math.strict-math-kats.json"
+    />
+  </ItemGroup>
+</Project>

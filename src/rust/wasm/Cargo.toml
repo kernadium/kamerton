@@ -1,0 +1,61 @@
+[package]
+name = "kamerton-wasm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+rust-version = "1.97.1"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "kamerton-memory"
+path = "src/bin/kamerton-memory.rs"
+
+[features]
+default = ["educational"]
+educational = ["dep:kamerton-educational"]
+optimized = ["dep:kamerton-optimized"]
+
+[dependencies]
+kamerton-contracts = { path = "../contracts" }
+kamerton-runner-support = { path = "../runner_support" }
+kamerton-educational = { path = "../educational", optional = true }
+kamerton-optimized = { path = "../optimized", optional = true }
+
+# Rule: unsafe_code; reason: safe WebAssembly exports require no_mangle attributes.
+# Owner: Rust WebAssembly adapter. No unsafe block or caller pointer dereference is used.
+[lints.rust]
+dead_code = "deny"
+elided_lifetimes_in_paths = "deny"
+missing_docs = "deny"
+trivial_casts = "deny"
+trivial_numeric_casts = "deny"
+unfulfilled_lint_expectations = "deny"
+unreachable_pub = "deny"
+unsafe_code = "allow"
+unsafe_op_in_unsafe_fn = "deny"
+unused_lifetimes = "deny"
+unused_qualifications = "deny"
+warnings = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+cloned_instead_of_copied = "deny"
+dbg_macro = "deny"
+expect_used = "deny"
+fn_params_excessive_bools = "deny"
+implicit_clone = "deny"
+inefficient_to_string = "deny"
+large_types_passed_by_value = "deny"
+panic = "deny"
+struct_excessive_bools = "deny"
+todo = "deny"
+trivially_copy_pass_by_ref = "deny"
+undocumented_unsafe_blocks = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+
+[workspace]

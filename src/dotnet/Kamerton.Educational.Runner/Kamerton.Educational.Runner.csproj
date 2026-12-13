@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Kamerton.Educational.Runner</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Kamerton.Educational/Kamerton.Educational.csproj" />
+  </ItemGroup>
+  <Target Name="CreateEngineExecutableAlias" AfterTargets="Build">
+    <Copy
+      SourceFiles="$(TargetDir)$(AssemblyName)$(ExeExtension)"
+      DestinationFiles="$(TargetDir)kamerton-engine-dotnet_educational$(ExeExtension)"
+      SkipUnchangedFiles="true"
+    />
+  </Target>
+  <Import Project="../SnapshotProducer.targets" />
+</Project>

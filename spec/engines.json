@@ -1,0 +1,173 @@
+{
+  "engines": [
+    {
+      "documentation": {
+        "build": "spec/quality-gates.json",
+        "hardware": "src/cpp/hip/README.md",
+        "help": "src/cpp/hip/README.md",
+        "limitations": "src/cpp/hip/README.md",
+        "reproduction": "src/cpp/hip/README.md",
+        "roadmap": "README.md",
+        "status": "README.md"
+      },
+      "engine_id": "cpp_hip",
+      "status": "preview"
+    },
+    {
+      "documentation": {
+        "build": "spec/quality-gates.json",
+        "hardware": "src/cpp/kokkos/README.md",
+        "help": "src/cpp/kokkos/README.md",
+        "limitations": "src/cpp/kokkos/README.md",
+        "reproduction": "src/cpp/kokkos/README.md",
+        "roadmap": "README.md",
+        "status": "README.md"
+      },
+      "engine_id": "cpp_kokkos",
+      "status": "preview"
+    },
+    {
+      "documentation": {
+        "build": "spec/quality-gates.json",
+        "hardware": "src/dotnet/Kamerton.Educational/README.md",
+        "help": "src/dotnet/Kamerton.Educational/README.md",
+        "limitations": "src/dotnet/Kamerton.Educational/README.md",
+        "reproduction": "src/dotnet/Kamerton.Educational/README.md",
+        "roadmap": "README.md",
+        "status": "README.md"
+      },
+      "engine_id": "dotnet_educational",
+      "status": "preview"
+    },
+    {
+      "documentation": {
+        "build": "spec/quality-gates.json",
+        "hardware": "src/dotnet/Kamerton.Optimized/README.md",
+        "help": "src/dotnet/Kamerton.Optimized/README.md",
+        "limitations": "src/dotnet/Kamerton.Optimized/README.md",
+        "reproduction": "src/dotnet/Kamerton.Optimized/README.md",
+        "roadmap": "README.md",
+        "status": "README.md"
+      },
+      "engine_id": "dotnet_optimized",
+      "status": "preview"
+    },
+    {
+      "documentation": {
+        "build": "spec/quality-gates.json",
+        "hardware": "src/julia/Kamerton/README.md",
+        "help": "src/julia/Kamerton/README.md",
+        "limitations": "src/julia/Kamerton/README.md",
+        "reproduction": "src/julia/Kamerton/README.md",
+        "roadmap": "README.md",
+        "status": "README.md"
+      },
+      "engine_id": "julia",
+      "status": "preview"
+    },
+    {
+      "documentation": {
+        "build": "spec/quality-gates.json",
+        "hardware": "src/mojo/README.md",
+        "help": "src/mojo/README.md",
+        "limitations": "src/mojo/README.md",
+        "reproduction": "src/mojo/README.md",
+        "roadmap": "README.md",
+        "status": "README.md"
+      },
+      "engine_id": "mojo",
+      "status": "preview"
+    },
+    {
+      "documentation": {
+        "build": "spec/quality-gates.json",
+        "hardware": "src/python/iree/README.md",
+        "help": "src/python/iree/README.md",
+        "limitations": "src/python/iree/README.md",
+        "reproduction": "src/python/iree/README.md",
+        "roadmap": "README.md",
+        "status": "README.md"
+      },
+      "engine_id": "python_iree",
+      "status": "preview"
+    },
+    {
+      "documentation": {
+        "build": "spec/quality-gates.json",
+        "hardware": "src/python/jax/README.md",
+        "help": "src/python/jax/README.md",
+        "limitations": "src/python/jax/README.md",
+        "reproduction": "src/python/jax/README.md",
+        "roadmap": "README.md",
+        "status": "README.md"
+      },
+      "engine_id": "python_jax",
+      "status": "preview"
+    },
+    {
+      "documentation": {
+        "build": "spec/quality-gates.json",
+        "hardware": "src/python/triton/README.md",
+        "help": "src/python/triton/README.md",
+        "limitations": "src/python/triton/README.md",
+        "reproduction": "src/python/triton/README.md",
+        "roadmap": "README.md",
+        "status": "README.md"
+      },
+      "engine_id": "python_triton",
+      "status": "preview"
+    },
+    {
+      "documentation": {
+        "build": "spec/quality-gates.json",
+        "hardware": "src/rust/burn/README.md",
+        "help": "src/rust/burn/README.md",
+        "limitations": "src/rust/burn/README.md",
+        "reproduction": "src/rust/burn/README.md",
+        "roadmap": "README.md",
+        "status": "README.md"
+      },
+      "engine_id": "rust_burn",
+      "status": "preview"
+    },
+    {
+      "documentation": {
+        "build": "spec/quality-gates.json",
+        "hardware": "src/rust/cubecl/README.md",
+        "help": "src/rust/cubecl/README.md",
+        "limitations": "src/rust/cubecl/README.md",
+        "reproduction": "src/rust/cubecl/README.md",
+        "roadmap": "README.md",
+        "status": "README.md"
+      },
+      "engine_id": "rust_cubecl",
+      "status": "preview"
+    },
+    {
+      "documentation": {
+        "build": "spec/quality-gates.json",
+        "hardware": "src/rust/educational/README.md",
+        "help": "src/rust/educational/README.md",
+        "limitations": "src/rust/educational/README.md",
+        "reproduction": "src/rust/educational/README.md",
+        "roadmap": "README.md",
+        "status": "README.md"
+      },
+      "engine_id": "rust_educational",
+      "status": "preview"
+    },
+    {
+      "documentation": {
+        "build": "spec/quality-gates.json",
+        "hardware": "src/rust/optimized/README.md",
+        "help": "src/rust/optimized/README.md",
+        "limitations": "src/rust/optimized/README.md",
+        "reproduction": "src/rust/optimized/README.md",
+        "roadmap": "README.md",
+        "status": "README.md"
+      },
+      "engine_id": "rust_optimized",
+      "status": "preview"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{"command":"queue.pause","data":{"changed":true,"client_request_id":"tui-fixture-pause-6","job_id":null,"kind":"queue_control","operation":"pause","resulting_revision":4},"errors":[],"schema":"kamerton.benchmark-command-envelope/v999","status":"success"}

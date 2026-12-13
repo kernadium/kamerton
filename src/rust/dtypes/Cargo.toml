@@ -1,0 +1,16 @@
+[package]
+name = "kamerton-dtypes"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+rust-version.workspace = true
+
+[dependencies]
+kamerton-contracts = { path = "../contracts" }
+
+[dev-dependencies]
+rstest.workspace = true
+kamerton-cryptography = { path = "../cryptography" }
+
+[lints]
+workspace = true

@@ -1,0 +1,43 @@
+<!-- page: {"title": "Rounds and the tail effect", "summary": "Why the last workgroup of a launch is only partly busy, and how the idle tail moves with the amount of work."} -->
+<h2 id="rounds">Work comes in whole workgroups</h2>
+<div data-level="simple">
+<p>Picture buses that all have the exact same number of seats, one seat per number to compute. As an example, suppose each bus holds {{fact:gpu.teach.example_workgroup_size}} seats.</p>
+<p>The SwiGLU step of our first test job (conformance case 1) has {{fact:gpu.swiglu_elements|int}} passengers. That takes {{fact:gpu.example_workgroups|count_word}} full-sized buses, or {{fact:gpu.example_threads|int}} seats in total. The last bus carries only {{fact:gpu.example_last_busy}} riders, leaving {{fact:gpu.example_last_idle}} empty seats ({{fact:gpu.example_idle}} idle slots across the launch, for a busy share of {{fact:gpu.example_utilization|f3}}).</p>
+<p>Those empty seats at the end are called the tail. A GPU always launches whole workgroups, even when the last one is half empty. The same rounding happens across the GPU's mini-processors (compute units): when workgroups do not fill the final round, some units sit idle while it finishes.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">G = \Bigl\lceil \frac{E}{B} \Bigr\rceil,\qquad r = E - (G-1)B,\qquad \eta = \frac{E}{G\,B}</div>
+<p>In plain words: divide elements E by team size B and round up to get G teams. Leftover riders r sit in the last team, and busy share is elements divided by total seats.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>With <span class="tex">E</span> elements and workgroup size <span class="tex">B</span>, the element launch makes</p>
+<div class="tex-display">G = \Bigl\lceil \frac{E}{B} \Bigr\rceil \text{ workgroups},\qquad r = E - (G-1)B \text{ busy threads in the last one},\qquad \eta = \frac{E}{G\,B}</div>
+<p>and leaves <span class="tex">GB - E</span> thread slots idle, all of them in the last workgroup. With the example size <span class="tex">B</span> = {{fact:gpu.teach.example_workgroup_size}} and <span class="tex">E</span> = {{fact:gpu.swiglu_elements|int}}: <span class="tex">G</span> = {{fact:gpu.example_workgroups}} ({{fact:gpu.example_threads|int}} total thread slots), <span class="tex">r</span> = {{fact:gpu.example_last_busy}}, {{fact:gpu.example_last_idle}} empty in the last workgroup ({{fact:gpu.example_idle}} idle slots), <span class="tex">\eta</span> = {{fact:gpu.example_utilization|f3}}. The efficiency is a sawtooth in <span class="tex">E</span>: exactly one at every multiple of <span class="tex">B</span>, and just above <span class="tex">1/2</span> right after the first. The engine's real <span class="tex">B</span> comes from <code>hipOccupancyMaxPotentialBlockSize</code> on the running device, so the real tail is a property of the run, not of the source.</p>
+<p>The same rounding applies one level up: <span class="tex">G</span> workgroups on <span class="tex">C</span> concurrently resident workgroup slots take <span class="tex">\lceil G/C \rceil</span> rounds, and the last round is partly empty unless <span class="tex">C</span> divides <span class="tex">G</span>. How many workgroups fit at once depends on the GPU, the compiler and each kernel's resources.</p>
+</div>
+
+<figure class="figure">
+<div class="figure-stage" data-figure="gpu-tail" data-case="{{fact:gpu.swiglu_elements}}"></div>
+<figcaption><strong>The tail effect.</strong> Drag the job size to see active threads in the last workgroup. The chart shows what share of thread slots do real work. Team and wave sizes are examples.</figcaption>
+<noscript><p>Static description: the last workgroup of a launch holds the values left over after the full workgroups; its other threads are idle. The share of busy thread slots is one at every multiple of the workgroup size and drops to just above one half right after the first.</p></noscript>
+</figure>
+
+<h2 id="waves">Whole waves with nothing to do</h2>
+<div data-level="simple">
+<p>Inside each team, the GPU steps threads in fixed squads called waves. Each wave holds {{fact:gpu.teach.wave_width_narrow}} or {{fact:gpu.teach.wave_width_wide}} threads moving in lockstep.</p>
+<p>In our example's last bus, {{fact:gpu.example_last_busy}} busy threads fill {{fact:gpu.example_active_waves|count_word}} squads of {{fact:gpu.teach.wave_width_narrow}}. The final active squad has only {{fact:gpu.example_last_wave_lanes|count_word}} workers busy, while {{fact:gpu.example_empty_waves|count_word}} whole squads do nothing at all. Whether empty waves still cost a launch slot depends on the GPU and compiler.</p>
+</div>
+<div data-level="expert">
+<p>For a wave width <span class="tex">w</span> (typically {{fact:gpu.teach.wave_width_narrow}} or {{fact:gpu.teach.wave_width_wide}}), the last workgroup has <span class="tex">\lceil r / w \rceil</span> waves with at least one active lane and <span class="tex">B/w - \lceil r/w \rceil</span> waves whose lanes all return at once. With <span class="tex">r</span> = {{fact:gpu.example_last_busy}} and <span class="tex">w</span> = {{fact:gpu.teach.wave_width_narrow}}: {{fact:gpu.example_active_waves}} waves active (the last with {{fact:gpu.example_last_wave_lanes}} lanes busy), {{fact:gpu.example_empty_waves}} empty. Whether empty waves cost issue slots depends on the hardware and the compiler.</p>
+</div>
+<aside class="callout" data-kind="illustrative"><p>The workgroup and wave sizes here are examples only. RDNA GPUs can run either wave width, and our code picks neither size. Nothing here measures speed or busy share.</p></aside>
+
+<h2 id="matrix-multiply-tail">The matrix multiply's tail</h2>
+<div data-level="simple">
+<p>For the up step in conformance case 1, there are {{fact:gpu.matmul_outputs|int}} outputs. Each output adds {{fact:gpu.matmul_multiply_adds}} pairs. Both C++ GPU engines call a math library for this work.</p>
+<p>C++ Kokkos widens inputs to FP32 and calls Kokkos Kernels (rocBLAS on AMD GPUs). C++ HIP sends its BF16 products to hipBLASLt on the <a href="matrix-cores.html">next page</a>.</p>
+</div>
+<div data-level="expert">
+<p>For the up projection of conformance case 1 ({{fact:gpu.matmul_outputs|int}} outputs, {{fact:gpu.matmul_multiply_adds}} multiply-adds per output), the number of outputs alone does not tell us how full the last workgroup is. Each math library chooses how to divide the product into tiles. C++ Kokkos widens operands to FP32 and calls <code>KokkosBlas::gemm</code> (rocBLAS SGEMM on AMD GPUs), while C++ HIP BF16 products go to hipBLASLt (<a href="matrix-cores.html">next page</a>).</p>
+</div>

@@ -1,0 +1,121 @@
+name: quality
+
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: "true"
+  DOTNET_SDK_VULNERABILITY_CHECK_DISABLE: "true"
+  ORT_DISABLE_TELEMETRY: "1"
+  MODULAR_TELEMETRY_ENABLED: "false"
+  MAX_SERVE_DISABLE_TELEMETRY: "1"
+  JULIA_PKG_SERVER: ""
+  npm_config_update_notifier: "false"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONHASHSEED: "0"
+  PYTHONNOUSERSITE: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  # Read-only pull-request checks for outside contributors (including forks).
+  # Uses no repository secrets, never runs on pull_request_target, and calls
+  # ./kamerton on a fixed ubuntu-24.04 image. GPU checks, coverage aggregation,
+  # and benchmark runs stay off GitHub-hosted pull-request runners.
+
+  quality-and-docs:
+    name: Quality tools and docs site (CPU)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      COMPARISON_REF: ${{ github.event.pull_request.base.sha }}
+      PYTHONPATH: canonical-reference/src:canonical-reference:tools/quality/src:tools/test-harness/src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14.10"
+          cache: ""
+      - name: Bootstrap quality environment
+        run: python3.14 tools/quality/src/kamerton_quality/bootstrap.py --repository-root . --quality-only
+      - name: Dependency inventory
+        run: .venv/bin/python -m kamerton_quality inventory-dependencies --repository-root . --check
+      - name: Format check
+        run: make format-check
+      - name: Lint
+        run: make lint
+      - name: Typecheck
+        run: make typecheck
+      - name: Source audit
+        run: .venv/bin/python -m kamerton_quality.source_audit.source_audit --repository-root . --comparison-ref "$COMPARISON_REF"
+      - name: Docs site build and check
+        run: |
+          .venv/bin/python -m kamerton_quality.docs_site --output build/docs-site-ci build
+          .venv/bin/python -m kamerton_quality.docs_site --output build/docs-site-ci check
+
+  engine-cpu:
+    name: ${{ matrix.engine }} (CPU checks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        engine:
+          # Engines whose CPU checks run on stock ubuntu-24.04:
+          # - dotnet_educational: CPU route
+          # - julia: OpenBLAS and Reactant CPU checks (--route cpu --no-gpu)
+          # - python_jax: CPU command route (--route cpu --no-gpu)
+          #
+          # Engines not run on stock ubuntu-24.04:
+          # - rust_educational: requires exact node 26.14.0 and chromium-browser
+          #   >=157 (spec/quality-gates.json) for WebAssembly and browser checks.
+          # - cpp_hip: GPU-only ROCm HIP engine requiring ROCm LLVM and gfx1151 hardware.
+          # - mojo: requires Mojo 1.2.0, Modular MAX 26.7.0, ROCm, and gfx1151 hardware.
+          - dotnet_educational
+          - julia
+          - python_jax
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14.10"
+          cache: ""
+      # Scoped checks run the shared architecture guard, which parses Julia sources using
+      # the Julia depot matching src/julia/Kamerton/Project.toml.
+      - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687  # v3.0.3
+        with:
+          version: "1.13.4"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6.1.0
+        if: startsWith(matrix.engine, 'dotnet_')
+        with:
+          global-json-file: global.json
+          cache: false
+      - name: Doctor
+        run: ./kamerton doctor --engine "${{ matrix.engine }}"
+      - name: Setup
+        run: |
+          ./kamerton setup --family julia
+          ./kamerton setup --engine "${{ matrix.engine }}"
+      - name: CPU checks
+        run: >-
+          ./kamerton check
+          --engine "${{ matrix.engine }}"
+          --route cpu
+          --no-gpu
+          --comparison-ref "${{ github.event.pull_request.base.sha }}"

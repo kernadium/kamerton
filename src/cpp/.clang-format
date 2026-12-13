@@ -1,0 +1,3 @@
+# Keep the existing implicit LLVM style; only complete local exception metadata is not reflowed.
+BasedOnStyle: LLVM
+CommentPragmas: '^ IWYU pragma:|^ NOLINTNEXTLINE\(readability-function-size\) source-exception: rules=(SOURCE_FUNCTION_SIZE,)?SOURCE_COMPLEXITY; reason=[^;[:space:]]([^;]*[^;[:space:]])?; owner=[A-Za-z0-9_./@-]([A-Za-z0-9_./@ -]*[A-Za-z0-9_./@-])?$|^ source-exception: rules=SOURCE_(MODULE|FUNCTION)_SIZE; reason=[^;[:space:]]([^;]*[^;[:space:]])?; owner=[A-Za-z0-9_./@-]([A-Za-z0-9_./@ -]*[A-Za-z0-9_./@-])?$'

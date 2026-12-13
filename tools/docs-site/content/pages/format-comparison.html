@@ -1,0 +1,139 @@
+<!-- page: {"title": "Data types on one number line", "summary": "How many different numbers each data type can store, how fine its steps are, and how far it reaches: FP32, BF16, FP16, FP8, INT8 and INT4 side by side.", "layout": "wide"} -->
+<!-- facts-json:number-formats -->
+<h2 id="how-many">How many different numbers each type can store</h2>
+<div data-level="simple">
+<p>Think of a row of light switches called bits, where each switch is off or on. {{fact:nf.formats.e4m3fn.bits}} switches give {{fact:nf.formats.e4m3fn.patterns|int}} patterns. {{fact:nf.formats.bf16.bits}} switches give {{fact:nf.formats.bf16.patterns|int}} patterns, and {{fact:nf.formats.fp32.bits}} switches give {{fact:nf.formats.fp32.patterns|int}}.</p>
+<p>Each pattern stands for one number. A few patterns are set aside for "infinity" or "not a number", and plus zero equals minus zero. We check every format of {{fact:nf.enumeration_limit_bits}} bits or fewer pattern by pattern.</p>
+<p>FP32 holds {{fact:nf.formats.fp32.distinct_finite|int}} finite numbers ({{fact:nf.formats.fp32.distinct_finite|about2}}). BF16 holds {{fact:nf.formats.bf16.distinct_finite|int}} and FP16 holds {{fact:nf.formats.fp16.distinct_finite|int}}. FP8 E4M3FN (4 scale bits, 3 digit bits) holds {{fact:nf.formats.e4m3fn.distinct_finite|int}}. FP8 E5M2 (5 scale bits, 2 digit bits) holds {{fact:nf.formats.e5m2.distinct_finite|int}}. INT8 holds {{fact:nf.formats.int8.distinct_finite|int}} whole numbers from {{fact:nf.formats.int8.smallest}} to {{fact:nf.formats.int8.largest}}, or {{fact:nf.formats.int8.distinct_symmetric|int}} when symmetric around zero. INT4 holds {{fact:nf.formats.int4.distinct_finite|int}}.</p>
+</div>
+<div data-level="expert">
+<p>Distinct finite values: all <span class="tex">2^n</span> bit patterns ({{fact:nf.formats.e4m3fn.bits}}-bit: {{fact:nf.formats.e4m3fn.patterns|int}}; {{fact:nf.formats.bf16.bits}}-bit: {{fact:nf.formats.bf16.patterns|int}}; {{fact:nf.formats.fp32.bits}}-bit: {{fact:nf.formats.fp32.patterns|int}}), minus NaN and infinity patterns, minus one because <span class="tex">+0</span> and <span class="tex">-0</span> are one value (FNUZ variants have one zero). Formats of {{fact:nf.enumeration_limit_bits}} bits or fewer are enumerated pattern by pattern; FP32 is counted per exponent field and checked against NumPy.</p>
+<p>Finite counts: FP32 {{fact:nf.formats.fp32.distinct_finite|int}} ({{fact:nf.formats.fp32.distinct_finite|about2}}), BF16 {{fact:nf.formats.bf16.distinct_finite|int}}, FP16 {{fact:nf.formats.fp16.distinct_finite|int}}, FP8 E4M3FN {{fact:nf.formats.e4m3fn.distinct_finite|int}}, FP8 E5M2 {{fact:nf.formats.e5m2.distinct_finite|int}}, INT8 {{fact:nf.formats.int8.distinct_finite|int}} ({{fact:nf.formats.int8.smallest}} to {{fact:nf.formats.int8.largest}}; {{fact:nf.formats.int8.distinct_symmetric|int}} symmetric) and INT4 {{fact:nf.formats.int4.distinct_finite|int}}.</p>
+</div>
+<section aria-label="How the counts come about"><!-- facts-table:nf-derivation --></section>
+<figure class="figure">
+<div class="figure-stage" data-figure="num-count"></div>
+<figcaption><strong>How many different numbers each type can store.</strong> <span data-level="simple">One bar per type on a times-ten grid so tiny and huge counts fit together. Hover or tap a row to see how its count works.</span><span data-level="expert">Distinct finite values per type on a base-ten logarithmic axis, generated from the format definitions.</span></figcaption>
+<noscript><p>FP32 {{fact:nf.formats.fp32.distinct_finite|int}}, BF16 {{fact:nf.formats.bf16.distinct_finite|int}}, FP16 {{fact:nf.formats.fp16.distinct_finite|int}}, FP8 E4M3FN {{fact:nf.formats.e4m3fn.distinct_finite|int}}, FP8 E5M2 {{fact:nf.formats.e5m2.distinct_finite|int}}, INT8 {{fact:nf.formats.int8.distinct_finite|int}}, INT4 {{fact:nf.formats.int4.distinct_finite|int}}.</p></noscript>
+</figure>
+
+<h2 id="steps">How fine the steps are</h2>
+<div data-level="simple">
+<p>Think of a ruler between 1 and 2 with marks only at allowed ticks. Any value between two marks rounds to the closer one.</p>
+<p>Between 1 and 2, FP8 E5M2 has {{fact:nf.formats.e5m2.values_1_to_2|int}} ticks, FP8 E4M3FN has {{fact:nf.formats.e4m3fn.values_1_to_2|int}}, BF16 has {{fact:nf.formats.bf16.values_1_to_2|int}}, FP16 has {{fact:nf.formats.fp16.values_1_to_2|int}}, and FP32 has {{fact:nf.formats.fp32.values_1_to_2|int}}. Slide the zoom to split solid bands into ticks.</p>
+<p>The very next tick after 1 shows the step size. FP8 E5M2 jumps to {{fact:nf.formats.e5m2.next_after_one}}, FP8 E4M3FN to {{fact:nf.formats.e4m3fn.next_after_one}}, BF16 to {{fact:nf.formats.bf16.next_after_one}}, FP16 to {{fact:nf.formats.fp16.next_after_one|sig8}}, and FP32 to {{fact:nf.formats.fp32.next_after_one|sig8}}.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">\Delta_{[1,2)} = 2^{-m},\qquad \text{next}(1) = 1 + 2^{-m}</div>
+<p>In plain words: with m fraction bits, the type places 2 to the power m ticks from 1 to 2. The step size is 1 divided by that count.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>Within the binade <span class="tex">[1, 2)</span> the spacing is <span class="tex">2^{-m}</span> for <span class="tex">m</span> fraction bits, so a type holds <span class="tex">2^m</span> values there (E5M2 {{fact:nf.formats.e5m2.values_1_to_2|int}}, E4M3FN {{fact:nf.formats.e4m3fn.values_1_to_2|int}}, BF16 {{fact:nf.formats.bf16.values_1_to_2|int}}, FP16 {{fact:nf.formats.fp16.values_1_to_2|int}}, FP32 {{fact:nf.formats.fp32.values_1_to_2|int}}) and the next value after 1 is <span class="tex">1 + 2^{-m}</span>: E5M2 {{fact:nf.formats.e5m2.next_after_one}}, E4M3FN {{fact:nf.formats.e4m3fn.next_after_one}}, BF16 {{fact:nf.formats.bf16.next_after_one}}, FP16 {{fact:nf.formats.fp16.next_after_one}}, FP32 {{fact:nf.formats.fp32.next_after_one}}. Relative spacing is identical in every normal binade.</p>
+</div>
+<figure class="figure">
+<div class="figure-stage" data-figure="num-steps"></div>
+<figcaption><strong>Every value from 1 up to 2.</strong> <span data-level="simple">One tick per allowed number. Packed ticks form a solid band until you zoom in.</span><span data-level="expert">Ticks at <span class="tex">1 + k\,2^{-m}</span>; a band where the spacing falls below about two pixels. The zoom narrows the window to <span class="tex">[1, 1 + 10^{-z}]</span>.</span></figcaption>
+<noscript><p>Values from 1 up to 2: FP8 E5M2 {{fact:nf.formats.e5m2.values_1_to_2|int}}, FP8 E4M3FN {{fact:nf.formats.e4m3fn.values_1_to_2|int}}, BF16 {{fact:nf.formats.bf16.values_1_to_2|int}}, FP16 {{fact:nf.formats.fp16.values_1_to_2|int}}, FP32 {{fact:nf.formats.fp32.values_1_to_2|int}}.</p></noscript>
+</figure>
+
+<h2 id="plus-one">When adding 1 stops working</h2>
+<div data-level="simple">
+<p>Counting up by 1 feels safe, yet every format hits a wall. BF16 holds every whole number up to {{fact:nf.formats.bf16.integer_limit|int}}. Add 1 there, and the tie rule snaps right back to {{fact:nf.formats.bf16.integer_limit|int}}.</p>
+<p>FP16 counts every whole number up to {{fact:nf.formats.fp16.integer_limit|int}}, and FP32 reaches {{fact:nf.formats.fp32.integer_limit|int}}. FP8 E4M3FN stops at {{fact:nf.formats.e4m3fn.integer_limit|int}}, and FP8 E5M2 stops at {{fact:nf.formats.e5m2.integer_limit|int}}. Past that wall, dots sit two apart: adding 1 sometimes still jumps to the next allowed number and sometimes snaps back.</p>
+<p>Running totals face the same risk. Once a sum grows large, small add-ons can vanish. That is why our network adds up sums in FP32 even on BF16 routes.</p>
+</div>
+<div data-level="expert">
+<p>Every integer up to <span class="tex">2^{m+1}</span> is representable. From there the spacing is 2, so <span class="tex">2^{m+1} + 1</span> is a tie between <span class="tex">2^{m+1}</span> and <span class="tex">2^{m+1} + 2</span>, and round-to-nearest-even keeps <span class="tex">2^{m+1}</span>, whose significand is even. This consecutive-integer limit is {{fact:nf.formats.bf16.integer_limit|int}} for BF16, {{fact:nf.formats.fp16.integer_limit|int}} for FP16, {{fact:nf.formats.fp32.integer_limit|int}} for FP32, {{fact:nf.formats.e4m3fn.integer_limit|int}} for E4M3FN and E4M3FNUZ and {{fact:nf.formats.e5m2.integer_limit|int}} for E5M2 and E5M2FNUZ. Above it, +1 sometimes reaches the next representable value and sometimes rounds back; it is not true that +1 changes no larger value. Accumulation shows the same absorption, which is why BF16 compute accumulates in FP32.</p>
+</div>
+<figure class="figure">
+<div class="figure-stage" data-figure="num-plusone"></div>
+<figcaption><strong>Keep adding 1.</strong> <span data-level="simple">Each click adds 1 and rounds to the chosen type. Past the stuck point, dots sit two apart.</span><span data-level="expert">x ← round(x + 1), round to nearest, ties to even, computed exactly in the browser; filled dots are representable integers.</span></figcaption>
+<noscript><p>Adding 1 stops working at {{fact:nf.formats.bf16.integer_limit|int}} in BF16, {{fact:nf.formats.fp16.integer_limit|int}} in FP16, {{fact:nf.formats.fp32.integer_limit|int}} in FP32, {{fact:nf.formats.e4m3fn.integer_limit|int}} in FP8 E4M3FN and {{fact:nf.formats.e5m2.integer_limit|int}} in FP8 E5M2.</p></noscript>
+</figure>
+
+<h2 id="gap-at-top">The gap at the top</h2>
+<div data-level="simple">
+<p>Steps stretch out as numbers get bigger. Near 1, BF16 steps are tiny. Near its top value, two BF16 neighbours sit a huge 37-digit gap apart (2 to the power {{fact:nf.formats.bf16.gap_at_top_pow2}}). FP32's top gap is 2 to the power {{fact:nf.formats.fp32.gap_at_top_pow2}}.</p>
+<p>For the smaller types, the top gap is {{fact:nf.formats.fp16.gap_at_top|int}} in FP16, {{fact:nf.formats.e4m3fn.gap_at_top|int}} in E4M3FN, {{fact:nf.formats.e4m3fnuz.gap_at_top|int}} in E4M3FNUZ, and {{fact:nf.formats.e5m2.gap_at_top|int}} in E5M2. Any number falling inside a gap rounds to one end.</p>
+</div>
+<div data-level="expert">
+<p>The gap at the top is the largest finite value minus the value of the bit pattern just below it, decoded exactly: FP16 {{fact:nf.formats.fp16.gap_at_top|int}}, E4M3FN {{fact:nf.formats.e4m3fn.gap_at_top|int}}, E4M3FNUZ {{fact:nf.formats.e4m3fnuz.gap_at_top|int}}, E5M2 {{fact:nf.formats.e5m2.gap_at_top|int}}, BF16 <span class="tex">2^{ {{fact:nf.formats.bf16.gap_at_top_pow2}} }</span> and FP32 <span class="tex">2^{ {{fact:nf.formats.fp32.gap_at_top_pow2}} }</span>. Relative to the start of the top binade it is <span class="tex">2^{-m}</span>, as in every binade.</p>
+</div>
+<figure class="figure">
+<div class="figure-stage" data-figure="num-gap"></div>
+<figcaption><strong>The two largest numbers of each type.</strong> <span data-level="simple">Every digit shown is exact, with a short three-digit rounded form beside it.</span><span data-level="expert">Exact decimal expansions with three-significant-digit approximations; FNUZ variants listed separately.</span></figcaption>
+<noscript><p>Gap at the top: FP16 {{fact:nf.formats.fp16.gap_at_top|int}} (between {{fact:nf.formats.fp16.predecessor_of_largest|int}} and {{fact:nf.formats.fp16.largest|int}}), FP8 E4M3FN {{fact:nf.formats.e4m3fn.gap_at_top|int}}, FP8 E5M2 {{fact:nf.formats.e5m2.gap_at_top|int}}, BF16 {{fact:nf.formats.bf16.gap_at_top|int}}, FP32 {{fact:nf.formats.fp32.gap_at_top|int}}.</p></noscript>
+</figure>
+
+<h2 id="try">Try a number</h2>
+<div data-level="simple">
+<p>Type any number below to see how each format rounds that 64-bit input. <strong>Rounded</strong> means it picked the closest allowed tick. <strong>Too big</strong> means it ran past the top (such as {{fact:nf.formats.e4m3fn.largest|int}} for FP8 E4M3FN). <strong>Became zero</strong> means it fell below half of the smallest step (anything closer to that step rounds up to it instead).</p>
+<p>The coloured boxes show the raw bits: sign, scale, and digits. Our BF16 engine route computes in FP32 first, then rounds to BF16. That extra step can differ from this direct browser tool on rare halfway ties.</p>
+</div>
+<div data-level="expert">
+<p>Each row rounds the 64-bit value of the input to the nearest representable value, ties to even, and reports the absolute and relative error. IEEE-style types overflow to <span class="tex">\pm\infty</span> from the largest value plus half a step; E4M3FN has no infinity, so a non-saturating conversion gives NaN and a saturating one gives {{fact:nf.formats.e4m3fn.largest|int}}. INT types round to the nearest integer and clamp, with no scale. Our BF16 route stores an FP32 result, a second rounding that can differ from this direct rounding in rare ties.</p>
+</div>
+<figure class="figure">
+<div class="figure-stage" data-figure="num-try"></div>
+<figcaption><strong>What each type stores.</strong> <span data-level="simple">Everything runs right in your browser from the exact same format rules.</span><span data-level="expert">Round to nearest, ties to even, computed exactly in the browser; bit patterns shown sign · exponent · fraction.</span></figcaption>
+<noscript><p>Example: {{fact:nf.examples.0.text}} is stored by FP32 as {{fact:nf.examples.0.values.fp32.value|sig8}}, by BF16 as {{fact:nf.examples.0.values.bf16.value}} and by FP16 as {{fact:nf.examples.0.values.fp16.value}}; {{fact:nf.examples.1.text}} is too big for FP16 (largest {{fact:nf.formats.fp16.largest|int}}).</p></noscript>
+</figure>
+
+<h2 id="range">How big and how small</h2>
+<div data-level="simple">
+<p>Each type reaches a very different ceiling. FP8 E4M3FN tops out at {{fact:nf.formats.e4m3fn.largest|int}}, and FP8 E5M2 at {{fact:nf.formats.e5m2.largest|int}}. FP16 stops at {{fact:nf.formats.fp16.largest|int}}. Both BF16 and FP32 reach {{fact:nf.formats.fp32.largest_digits}}-digit numbers, with FP32 reaching {{fact:nf.formats.fp32.largest|int}}.</p>
+<p>Now look at the tiny end by counting zeros after the decimal point before the first digit. FP32 has {{fact:nf.formats.fp32.smallest_subnormal_zeros}}, BF16 {{fact:nf.formats.bf16.smallest_subnormal_zeros}}, FP16 {{fact:nf.formats.fp16.smallest_subnormal_zeros}}, FP8 E5M2 {{fact:nf.formats.e5m2.smallest_subnormal_zeros}}, and FP8 E4M3FN {{fact:nf.formats.e4m3fn.smallest_subnormal_zeros}}.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">x_{\max} = (2 - 2^{-m})\,2^{e_{\max}},\qquad x_{\min,\text{normal}} = 2^{1-\text{bias}},\qquad x_{\min,\text{sub}} = 2^{1-\text{bias}-m}</div>
+<p>In plain words: the scale bits set how big or tiny a type goes. The m digit bits set the step size at each scale.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>Exact values with powers of two and decimals. Largest finite <span class="tex">(2 - 2^{-m})\,2^{e_{\max}}</span> for the IEEE-style types (FP32 reaches {{fact:nf.formats.fp32.largest_digits}} digits, {{fact:nf.formats.fp32.largest|int}}; FP16 {{fact:nf.formats.fp16.largest|int}}; E5M2 {{fact:nf.formats.e5m2.largest|int}}); E4M3FN reuses the all-ones exponent, so its largest value is {{fact:nf.formats.e4m3fn.largest|int}}. Smallest normal <span class="tex">2^{1-\text{bias}}</span>, smallest subnormal <span class="tex">2^{1-\text{bias}-m}</span> (leading fractional zeros: FP32 {{fact:nf.formats.fp32.smallest_subnormal_zeros}}, BF16 {{fact:nf.formats.bf16.smallest_subnormal_zeros}}, FP16 {{fact:nf.formats.fp16.smallest_subnormal_zeros}}, E5M2 {{fact:nf.formats.e5m2.smallest_subnormal_zeros}}, E4M3FN {{fact:nf.formats.e4m3fn.smallest_subnormal_zeros}}).</p>
+</div>
+<section aria-label="Exact values"><!-- facts-table:nf-exact --></section>
+<figure class="figure">
+<div class="figure-stage" data-figure="num-range"></div>
+<figcaption><strong>From the smallest step to the largest value.</strong> <span data-level="simple">Each tick along the ruler is ten times bigger. Striped ends show tiny subnormal numbers that step gently down to zero with fewer digits.</span><span data-level="expert">Base-ten logarithmic ruler from the smallest subnormal to the largest finite value; hatched spans are subnormals.</span></figcaption>
+<noscript><p>Largest values: FP32 and BF16 {{fact:nf.formats.fp32.largest_digits}}-digit numbers, FP16 {{fact:nf.formats.fp16.largest|int}}, FP8 E5M2 {{fact:nf.formats.e5m2.largest|int}}, FP8 E4M3FN {{fact:nf.formats.e4m3fn.largest|int}}, INT8 {{fact:nf.formats.int8.largest}}, INT4 {{fact:nf.formats.int4.largest}}.</p></noscript>
+</figure>
+
+<h2 id="training">Why this matters for training</h2>
+<div class="cards">
+<div class="card"><p class="card-kicker">BF16</p><h3>Same reach as FP32, coarser steps</h3><p><span data-level="simple">BF16 shares FP32's {{fact:nf.formats.bf16.exponent_bits}}-bit scale, so it hits the same {{fact:nf.formats.bf16.largest_digits}}-digit reach. Counting the hidden leading 1 bit, it keeps {{fact:nf.formats.bf16.precision_bits}} precision bits versus FP32's {{fact:nf.formats.fp32.precision_bits}}, jumping from 1 straight to {{fact:nf.formats.bf16.next_after_one}}. So we compute in BF16 and keep master weights in FP32.</span><span data-level="expert">BF16 keeps FP32's {{fact:nf.formats.bf16.exponent_bits}}-bit exponent and bias (same {{fact:nf.formats.bf16.largest_digits}}-digit range), with {{fact:nf.formats.bf16.precision_bits}} precision bits versus {{fact:nf.formats.fp32.precision_bits}} (next after 1: {{fact:nf.formats.bf16.next_after_one}}), keeping tiny gradients representable while master weights stay in FP32.</span></p></div>
+<div class="card"><p class="card-kicker">FP16</p><h3>Runs out of range</h3><p><span data-level="simple">FP16 has only a {{fact:nf.formats.fp16.exponent_bits}}-bit scale. It caps out at {{fact:nf.formats.fp16.largest|int}} and drops values below {{fact:nf.formats.fp16.smallest_subnormal|sig1}} to zero. Training in FP16 needs extra rescaling tricks, so this project refuses FP16 for training.</span><span data-level="expert">FP16's {{fact:nf.formats.fp16.exponent_bits}}-bit exponent caps at {{fact:nf.formats.fp16.largest|int}} with smallest subnormal {{fact:nf.formats.fp16.smallest_subnormal}}, requiring loss scaling; Kamerton refuses FP16 as a training type.</span></p></div>
+<div class="card"><p class="card-kicker">FP8</p><h3>Needs scaling</h3><p><span data-level="simple">With just {{fact:nf.formats.e4m3fn.distinct_finite|int}} or {{fact:nf.formats.e5m2.distinct_finite|int}} finite numbers, FP8 covers a narrow slice of the line. Each block of values must share a scale factor to slide into that slice.</span><span data-level="expert">FP8 holds {{fact:nf.formats.e4m3fn.distinct_finite|int}} (E4M3FN) or {{fact:nf.formats.e5m2.distinct_finite|int}} (E5M2) finite values, trading range and precision for density with per-tensor or per-block scales.</span></p></div>
+</div>
+
+<h3 id="flush-to-zero">Tiny numbers and flush to zero</h3>
+<div data-level="simple">
+<p>Below its smallest normal tick, a format keeps a soft row of tiny subnormal numbers stepping down to zero. Some chips skip those tiny steps to run simpler circuits and turn all of them straight into zero. That shortcut is called flush-to-zero. See <a href="number-formats.html#tiny-numbers">Number formats</a> for our test GPU results.</p>
+</div>
+<div data-level="expert">
+<p>With exponent field 0 the value is <span class="tex">(-1)^s\,2^{1-\text{bias}}\,(0.f)_2</span>: subnormals continue the spacing of the first normal binade down to zero (gradual underflow). Flush-to-zero (FTZ) replaces subnormal results with <span class="tex">\pm 0</span>; denormals-are-zero (DAZ) does the same to inputs. The measured behaviour of the matrix route on our test GPU is on <a href="number-formats.html#tiny-numbers">Number formats</a>.</p>
+</div>
+<figure class="figure">
+<div class="figure-stage" data-figure="num-ftz"></div>
+<figcaption><strong>What flush to zero removes.</strong> <span data-level="simple">Top: every tiny number from zero up to twice the smallest normal tick. Bottom: the same line when hardware snaps them all to zero.</span><span data-level="expert">Linear scale from 0 to twice the smallest normal; every representable value is a tick.</span></figcaption>
+<noscript><p>FP8 E4M3FN keeps {{fact:nf.formats.e4m3fn.subnormal_count}} subnormal values between 0 and {{fact:nf.formats.e4m3fn.smallest_normal}}; with flush to zero they all become 0.</p></noscript>
+</figure>
+
+<h3 id="fn-fnuz">FN versus FNUZ</h3>
+<div data-level="simple">
+<p>8-bit float types come in two families. The main industry group (OCP) defines both E4M3FN and E5M2. E4M3FN drops infinity so it can reach {{fact:nf.formats.e4m3fn.largest|int}}, while E5M2 keeps infinity.</p>
+<p>Ordinary float formats keep both plus zero and minus zero. The older FNUZ ("finite, special NaN, unsigned zero") designs keep one unsigned zero and drop minus zero. That frees one pattern for "not a number" and raises the scale bias by one. Both FNUZ types hold {{fact:nf.formats.e4m3fnuz.distinct_finite|int}} finite numbers: E4M3FNUZ tops out at {{fact:nf.formats.e4m3fnuz.largest|int}} and E5M2FNUZ at {{fact:nf.formats.e5m2fnuz.largest|int}}.</p>
+</div>
+<div data-level="expert">
+<p>The OCP FP8 types used here are E4M3FN (finite, no infinity; only S.1111.111 is NaN, so the all-ones exponent still holds numbers up to {{fact:nf.formats.e4m3fn.largest|int}}) and E5M2 (IEEE-style, with infinities). The FNUZ variants have no negative zero: the pattern 1000 0000 is their only NaN, and their exponent bias is one higher, so E4M3FNUZ reaches {{fact:nf.formats.e4m3fnuz.largest|int}} and E5M2FNUZ {{fact:nf.formats.e5m2fnuz.largest|int}}. Both FNUZ types store {{fact:nf.formats.e4m3fnuz.distinct_finite|int}} distinct finite values.</p>
+</div>
+
+<h3 id="tf32">TF32 is a compute grid</h3>
+<div data-level="simple">
+<p>TF32 is a maths shortcut inside some matrix units, not a format stored in memory. The chip reads normal FP32 inputs and rounds them to {{fact:nf.formats.tf32.fraction_bits}} fraction bits right before multiplying.</p>
+<p>That gives {{fact:nf.formats.tf32.values_1_to_2|int}} ticks between 1 and 2 (jumping to {{fact:nf.formats.tf32.next_after_one}} after 1) and {{fact:nf.formats.tf32.distinct_finite|int}} finite numbers across FP32's full range. Sums and saved answers stay FP32.</p>
+</div>
+<div data-level="expert">
+<p>TF32 is not a storage type: matrix units that use it read FP32 operands and round them to {{fact:nf.formats.tf32.fraction_bits}} fraction bits before multiplying, keeping FP32's exponent. Its grid has {{fact:nf.formats.tf32.values_1_to_2|int}} values in <span class="tex">[1, 2)</span> (next after 1: {{fact:nf.formats.tf32.next_after_one}}) over FP32's range, {{fact:nf.formats.tf32.distinct_finite|int}} finite values in all. Results are accumulated and stored as FP32.</p>
+</div>

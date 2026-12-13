@@ -1,0 +1,47 @@
+<!-- page: {"title": "Why activations cannot be rebuilt backwards", "summary": "Why RMSNorm, SiLU, shrinking down projections and BF16 rounding destroy information, so backward activations must be stored or recomputed forward."} -->
+<h2 id="one-way-steps">Most forward steps throw away information</h2>
+<div data-level="simple">
+<p>If someone tells you that two numbers add up to ten, can you tell what the two numbers were? Maybe five and five, maybe eight and two, maybe ten and zero. Adding them threw away information, so you cannot run addition backwards.</p>
+<p>The forward pass of our network is full of one-way steps just like that. Even if you know every weight in the model and the exact output, most layers cannot be run backwards to recover their input.</p>
+<p>Four steps inside every Kamerton block drop data on purpose or by rounding:</p>
+<ol class="steps">
+<li><strong>RMSNorm erases overall size.</strong> Dividing a row by its root mean square maps a quiet list and a list ten times louder to the exact same scaled output (ignoring tiny epsilon). Without keeping the per-row scale, the original size is gone.</li>
+<li><strong>SiLU folds negative numbers onto each other.</strong> Above zero, SiLU climbs smoothly. Below zero, it dips down to a bottom near {{fact:concept.irrev.silu_min_y|f3}} (at input {{fact:concept.irrev.silu_min_x|f2}}) and then climbs back toward zero. Two totally different negative inputs — such as {{fact:concept.irrev.silu_pair_left_x|f2}} and {{fact:concept.irrev.silu_pair_right_x|f2}} — land on the exact same output, {{fact:concept.irrev.silu_pair_y|f3}}.</li>
+<li><strong>The down projection throws away dimensions.</strong> In our golden test scenarios, each block shrinks {{fact:concept.scen.1a.intermediate_width}} numbers down to {{fact:concept.scen.1a.model_width}}, erasing {{fact:concept.scen.1a.dropped_dimensions}} independent directions. Network 1 shrinks {{fact:concept.net.network_1.hidden|int}} down to {{fact:concept.net.network_1.width|int}} (dropping {{fact:concept.net.network_1.dropped_dimensions|int}}), and Network 2 shrinks {{fact:concept.net.network_2.hidden|int}} down to {{fact:concept.net.network_2.width|int}} (dropping {{fact:concept.net.network_2.dropped_dimensions|int}}).</li>
+<li><strong>BF16 rounding drops bits.</strong> Converting an FP32 value ({{fact:concept.irrev.fp32_fraction_bits}} fraction bits) to BF16 ({{fact:concept.irrev.bf16_fraction_bits}} fraction bits) drops {{fact:concept.irrev.bf16_dropped_bits}} bits. That maps about {{fact:concept.irrev.bf16_collapsed_patterns|int}} FP32 bit patterns onto each BF16 value (ties to even and special values vary slightly). Even a step that looked reversible in pure maths loses its exact inverse once rounded.</li>
+</ol>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">\operatorname{SiLU}({{fact:concept.irrev.silu_pair_left_x|f3}}) = \operatorname{SiLU}({{fact:concept.irrev.silu_pair_right_x|f1}}) \approx {{fact:concept.irrev.silu_pair_y|f4}},\qquad \dim(\ker W_{\mathrm{down}}) \ge F - D</div>
+<p>In plain words: two negative gate scores give the exact same SiLU value. And a shrinking matrix drops extra input directions down to zero.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>Running reverse-mode differentiation by inverting each forward operator requires every operator to be injective on its inputs and numerically invertible on its forward image. Four properties of the <a href="decisions.html#graph-001">GRAPH-001</a> and <a href="decisions.html#numerics-001">NUMERICS-001</a> stack violate invertibility:</p>
+<ul>
+<li><strong>RMSNorm removes radial scale:</strong> for any positive scalar <span class="tex">k</span>, <span class="tex">k\,h</span> and <span class="tex">h</span> map to the same normalized direction in the limit <span class="tex">\varepsilon_{\mathrm{rms}} \to 0</span>. Without the retained per-row <code>inverse_root_mean_square</code>, the norm of <span class="tex">h</span> is unrecoverable.</li>
+<li><strong>SiLU is non-injective on <span class="tex">(-\infty, 0)</span>:</strong> <span class="tex">\operatorname{SiLU}(g) = g / (1 + e^{-g})</span> attains its global minimum {{fact:concept.irrev.silu_min_y|f6}} at <span class="tex">g</span> = {{fact:concept.irrev.silu_min_x|f6}}, then approaches <span class="tex">0</span> as <span class="tex">g \to -\infty</span>. Every output in <span class="tex">({{fact:concept.irrev.silu_min_y|f4}}, 0)</span> has two preimages — for example <span class="tex">g_1</span> = {{fact:concept.irrev.silu_pair_left_x|f6}} and <span class="tex">g_2</span> = {{fact:concept.irrev.silu_pair_right_x|f1}} both yield {{fact:concept.irrev.silu_pair_y|f6}}.</li>
+<li><strong>Down projection has a nontrivial nullspace:</strong> <span class="tex">W_{\mathrm{down}} \in \mathbb{R}^{D \times F}</span> with <span class="tex">D \lt F</span> has rank at most <span class="tex">D</span>, so <span class="tex">\dim(\ker W_{\mathrm{down}}) \ge F - D</span>. In the <a href="decisions.html#scen-001">SCEN-001</a> golden roster (<span class="tex">{{fact:concept.scen.1a.intermediate_width}} \to {{fact:concept.scen.1a.model_width}}</span>), at least {{fact:concept.scen.1a.dropped_dimensions}} dimensions collapse; in Network 1 (<span class="tex">{{fact:concept.net.network_1.hidden|int}} \to {{fact:concept.net.network_1.width|int}}</span>), at least {{fact:concept.net.network_1.dropped_dimensions|int}}; in Network 2 (<span class="tex">{{fact:concept.net.network_2.hidden|int}} \to {{fact:concept.net.network_2.width|int}}</span>), at least {{fact:concept.net.network_2.dropped_dimensions|int}}.</li>
+<li><strong>BF16 rounding is many-to-one:</strong> rounding binary32 ({{fact:concept.irrev.fp32_fraction_bits}} fraction bits) to BF16 ({{fact:concept.irrev.bf16_fraction_bits}} fraction bits) discards {{fact:concept.irrev.bf16_dropped_bits}} significand bits, collapsing about <span class="tex">2^{{{fact:concept.irrev.bf16_dropped_bits}}}</span> = {{fact:concept.irrev.bf16_collapsed_patterns|int}} FP32 bit patterns per normal BF16 value (exact bucket sizes vary slightly at round-to-nearest-even ties and special values). Even an algebraically invertible linear map cannot be reversed bitwise after BF16 storage.</li>
+</ul>
+<div class="tex-display">\operatorname{SiLU}({{fact:concept.irrev.silu_pair_left_x|f4}}) = \operatorname{SiLU}({{fact:concept.irrev.silu_pair_right_x|f1}}) \approx {{fact:concept.irrev.silu_pair_y|f6}},\qquad \dim(\ker W_{\mathrm{down}}) \ge F - D</div>
+</div>
+
+<figure class="figure">
+<div class="figure-stage" data-figure="concept-irreversible"></div>
+<figcaption><strong>Try all four one-way steps.</strong> Switch tabs to stretch an RMSNorm input, split a SiLU level into two inputs, slide hidden inputs, or flip dropped BF16 bits.</figcaption>
+<noscript><p>RMSNorm drops row scale; SiLU maps both {{fact:concept.irrev.silu_pair_left_x|f3}} and {{fact:concept.irrev.silu_pair_right_x|f1}} to {{fact:concept.irrev.silu_pair_y|f4}}; SCEN-001 down projection maps {{fact:concept.scen.1a.intermediate_width}} dimensions to {{fact:concept.scen.1a.model_width}} ({{fact:concept.scen.1a.dropped_dimensions}} lost); BF16 drops {{fact:concept.irrev.bf16_dropped_bits}} fraction bits (about {{fact:concept.irrev.bf16_collapsed_patterns|int}} FP32 patterns per BF16 value).</p></noscript>
+</figure>
+
+<h2 id="only-two-choices">Only two ways to have an input ready</h2>
+<div data-level="simple">
+<p>You cannot run those steps in reverse. So a training engine has only two ways to get each saved input:</p>
+<ul>
+<li><strong>Save values during the forward pass.</strong> Kamerton's cached-backward routes do this (<a href="what-backward-keeps.html">What the backward pass keeps</a>).</li>
+<li><strong>Run forward again during backward.</strong> An engine can rerun the full forward pass, or replay short chunks from saved bookmarks to cut memory.</li>
+</ul>
+<p>Python JAX provides a <code>jax.grad</code> route that reruns the full forward pass instead of reading a saved cache. No Kamerton engine uses bookmark chunks to save memory. Read <a href="activation-checkpointing.html">Activation checkpointing (not implemented)</a> next to see how that trade works.</p>
+</div>
+<div data-level="expert">
+<p>Because forward operators in <a href="decisions.html#graph-001">GRAPH-001</a> are non-invertible, any activation required by reverse-mode differentiation must be obtained in one of two ways: either <strong>retained</strong> in memory during the forward pass (as in Kamerton's cached-backward routes, <a href="what-backward-keeps.html">What the backward pass keeps</a>), or <strong>recomputed forward</strong> during the backward pass. Python JAX's <code>jax.grad</code> route (<code>full_graph_rematerialization_not_backward_from_cache</code>) reruns the full forward graph under autodiff rather than consuming a saved <code>ActivationRecord</code>; no Kamerton engine uses segmented activation checkpointing to save memory (<a href="activation-checkpointing.html">Activation checkpointing (not implemented)</a>).</p>
+</div>

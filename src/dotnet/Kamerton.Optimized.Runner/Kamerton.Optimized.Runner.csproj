@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Kamerton.Optimized.Runner</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Kamerton.Optimized/Kamerton.Optimized.csproj" />
+  </ItemGroup>
+  <Target Name="CreateEngineExecutableAlias" AfterTargets="Build">
+    <Copy
+      SourceFiles="$(TargetDir)$(AssemblyName)$(ExeExtension)"
+      DestinationFiles="$(TargetDir)kamerton-engine-dotnet_optimized$(ExeExtension)"
+      SkipUnchangedFiles="true"
+    />
+  </Target>
+  <Import Project="../SnapshotProducer.targets" />
+</Project>

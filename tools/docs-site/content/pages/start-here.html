@@ -1,0 +1,94 @@
+<!-- page: {"title": "Start here", "summary": "Five reading paths through the docs, one for each kind of reader, each a short ordered list of pages."} -->
+<p>These docs serve several kinds of readers. Pick the path that matches what you want; each is a short, ordered list of pages. Most pages can be read at the <strong>Guided</strong> or the <strong>Expert</strong> level, so you can start guided and switch when you want the detail.</p>
+
+<aside class="callout" data-kind="tip"><p><strong>Tip.</strong> Press <kbd>⌘</kbd> <kbd>K</kbd> (or <kbd>Ctrl</kbd> <kbd>K</kbd>, or <kbd>/</kbd>) on any page to search pages and glossary terms, synonyms included. Hover or focus a dotted term to see its definition.</p></aside>
+
+<div class="audience">
+  <div class="audience-card">
+    <span class="card-icon" style="--c: var(--viz-1)"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><path d="M7 6.8 10.2 11M7 17.2l3.2-4.2M14 12h3"/></svg></span>
+    <div>
+      <h2 id="newcomer">I am curious how a neural network works</h2>
+      <p>What is a neural network good for, and how does it learn? One small story about choosing a film, followed number by number, with no wall of maths. Start at the Guided level.</p>
+      <ol class="steps">
+        <li><strong><a href="network-at-a-glance.html" data-title>Network</a></strong> The whole recipe on one screen, with real numbers.</li>
+        <li><strong><a href="watch-inference.html" data-title>Film</a></strong> The same story in motion, narrated step by step.</li>
+        <li><strong><a href="training-step.html" data-title>Step</a></strong> How one step of learning changes the weights.</li>
+        <li><strong><a href="why-a-loss.html" data-title>Loss</a></strong> Why training needs a loss, not just signed errors.</li>
+        <li><strong><a href="two-losses.html" data-title>Two losses</a></strong> Predicting numbers versus picking classes.</li>
+        <li><strong><a href="what-backward-keeps.html" data-title>Backward memory</a></strong> What backward keeps, and why once per value.</li>
+        <li><strong><a href="why-not-rebuild-backwards.html" data-title>One-way steps</a></strong> Why forward values cannot be rebuilt backwards.</li>
+        <li><strong><a href="activation-checkpointing.html" data-title>Checkpointing</a></strong> Forward recomputation (not implemented).</li>
+        <li><strong><a href="watch-training.html" data-title>Film</a></strong> A training step and the optimizer race in motion, narrated step by step.</li>
+        <li><strong><a href="model-calculator.html" data-title>Calculator</a></strong> Will a network of your size fit in memory?</li>
+      </ol>
+    </div>
+  </div>
+  <div class="audience-card">
+    <span class="card-icon" style="--c: var(--viz-2)"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5-9 4.5z"/><path d="M3 7.5v9L12 21l9-4.5v-9"/><path d="M12 12v9"/></svg></span>
+    <div>
+      <h2 id="practitioner">I train networks for a living</h2>
+      <p>The exact network, how training state is stored, what fits where, and how to run it yourself. Read at the Expert level.</p>
+      <ol class="steps">
+        <li><strong><a href="network-at-a-glance.html" data-title>Network</a></strong> The closed graph and every tensor.</li>
+        <li><strong><a href="adamw.html" data-title>AdamW</a></strong> One update, operation by operation.</li>
+        <li><strong><a href="optimizers.html" data-title>Optimizers</a></strong> Momentum and the optional Muon variants.</li>
+        <li><strong><a href="inference-vs-training.html" data-title>Modes</a></strong> What each mode keeps in memory.</li>
+        <li><strong><a href="model-calculator.html" data-title>Calculator</a></strong> Fixed, batch-dependent and temporary memory.</li>
+        <li><strong><a href="engines.html" data-title>Engines</a></strong> Pick an engine by language and lineage.</li>
+        <li><strong><a href="install.html" data-title>Install</a></strong> Toolchains and pinned versions.</li>
+        <li><strong><a href="start.html" data-title>Run</a></strong> Your first inference, with the output it prints.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="audience-card">
+    <span class="card-icon" style="--c: var(--viz-3)"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg></span>
+    <div>
+      <h2 id="vendor">I build GPUs, compilers or kernels</h2>
+      <p>Kernels, matrix instructions, numerics, measured behaviour, and whether your stack is shown fairly. Every hardware claim names its scope.</p>
+      <ol class="steps">
+        <li><strong><a href="gpu-basics.html" data-title>Kernels</a></strong> Grids, workgroups and threads in our launch code.</li>
+        <li><strong><a href="matrix-cores.html" data-title>Matrix cores</a></strong> Vector instructions against one matrix instruction.</li>
+        <li><strong><a href="tail-effect.html" data-title>Tail</a></strong> Why the last workgroup is partly idle.</li>
+        <li><strong><a href="machine-limits.html" data-title>Limits</a></strong> Compute against bandwidth, the roofline.</li>
+        <li><strong><a href="findings.html" data-title>Findings</a></strong> What building across chips, runtimes and tools showed, with exact scope.</li>
+        <li><strong><a href="number-formats.html" data-title>Formats</a></strong> BF16, FP32 and stored state.</li>
+        <li><strong><a href="rounding.html" data-title>Rounding</a></strong> One rounding per stored value.</li>
+        <li><strong><a href="verification.html" data-title>Scope</a></strong> What is measured, and how.</li>
+        <li><strong><a href="results.html" data-title>Results</a></strong> What is published, and the publication rules.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="audience-card">
+    <span class="card-icon" style="--c: var(--viz-6)"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>
+    <div>
+      <h2 id="framework-author">I maintain a framework or a language</h2>
+      <p>How your framework is used, whether it is used idiomatically, and what we say about its limits, with sources.</p>
+      <ol class="steps">
+        <li><strong><a href="engines.html" data-title>Engines</a></strong> Find the engines built on your stack, grouped by lineage.</li>
+        <li><strong><a href="route-map.html" data-title>Routes</a></strong> How each engine reaches the hardware.</li>
+        <li><strong><a href="engine-structure.html" data-title>Structure</a></strong> Where each part of the network lives.</li>
+        <li><strong><a href="decisions.html" data-title>Decisions</a></strong> The rules every engine follows, and why.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="audience-card">
+    <span class="card-icon" style="--c: var(--viz-4)"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg></span>
+    <div>
+      <h2 id="researcher">I want to check the claims</h2>
+      <p>The rules fixed in advance, the evidence, and how to reproduce it yourself.</p>
+      <ol class="steps">
+        <li><strong><a href="method.html" data-title>Method</a></strong> One reference, hostile test cases, four outcomes.</li>
+        <li><strong><a href="decisions.html" data-title>Decisions</a></strong> Every rule in plain words.</li>
+        <li><strong><a href="lab-tolerance.html" data-title>Tolerances</a></strong> How close counts as agreement.</li>
+        <li><strong><a href="limitations.html" data-title>Limits</a></strong> Per-scenario claims and known gaps.</li>
+        <li><strong><a href="verification.html" data-title>Scope</a></strong> How speed and correctness are measured.</li>
+        <li><strong><a href="learning.html" data-title>Learning</a></strong> Does it actually learn?</li>
+        <li><strong><a href="replay.html" data-title>Replay</a></strong> Reproducing a tuned run exactly.</li>
+        <li><strong><a href="install.html" data-title>Install</a></strong> Then <a href="start.html">run your first inference</a>.</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<h2 id="new-words">New to the words or layout?</h2>
+<p>Read <a href="how-to-read-this-project.html">How to read this project</a> to see why most pages have two reading levels, why Educational engines sit beside fast ones, and why the code uses long, full-word names. The <a href="glossary.html">glossary</a> defines every term at both levels, with the synonyms you might know it by.</p>

@@ -1,0 +1,51 @@
+<!-- page: {"title": "Model calculator", "summary": "Memory, speed and precision for your choices", "layout": "wide"} -->
+<figure class="figure">
+<div class="figure-stage" data-figure="nn-config"></div>
+<figcaption><span data-level="simple">Every choice is kept in the page address, so a link shares the exact setup.</span><span data-level="expert">State is encoded in the address fragment; a link reproduces the configuration.</span></figcaption>
+</figure>
+
+<h2 id="how-to-use">How to use it</h2>
+<div data-level="simple">
+<p>Pick a network, a batch, a number type for each training role, and an optimizer, just like picking parts for a computer. Every choice shows how much memory it adds or saves before you click it. Three live readouts track your setup: total memory, best-case chip speed, and whether the mix makes sense.</p>
+</div>
+<div data-level="expert">
+<p>A configurator over the step-memory model: network shape, batch, the type of each role (master weights, working weights, activations, optimizer state), optimizer variant and working-weight policy. Each option shows its memory delta against the current configuration before selection; the readouts give total memory by group, the per-pass traffic and roofline position, and the combination rules that apply.</p>
+</div>
+
+<h2 id="three-kinds">Three kinds of memory</h2>
+<div data-level="simple">
+<p>Training a network uses three kinds of memory. <strong>Fixed</strong> storage holds weights, gradients, and optimizer state; it stays flat at any batch size. <strong>Batch</strong> storage grows with the batch size, holding saved forward values and their gradients. <strong>Temporary</strong> scratch space is used only during part of a step (such as one cast matrix or eight-bit optimizer staging), so we count its peak.</p>
+<p>Smaller number types shrink weights, and float types shrink activations too. Meanwhile master weights, gradients, and optimizer state keep their own size. Rebuilding working weights from master weights on the fly saves a full weight copy.</p>
+</div>
+<div data-level="expert">
+<p>Fixed memory (independent of B) holds the weight copies, the FP32 gradients and the optimizer state; batch-dependent memory is linear in B (inputs, outputs, targets, retained activations, activation gradients); temporary memory is the per-phase peak, the larger of the compute phase (FP32 accumulation, one recomputed cast matrix) and the optimizer phase (Muon workspace, 8-bit staging).</p>
+<p>Narrow types shrink the working payload and, for the float types, the activations; integer and few-level working types model weight-only quantization with BF16 activations. Recomputing working weights removes the stored working copy at the cost of one cast matrix of scratch and one extra master read per pass.</p>
+</div>
+
+<h2 id="where-the-numbers-come-from">Where the numbers come from</h2>
+<div data-level="simple">
+<p>Every weight, gradient, and optimizer number comes straight from our rule files, never from a guess. Which compute types an engine runs is read from those rules too. Types below sixteen bits or not built into any engine wear a "not implemented" badge and are storage estimates only. Our rules explicitly refuse FP16.</p>
+<p>This tool leaves out engine-specific extras like wasted heap space, library scratch buffers, and runtime setup. Everything here is a teaching guide. It does not certify a chip, an engine, a model, or a result.</p>
+</div>
+<div data-level="expert">
+<p>Parameter, gradient and optimizer payloads use the exact GRAPH-001, NUMERICS-001, OPT-STATE-001 and OPT-AGE-001 formulas. Implemented compute types come from PROTOCOL-001 (its data-type denominator); FP16 is excluded by the specification. Sub-16-bit and unimplemented types are storage estimates, labelled as such.</p>
+<p>Not modelled: allocator fragmentation, vendor library workspaces and caches, runtime overhead. The figures are scoped educational illustrations; they do not qualify a device, engine, model or result.</p>
+</div>
+
+<h2 id="advice">Not possible, not recommended, unusual</h2>
+<div data-level="simple">
+<p>Some combinations cannot train at all, some work badly and some are simply rare. The calculator refuses the first kind and says why; it allows the others with a warning. Each warning names where its rule comes from: a decision file, or a short argument from first principles. A combination no rule covers is allowed without comment.</p>
+</div>
+<div data-level="expert">
+<p>Combination rules live in one data file, each with a verdict (not possible, not recommended, unusual), a guided and an expert reason and its basis: a decision identifier or a first-principles argument. The build validates the file; a combination no rule matches is allowed silently.</p>
+</div>
+
+<h2 id="prediction">The speed prediction</h2>
+<div data-level="simple">
+<p>Each forward pass reads all weights once, no matter the batch size. Every item in the batch adds its own activations. Small batches wait mostly on memory, while big batches wait mostly on maths. From a chip's memory speed and maths ceiling, this tool finds the shortest time a pass could take.</p>
+<p>That figure is a prediction, never a measurement. Whether an engine reaches it depends on its GPU kernels, libraries, and table shapes. Measured speeds live on the <a href="results.html">results page</a>, and each <a href="engines.html">engine's page</a> shows what is known about its hardware path.</p>
+</div>
+<div data-level="expert">
+<p>Bytes per pass are the weights once plus, per item, every stored activation written and read once and the input and output; arithmetic intensity is matrix operations over bytes. The lower bound on time is the larger of bytes over bandwidth and operations over the peak for the working type; the bound is memory or compute by comparison with the ridge point.</p>
+<p>The figure is a prediction from published limits, not a measurement. Whether an engine uses a type's matrix instructions depends on its kernels, libraries and matrix shapes. Measured results are on the <a href="results.html">results page</a>; engine evidence is on each <a href="engines.html">engine's page</a>.</p>
+</div>

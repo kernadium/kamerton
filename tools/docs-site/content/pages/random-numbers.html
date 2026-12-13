@@ -1,0 +1,175 @@
+<!-- page: {"title": "Random numbers: the same starting weights in every language", "summary": "A counter-based generator turns a seed and an address into the same bits, the same uniform number and the same bell-curve value in any language; every engine is required to reproduce them exactly and to pass the official known-answer tests."} -->
+<h2 id="why">Why not an ordinary random generator?</h2>
+<div data-level="simple">
+<p>Every engine must start from the exact same weights, bit for bit. That holds across C++, C#, Julia, Mojo, Python, and Rust. If two engines started differently, we could never spot a real bug.</p>
+<p>A normal random tool pulls from a hidden list in order, so each language gives a different list. We ruled out hashing text names too, since renaming a variable would change numbers. We also skipped Threefry, a valid cousin that fits GPU multipliers less cleanly than Philox.</p>
+<p>Think of ours as a giant phone book nobody has to store. It uses Philox4x32-10 from the Random123 family (Salmon and team, 2011). Give it a 64-bit seed and an exact slot address, and it computes that slot directly. The same seed and slot give the exact same 32-bit number in every language and any order.</p>
+</div>
+<div data-level="expert">
+<p>The generator is Philox4x32-10, a counter-based permutation from the Random123 family (Salmon et al., 2011). Every output word is a pure function of <span class="tex">(\text{key}, \text{stream}, \text{block counter}, \text{lane})</span>, with the 64-bit parameter seed as the key. There is no mutable position and no cached word, so random access, parallel materialisation and resumption are exact by construction.</p>
+<p>Rejected alternatives, with the specification's reasons: platform or vendor generators and distribution samplers (they cannot make engines bit-identical and have no frozen address map); streams derived from hashed names (a rename would silently change values, and uniqueness would depend on a hash); Threefry4x32 (a valid counter-based sibling, but Philox fits GPU multipliers and 32-bit words better and has the wider set of independent implementations to check against).</p>
+</div>
+
+<h2 id="pipeline">From a seed and an address to a weight</h2>
+<figure class="figure">
+<div class="figure-stage" data-figure="spec-rng-pipeline"></div>
+<figcaption><strong>Six exact steps.</strong> This page computes each step live for the tiny network's first up-projection weight. Step through here, or pick any weight in the demo below to trace it.</figcaption>
+<noscript><p>Seed 0x0000000000000123, random matrix 1 (up projection of block 0), element 0, attempt 0. Stream 0x1800000000000080; Philox4x32-10 gives the words 0x6b6c811e and 0x6d9f1d45 in lanes 0 and 1; full24 turns them into the uniform numbers 0.41962439 and 0.42820913; the polar method accepts the pair and gives the bell-curve value −1.8478227; times the scale 0.70710677 this is the starting weight −1.3066080.</p></noscript>
+</figure>
+<ol class="steps">
+<li><strong>Address.</strong> <span data-level="simple">The seed picks the book. Each weight table gets 128 streams, and the weight's spot picks one page with two lanes per try.</span><span data-level="expert">Key = seed; stream = <code>0x1800000000000000</code> + ordinal × 128 + ⌊attempt / 2⌋; block counter = row-major element index; lanes 2 · (attempt mod 2) and the next one.</span></li>
+<li><strong>Counter.</strong> <span data-level="simple">We pack that address into four 32-bit whole numbers.</span><span data-level="expert">Counter words (counter low, counter high, stream low, stream high); key words (seed low, seed high).</span></li>
+<li><strong>Philox.</strong> <span data-level="simple">Ten mixing rounds scramble those four 32-bit numbers into four fresh 32-bit numbers.</span><span data-level="expert">Ten rounds of the Philox4x32 round function: four output words per counter.</span></li>
+<li><strong>Uniform number.</strong> <span data-level="simple">Each 32-bit number turns into an evenly spread fraction from 0 up to 1 in FP32.</span><span data-level="expert">full24: <span class="tex">u = \operatorname{round}_{32}\big(\lfloor w / 2^{8} \rfloor \cdot 2^{-24}\big) \in [0, 1)</span>.</span></li>
+<li><strong>Bell curve.</strong> <span data-level="simple">Pairs of evenly spread fractions turn into one bell-curve draw, in at most 256 tries.</span><span data-level="expert">Bounded indexed Marsaglia polar method, first component only, at most 256 attempts.</span></li>
+<li><strong>Weight.</strong> <span data-level="simple">We scale that draw to fit its layer. See <a href="starting-weights.html">Starting weights</a>.</span><span data-level="expert"><span class="tex">w = \operatorname{round}_{32}(z \cdot s_{\text{role}})</span>; the role scales are on <a href="starting-weights.html">Starting weights</a>.</span></li>
+</ol>
+
+<h2 id="philox">Philox: scrambling a counter</h2>
+<div data-level="simple">
+<p>Think of shuffling a deck of four cards ten times using one strict shuffle recipe. Philox runs the four 32-bit counter numbers through ten identical rounds.</p>
+<p>In each round, it multiplies two numbers by big fixed constants. It splits each 64-bit product into its top 32 bits and bottom 32 bits, swaps slots, and mixes in the seed. After rounds 1 through 9, two fixed numbers bump the seed. Changing even one input bit scrambles the whole output.</p>
+<p>Every step uses exact 32-bit whole-number math. Every language and chip runs that math the exact same way, so all engines match bit for bit.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">\big(\operatorname{hi}(M_1 c_2) \oplus c_1 \oplus k_0,\ \operatorname{lo}(M_1 c_2),\ \operatorname{hi}(M_0 c_0) \oplus c_3 \oplus k_1,\ \operatorname{lo}(M_0 c_0)\big)</div>
+<p>In plain words: multiply two counter slots by fixed constants, and split each product into top and bottom 32 bits. Mix them with the other slots and seed using exclusive-or (flipping a bit when two inputs differ). Repeat ten times.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>With multipliers <span class="tex">M_0 = \mathtt{0xD2511F53}</span> and <span class="tex">M_1 = \mathtt{0xCD9E8D57}</span>, one round maps the counter <span class="tex">(c_0, c_1, c_2, c_3)</span> and key <span class="tex">(k_0, k_1)</span> to</p>
+<div class="tex-display">\big(\operatorname{hi}(M_1 c_2) \oplus c_1 \oplus k_0,\ \operatorname{lo}(M_1 c_2),\ \operatorname{hi}(M_0 c_0) \oplus c_3 \oplus k_1,\ \operatorname{lo}(M_0 c_0)\big)</div>
+<p>where hi and lo are the exact upper and lower 32 bits of the 64-bit product. After rounds one to nine only, <span class="tex">k_0 \mathrel{+}= \mathtt{0x9E3779B9}</span> and <span class="tex">k_1 \mathrel{+}= \mathtt{0xBB67AE85}</span> modulo <span class="tex">2^{32}</span>. Ten rounds, these four constants and this word order are frozen; changing any of them is a major contract event that regenerates every dependent artifact.</p>
+</div>
+<figure class="codeblock" data-lang="python" data-file="canonical-reference/src/kamerton_canonical/random_number_generation/philox.py" data-anchor="def philox4x32_10(" data-count="22"><figcaption><span class="code-symbol">philox4x32_10</span></figcaption><pre><code></code></pre></figure>
+
+<h2 id="streams">Streams: one address space, no collisions</h2>
+<div data-level="simple">
+<p>Think of post-office boxes split into five separate walls. Each job gets its own range of 64-bit stream IDs: starting weights, inputs, targets, neuron resets, and test cases. The table below lists all five ranges.</p>
+<p>Inside starting weights, each weight table owns 128 streams, and each weight's spot is its counter. No two weights ever share an address. Draw order and code variable names can never change the bits.</p>
+<p>Changing network shape changes addresses only where expected. Adding a block moves the output table to a new slot and shrinks down weights by the depth rule. The input table sits at slot 0, and slots run left to right along each row, so widening inputs shifts every row past row 0 and changes scales. Adding output rows keeps old weights intact, and turning the output bias on or off changes no other weight.</p>
+</div>
+<div data-level="expert">
+<p>The stream registry is a closed set of non-overlapping numeric domains; names, hashes, traversal order, worker scheduling and memory addresses never derive a stream id.</p>
+<p>Random-matrix ordinals follow the graph's parameter order: input projection 0; in block <span class="tex">b</span> the up, gate and down projections <span class="tex">1 + 3b</span>, <span class="tex">2 + 3b</span> and <span class="tex">3 + 3b</span>; the output projection <span class="tex">1 + 3K</span> for <span class="tex">K</span> blocks. Normalisation scales and the optional output bias consume no random numbers, so switching the bias on or off changes no other parameter's bytes. The invariance stops at the address: work scheduling, traversal order and source names never select an ordinal or a stream, but adding a block moves the output projection from ordinal <span class="tex">1 + 3K</span> to <span class="tex">1 + 3(K + 1)</span>. It also changes the depth factor <span class="tex">1/\sqrt{K}</span> in every down projection's scale, so those weights are rescaled while their normal draws stay the same. A width that changes a matrix's column count, which is its fan-in, changes the scale of every element and the row-major element index <span class="tex">r\,n_{\text{in}} + c</span> of every element outside row 0; adding rows keeps existing elements.</p>
+</div>
+<table>
+<thead><tr><th scope="col">Domain</th><th scope="col">Stream ids</th></tr></thead>
+<tbody>
+<tr><td>Parameter initialisation</td><td><code>0x1000000000000000</code>–<code>0x1FFFFFFFFFFFFFFF</code>; the normal sampler uses <code>0x1800000000000000</code>–<code>0x18000008F0D180FF</code></td></tr>
+<tr><td>Input data</td><td><code>0x2000000000000000</code>–<code>0x2FFFFFFFFFFFFFFF</code></td></tr>
+<tr><td>Targets</td><td><code>0x3000000000000000</code>–<code>0x3FFFFFFFFFFFFFFF</code></td></tr>
+<tr><td>Explicit neuron reset (rejuvenation)</td><td><code>0x4000000000000000</code>–<code>0x4FFFFFFFFFFFFFFF</code></td></tr>
+<tr><td>Case generation</td><td><code>0x5000000000000000</code>–<code>0x5FFFFFFFFFFFFFFF</code></td></tr>
+</tbody>
+</table>
+<figure class="codeblock" data-lang="python" data-file="canonical-reference/src/kamerton_canonical/random_number_generation/normal.py" data-anchor="def normal_address(" data-count="15"><figcaption><span class="code-symbol">normal_address</span></figcaption><pre><code></code></pre></figure>
+
+<h2 id="uniform">From bits to a uniform number</h2>
+<div data-level="simple">
+<p>A 32-bit number is a whole number from 0 up to about 4.3 billion. We keep its top 24 bits and divide by 16,777,216.</p>
+<p>That gives an even ruler of 16,777,216 points from 0 up to almost 1. FP32 stores every single one with zero rounding error. Bits 7 down to 0 are dropped, and bit 8 stays. Halfway across the full 32-bit range (2,147,483,648) gives exactly 0.5. Dropping 9 bits instead would keep only half as many points (8,388,608).</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">u = \operatorname{round}_{32}\big((w \gg 8) \cdot 2^{-24}\big)</div>
+<p>In plain words: drop the bottom 8 bits of the 32-bit number. Then scale the remaining 24-bit count into the range 0 to 1.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>"full24": <span class="tex">u = \operatorname{round}_{32}\big((w \gg 8) \cdot 2^{-24}\big)</span>. The integer <span class="tex">w \gg 8 \in [0, 2^{24})</span> converts exactly to binary32, so the multiplication is exact; bits 7–0 are dropped and bit 8 is kept. No division, no binary64 intermediate and no contraction are permitted. Dropping nine bits instead would yield only <span class="tex">2^{23}</span> distinct outputs.</p>
+</div>
+<figure class="codeblock" data-lang="python" data-file="canonical-reference/src/kamerton_canonical/random_number_generation/uniform.py" data-anchor="def uniform_fraction(word: int) -&gt; float:" data-count="5"><figcaption><span class="code-symbol">uniform_fraction</span></figcaption><pre><code></code></pre></figure>
+
+<h2 id="normal">From uniform numbers to a bell curve</h2>
+<div data-level="simple">
+<p>Picture throwing darts at a square board that has a circle drawn inside it. We pick two evenly spread fractions and stretch each from −1 to 1 to mark a dart point.</p>
+<p>About 79% of darts land inside the circle. When one lands inside, a quick circle-to-bell-curve step turns it into one bell-curve draw. If it misses, we try the next pair, stopping with a clear refusal error after 256 misses in a row.</p>
+<p>That step uses a natural logarithm, a divide, and a square root. Every step rounds to the exact nearest FP32 value so all languages match bit for bit. Any route that cannot prove exact rounding refuses to start.</p>
+<p>Compiled engines use direct ports of the exact CORE-MATH <code>logf</code> function. The reference and Python engines check each math function at both 256 bits and 512 bits, requiring both to round to the same FP32 answer.</p>
+<p>We keep only the first bell-curve value from each dart and save nothing between draws. Saving a second value would make draw order visible. We also skip Box–Muller because its sine and cosine would add two more functions that every engine would have to round bit for bit.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">v_i = 2u_i - 1,\quad s = v_1^2 + v_2^2,\quad z = v_1 \cdot \sqrt{\frac{-2 \log s}{s}}</div>
+<p>In plain words: turn two even fractions into a dart point in a square, and keep darts inside the circle of radius one. Stretch the first number outward (more for darts near the center) to form a bell curve.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>A bounded, indexed Marsaglia polar sampler. For attempts <span class="tex">a = 0, 1, \dots, 255</span> in order, with words at the attempt's address and every operation rounded to binary32:</p>
+<div class="tex-display">v_i = \operatorname{round}_{32}\big(\operatorname{round}_{32}(2u_i) - 1\big),\quad s = \operatorname{round}_{32}\big(\operatorname{round}_{32}(v_1^2) + \operatorname{round}_{32}(v_2^2)\big),\quad z = \operatorname{round}_{32}\Big(v_1 \cdot \operatorname{sqrt}_{32}\big(\operatorname{div}_{32}(\operatorname{round}_{32}(-2 \log_{32} s),\ s)\big)\Big)</div>
+<p>accepting the first attempt with <span class="tex">0 &lt; s &lt; 1</span> (probability <span class="tex">\pi/4</span> per attempt). Here <span class="tex">\log_{32}</span>, <span class="tex">\operatorname{div}_{32}</span> and <span class="tex">\operatorname{sqrt}_{32}</span> are correctly rounded binary32 functions (round to nearest, ties to even, subnormals preserved); a route that cannot prove them refuses. The compiled engines carry mechanical ports of the CORE-MATH correctly rounded <code>logf</code>; the reference, and with it the Python engines, evaluates each function at 256 and at 512 bits and requires both to round to the same binary32 result. Only <span class="tex">z</span> from the first component is used: a cached second value would make draw order observable, and Box–Muller's sine and cosine would widen the set of functions that must be exact. Window exhaustion is a typed refusal, <code>normal_sampler_window_exhausted</code>, before any destination byte exists. The result is an untruncated standard normal.</p>
+</div>
+<figure class="codeblock" data-lang="python" data-file="canonical-reference/src/kamerton_canonical/random_number_generation/normal.py" data-anchor="def _marsaglia_attempt_at_address(" data-count="23"><figcaption><span class="code-symbol">_marsaglia_attempt_at_address</span></figcaption><pre><code></code></pre></figure>
+
+<h2 id="identical">Why every engine gets the same bits</h2>
+<ol class="steps">
+<li><strong>Addresses, not order.</strong> <span data-level="simple">Each number comes straight from the seed and its slot, never from draw order or which thread ran first.</span><span data-level="expert">Each word is a pure function of (key, stream, counter, lane); work scheduling never selects an address, so GPU and vector materialisers are free to parallelise.</span></li>
+<li><strong>Exact whole numbers.</strong> <span data-level="simple">Philox uses only 32-bit whole-number math. That works the exact same way on every chip.</span><span data-level="expert">Unsigned 32-bit multiplication with exact high and low halves, XOR and modulo-<span class="tex">2^{32}</span> addition; no signed overflow, no compiler-dependent behaviour.</span></li>
+<li><strong>One recipe for every rounding.</strong> <span data-level="simple">Each FP32 step runs in a fixed order, with exact rounding on log, divide, and square root.</span><span data-level="expert">A fixed binary32 operation order with correctly rounded log, div and sqrt; no fused or reassociated arithmetic inside the sampler.</span></li>
+<li><strong>No substitutes.</strong> <span data-level="simple">No engine may swap in its own built-in random tool.</span><span data-level="expert">A platform distribution sampler is never a substitute; an engine that cannot run the exact conversions refuses to initialise.</span></li>
+</ol>
+<div data-level="simple">
+<p>What must match across all engines: the Philox numbers, uniform fractions, bell-curve draws, and starting weights. This page claims nothing about training speed or accuracy. Engines in one language share one copy of these helpers, so that copy counts once as proof.</p>
+</div>
+<div data-level="expert">
+<p>What is claimed to be identical across engines: the Philox words, address and range behaviour, the full24 uniform bits, the raw binary32 normal values and every random-matrix starting weight. What is not claimed: anything about training. The specification's evidence covers exact generation and the size of the initial signal only, not convergence, accuracy or speed. Within one language, engines share one implementation of these primitives, and a shared implementation counts once when the engines are offered as evidence that it is correct.</p>
+</div>
+
+<aside class="callout" data-kind="note"><p><span data-level="simple"><strong>Scope.</strong> Every engine must meet and test bit-exact starting weights. {{fact:kp.preview_status_clause}} Not every route is verified.</span><span data-level="expert"><strong>Scope.</strong> For the same seed and configuration the initialisation contract requires bit-identical starting weights; that is a requirement, not a claim that every route is verified. {{fact:kp.preview_status_clause}}</span></p></aside>
+
+<h2 id="tested">How it is tested: known answers</h2>
+<div data-level="simple">
+<p>A known-answer test feeds fixed inputs in and checks every output bit against a published table. Every shipped engine must pass the three official Philox4x32-10 test vectors bit for bit.</p>
+<p>It must also pass five <code>full24</code> uniform test vectors and a strict-math table for log, divide, square root, and polar steps. Our rulebook locks that strict-math file by its SHA-256 fingerprint, with a byte-for-byte copy at <code>canonical-reference/tests/fixtures/strict_math/strict-math-kats.json</code>. Final checks test full draws from seed to bell curve.</p>
+</div>
+<div data-level="expert">
+<p>Three official Random123 Philox4x32-10 permutation vectors (below), five full24 conversion vectors, a strict-math battery for <span class="tex">\log_{32}</span>, <span class="tex">\operatorname{div}_{32}</span>, <span class="tex">\operatorname{sqrt}_{32}</span> and the polar arithmetic, and end-to-end sampler vectors. The strict-math file is pinned by SHA-256 in the specification, and the reference keeps a byte-identical copy at <code>canonical-reference/tests/fixtures/strict_math/strict-math-kats.json</code>.</p>
+</div>
+<table>
+<caption>Philox4x32-10 known answers: counter and key in, four words out (hexadecimal)</caption>
+<thead><tr><th scope="col">Counter</th><th scope="col">Key</th><th scope="col">Output words</th></tr></thead>
+<tbody>
+<tr><td><code>00000000</code> <code>00000000</code> <code>00000000</code> <code>00000000</code></td><td><code>00000000</code> <code>00000000</code></td><td><code>6627e8d5</code> <code>e169c58d</code> <code>bc57ac4c</code> <code>9b00dbd8</code></td></tr>
+<tr><td><code>ffffffff</code> <code>ffffffff</code> <code>ffffffff</code> <code>ffffffff</code></td><td><code>ffffffff</code> <code>ffffffff</code></td><td><code>408f276d</code> <code>41c83b0e</code> <code>a20bc7c6</code> <code>6d5451fd</code></td></tr>
+<tr><td><code>243f6a88</code> <code>85a308d3</code> <code>13198a2e</code> <code>03707344</code></td><td><code>a4093822</code> <code>299f31d0</code></td><td><code>d16cfe09</code> <code>94fdcceb</code> <code>5001e420</code> <code>24126ea1</code></td></tr>
+</tbody>
+</table>
+<table>
+<caption>full24 known answers: word in, FP32 bits out</caption>
+<thead><tr><th scope="col">Word</th><th scope="col">FP32 bits</th><th scope="col">Value</th></tr></thead>
+<tbody>
+<tr><td><code>00000000</code></td><td><code>00000000</code></td><td>0</td></tr>
+<tr><td><code>000000ff</code></td><td><code>00000000</code></td><td>0 (the low eight bits are dropped)</td></tr>
+<tr><td><code>00000100</code></td><td><code>33800000</code></td><td>2⁻²⁴, the smallest step</td></tr>
+<tr><td><code>80000000</code></td><td><code>3f000000</code></td><td>0.5</td></tr>
+<tr><td><code>ffffffff</code></td><td><code>3f7fffff</code></td><td>1 − 2⁻²⁴, the largest value</td></tr>
+</tbody>
+</table>
+<table>
+<caption>Sampler known answers: seed, random matrix and element in, bell-curve value out</caption>
+<thead><tr><th scope="col">Seed</th><th scope="col">Matrix</th><th scope="col">Element</th><th scope="col">Attempts</th><th scope="col">FP32 bits</th></tr></thead>
+<tbody>
+<tr><td><code>0</code></td><td>0</td><td>0</td><td>2</td><td><code>be9e2d6b</code></td></tr>
+<tr><td><code>1</code></td><td>1</td><td>1</td><td>2</td><td><code>3f879096</code></td></tr>
+<tr><td><code>5</code></td><td>0</td><td>0</td><td>1</td><td><code>400c54f2</code></td></tr>
+<tr><td><code>ffffffffffffffff</code></td><td>300000001</td><td><code>ffffffffffffffff</code></td><td>1</td><td><code>bf038fe7</code></td></tr>
+</tbody>
+</table>
+<aside class="callout" data-kind="tip"><p>The demo below runs these tests live in your browser before showing a number. The same code passes all 233 exact checks offline against the rulebook, the pinned strict-math file, and our tiny network's starting weights.</p></aside>
+
+<h2 id="try">Try it</h2>
+<figure class="figure">
+<div class="figure-stage" data-figure="spec-rng-demo"></div>
+<figcaption><strong>The generator, live.</strong> Type any seed to draw all five random weight tables of the tiny network. Click a weight to trace every attempt, and view the first 1,000 bell-curve draws. Seed <code>0x123</code> matches <a href="starting-weights.html">Starting weights</a> and our reference output.</figcaption>
+<noscript><p>With seed 0x123 the tiny network's first starting weights are: input projection −0.31134096, up projection −1.3066080, gate projection 0.80540925, down projection −0.35614416, output projection −0.44864038.</p></noscript>
+</figure>
+
+<h2 id="engines">The generator in every engine</h2>
+<p>Each language group shares one copy of these helpers, and Python engines import the reference copy. Pick a language or engine to see its ten Philox rounds.</p>
+<!-- engine-code:philox_rounds -->
+
+<h2 id="further-reading">Further reading</h2>
+<ul class="citations">
+<li>John K. Salmon, Mark A. Moraes, Ron O. Dror and David E. Shaw, <a href="https://www.thesalmons.org/john/random123/papers/random123sc11.pdf">“Parallel Random Numbers: As Easy as 1, 2, 3”</a>, SC11, 2011: the paper that introduced Philox (retrieved 2026-10-22).</li>
+<li><a href="starting-weights.html">Starting weights</a>: the scale each weight is multiplied by, and why.</li>
+<li><a href="tolerances.html">Tolerances</a>: random bits match bit for bit, while computed floats match within a set margin.</li>
+</ul>

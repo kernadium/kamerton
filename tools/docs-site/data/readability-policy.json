@@ -1,0 +1,56 @@
+{
+  "schema": "kamerton.docs-readability-policy/v1",
+  "agreed_level": {
+    "target_reader": "Non-mathematician teenager (around age 14-15): everyday picture first, short sentences, no inline formulas.",
+    "max_paragraph_fk_grade": 9.0,
+    "max_page_fk_grade": 8.5,
+    "max_paragraph_avg_sentence_words": 20.0,
+    "max_sentence_words": 28,
+    "min_words_for_fk": 8,
+    "min_disclosure_reading_words": 6
+  },
+  "element_exclusions": [
+    {
+      "selector": "details.maths-disclosure",
+      "reason": "Opt-in equation fold-out; its display equation is intentionally hidden behind a click, while its plain-English <p> reading is scored separately."
+    },
+    {
+      "selector": "[data-level-demo='expert']",
+      "reason": "Home-page side-by-side preview card explicitly illustrating what the Expert reading level looks like."
+    },
+    {
+      "selector": "ul.citations",
+      "reason": "Verbatim academic paper titles, author lists, and venue citations cannot be rewritten."
+    },
+    {
+      "selector": "pre, script, style, svg, table, noscript",
+      "reason": "Source code listings, structured data tables, vector graphics, and non-prose fallbacks."
+    }
+  ],
+  "single_track_page_exclusions": {
+    "comparing-machines": "Single-track hardware comparison protocol page without guided/expert split.",
+    "decisions": "Single-track formal contract decisions reference without guided/expert split.",
+    "engine-structure": "Single-track architecture concern map without guided/expert split.",
+    "faq": "Single-track FAQ page without guided/expert split.",
+    "findings": "Single-track hardware/runtime findings evidence catalog without guided/expert split.",
+    "install": "Single-track toolchain installation command reference without guided/expert split.",
+    "lab-hardware": "Single-track interactive hardware lab shell without guided/expert split.",
+    "lab-inventory": "Single-track interactive evidence explorer shell without guided/expert split.",
+    "lab-measurement": "Single-track interactive measurement lab shell without guided/expert split.",
+    "lab-number": "Single-track interactive number-format lab shell without guided/expert split.",
+    "lab-random": "Single-track interactive PRNG lab shell without guided/expert split.",
+    "lab-tolerance": "Single-track interactive tolerance lab shell without guided/expert split.",
+    "lab-trace": "Single-track interactive trace player shell without guided/expert split.",
+    "learning": "Single-track learning-check scope page without guided/expert split.",
+    "limitations": "Single-track verification status and limitations matrix without guided/expert split.",
+    "measuring-speed": "Single-track measurement protocol reference without guided/expert split.",
+    "neuron-reset": "Single-track neuron-reset contract reference without guided/expert split.",
+    "replay": "Single-track saved-tuning replay reference without guided/expert split.",
+    "results": "Single-track benchmark results report without guided/expert split.",
+    "route-map": "Single-track generated route matrix without guided/expert split.",
+    "start": "Single-track CLI quick-start command reference without guided/expert split.",
+    "start-here": "Single-track reader navigation index without guided/expert split.",
+    "tolerances": "Single-track tolerance calibration table without guided/expert split.",
+    "verification": "Single-track verification scope reference without guided/expert split."
+  }
+}

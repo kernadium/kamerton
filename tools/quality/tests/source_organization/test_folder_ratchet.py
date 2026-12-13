@@ -1,0 +1,192 @@
+"""Actual Git before/after counts protect responsibility-oriented source folders."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+from kamerton_quality.coverage_execution.coverage_environment_hosts import selected_test_executable
+from kamerton_quality.source_audit.source_audit import audit_source_organization
+
+_REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
+
+
+def _git(root: Path, *arguments: str) -> str:
+    result = subprocess.run(
+        (
+            selected_test_executable(_REPOSITORY_ROOT, "git"),
+            "--no-optional-locks",
+            "-C",
+            str(root),
+            *arguments,
+        ),
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    return result.stdout.strip()
+
+
+def _write(root: Path, relative: str, content: str = "value = 1\n") -> None:
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+
+
+def _repository(root: Path, count: int) -> str:
+    _write(
+        root,
+        "build/coverage/tmp/test-tools.json",
+        json.dumps(
+            {
+                "git_executable": str(
+                    Path(selected_test_executable(_REPOSITORY_ROOT, "git")).resolve(strict=True)
+                ),
+                "schema": "kamerton.coverage-test-tools/v1",
+            }
+        ),
+    )
+    _git(root, "init", "-q")
+    _git(root, "config", "user.name", "Source organization fixture")
+    _git(root, "config", "user.email", "fixture@example.invalid")
+    for number in range(count):
+        _write(root, f"src/behavior/unit_{number:02d}.py")
+    _git(root, "add", ".")
+    _git(root, "commit", "--allow-empty", "-qm", "actual before source")
+    return _git(root, "rev-parse", "HEAD")
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "reject"),
+    ((25, 26, True), (30, 30, False), (30, 31, True), (25, 25, False)),
+    ids=("crosses-limit", "existing-oversize-unchanged", "existing-oversize-grows", "at-limit"),
+)
+@pytest.mark.parametrize("clean", (False, True), ids=("dirty-local-head", "clean-explicit-base"))
+def test_should_ratchet_actual_folder_counts_when_source_folders_change(
+    tmp_path: Path, before: int, after: int, reject: bool, clean: bool
+) -> None:
+    # Given: a real committed baseline, including already oversized source folders.
+    comparison = _repository(tmp_path, before)
+    for number in range(before, after):
+        _write(tmp_path, f"src/behavior/unit_{number:02d}.py")
+    _write(tmp_path, "README.md", "unrelated metadata change\n")
+    if clean:
+        _git(tmp_path, "add", ".")
+        _git(tmp_path, "commit", "-qm", "actual after source")
+    # When: committed changes supply their actual base; only dirty-local checks may use HEAD.
+    findings = audit_source_organization(tmp_path, comparison_ref=comparison if clean else None)
+    # Then: only crossing/growing beyond the source-file limit fails.
+    assert ("SOURCE_FOLDER_SIZE" in {finding.rule_id for finding in findings}) is reject
+    assert all(finding.rule_id == "SOURCE_FOLDER_SIZE" for finding in findings)
+
+
+def test_should_require_an_explicit_base_when_committed_source_is_clean(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given: genuine clean committed source, not a labelled dirty-worktree-local check.
+    _repository(tmp_path, 1)
+    monkeypatch.setenv("PATH", "")
+    # When: no branch/PR comparison base was selected.
+    # Then: the gate cannot guess HEAD-parent and miss earlier branch changes.
+    with pytest.raises(ValueError, match="comparison") as refusal:
+        audit_source_organization(tmp_path)
+    assert all(word in str(refusal.value) for word in ("Why:", "Fix:", "non-waivable"))
+
+
+def test_should_cover_all_branch_commits_when_an_actual_earlier_base_is_supplied(
+    tmp_path: Path,
+) -> None:
+    # Given: two committed source additions beyond the explicitly selected original base.
+    comparison = _repository(tmp_path, 25)
+    for number in (25, 26):
+        _write(tmp_path, f"src/behavior/unit_{number:02d}.py")
+        _git(tmp_path, "add", ".")
+        _git(tmp_path, "commit", "-qm", f"actual branch addition {number}")
+    # When: the ordinary merge-base rule compares the complete branch change.
+    findings = audit_source_organization(tmp_path, comparison_ref=comparison)
+    # Then: the counted before value is the actual base, not the last commit's parent.
+    assert len(findings) == 1
+    assert findings[0].rule_id == "SOURCE_FOLDER_SIZE"
+    assert "from 25 to 27" in findings[0].message
+
+
+def test_should_exclude_nonhandwritten_files_when_comparing_source_folder_counts(
+    tmp_path: Path,
+) -> None:
+    # Given: exactly 25 handwritten files plus generated sources in the actual baseline.
+    _repository(tmp_path, 25)
+    for number in range(30):
+        _write(tmp_path, f"src/behavior/generated_{number}.py", "# Generated by fixture\nx = 1\n")
+    _git(tmp_path, "add", ".")
+    _git(tmp_path, "commit", "-qm", "actual generated baseline")
+    # When: data, generated-directory and third-party files grow but handwritten code does not.
+    for number in range(30):
+        for relative in (
+            f"src/behavior/payload_{number}.json",
+            f"src/generated/unit_{number}.py",
+            f"src/vendor/unit_{number}.py",
+            f"src/third_party/unit_{number}.py",
+            f"docs/fixture_{number}.py",
+        ):
+            _write(tmp_path, relative)
+    assert audit_source_organization(tmp_path) == ()
+    # Then: a genuine additional handwritten file still crosses the same limit.
+    _write(tmp_path, "src/behavior/additional.py")
+    assert {finding.rule_id for finding in audit_source_organization(tmp_path)} == {
+        "SOURCE_FOLDER_SIZE"
+    }
+
+
+@pytest.mark.parametrize(
+    ("folder", "reject"),
+    (("Part1", True), ("Misc", True), ("a-m", True), ("optimizer_steps", False)),
+    ids=("numbered-part", "miscellaneous", "alphabetical-range", "behavior-responsibility"),
+)
+def test_should_reject_bookkeeping_splits_when_source_folders_are_named(
+    tmp_path: Path, folder: str, reject: bool
+) -> None:
+    # Given: a real source baseline with one newly named responsibility folder.
+    _repository(tmp_path, 1)
+    _write(tmp_path, f"tools/{folder}/update.py")
+    # When: the actual folder organization is checked.
+    findings = audit_source_organization(tmp_path)
+    # Then: bookkeeping splits fail while a genuine behavior name remains admitted.
+    assert ("SOURCE_ORGANIZATION_EVASION" in {finding.rule_id for finding in findings}) is reject
+
+
+@pytest.mark.parametrize(
+    ("comment", "admitted"),
+    (
+        (
+            "# source-exception: rules=SOURCE_FOLDER_SIZE; "
+            "reason=one cohesive native parser family; owner=fixture-owner\n",
+            True,
+        ),
+        ("# source-exception: rules=SOURCE_FOLDER_SIZE; reason=; owner=fixture-owner\n", False),
+        ("# source-exception: rules=SOURCE_FOLDER_SIZE; reason=cohesive parser; owner=\n", False),
+        (
+            "# source-exception: rules=SOURCE_MODULE_SIZE; "
+            "reason=cohesive parser; owner=fixture-owner\n",
+            False,
+        ),
+        (
+            "\n# source-exception: rules=SOURCE_FOLDER_SIZE; "
+            "reason=cohesive parser; owner=fixture-owner\n",
+            False,
+        ),
+    ),
+    ids=("valid-local-reason", "missing-reason", "missing-owner", "other-rule", "not-first-line"),
+)
+def test_should_require_a_complete_first_line_folder_exception_when_growth_is_local(
+    tmp_path: Path, comment: str, admitted: bool
+) -> None:
+    # Given: a new source file crosses the folder ceiling with one local annotation.
+    _repository(tmp_path, 25)
+    _write(tmp_path, "src/behavior/additional.py", comment + "value = 1\n")
+    # When: the existing reason/owner reader considers that first-line scope.
+    findings = audit_source_organization(tmp_path)
+    # Then: incomplete, misplaced or unrelated rule annotations cannot waive folder growth.
+    assert ("SOURCE_FOLDER_SIZE" not in {finding.rule_id for finding in findings}) is admitted

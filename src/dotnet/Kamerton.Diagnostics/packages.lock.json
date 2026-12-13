@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net11.0": {
+      "kamerton.contracts": {
+        "type": "Project"
+      },
+      "kamerton.snapshotartifacts": {
+        "type": "Project",
+        "dependencies": {
+          "Kamerton.Contracts": "[0.1.0, )",
+          "Kamerton.TensorPack": "[0.1.0, )"
+        }
+      },
+      "kamerton.tensorpack": {
+        "type": "Project",
+        "dependencies": {
+          "Kamerton.Contracts": "[0.1.0, )"
+        }
+      }
+    }
+  }
+}

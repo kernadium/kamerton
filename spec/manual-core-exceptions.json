@@ -1,0 +1,38 @@
+{
+  "contract_surface": false,
+  "entries": [
+    {
+      "allowed_scope": "gradient_derivation_only",
+      "configuration_scope": "autodiff_configuration_only",
+      "family_id": "rust_burn",
+      "family_name": "Burn",
+      "forbidden_delegations": [
+        "model_definition",
+        "optimizer",
+        "conformance_semantics",
+        "state_layout",
+        "result_verification"
+      ],
+      "independent_gradient_path": "spec_exact_manual_or_reference_backward",
+      "mechanism": "burn_autodiff"
+    },
+    {
+      "allowed_scope": "gradient_derivation_only",
+      "configuration_scope": "autodiff_configuration_only",
+      "family_id": "python_jax",
+      "family_name": "JAX",
+      "forbidden_delegations": [
+        "model_definition",
+        "optimizer",
+        "conformance_semantics",
+        "state_layout",
+        "result_verification"
+      ],
+      "independent_gradient_path": "spec_exact_reference_backward",
+      "mechanism": "jax_grad"
+    }
+  ],
+  "revision": 1,
+  "schema": "kamerton.manual-core-exceptions/v1",
+  "status": "closed"
+}

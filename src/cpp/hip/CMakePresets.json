@@ -1,0 +1,151 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 28,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "clang-strict",
+      "displayName": "Clang 23 strict C++26",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../../../build/cpp-hip/clang-strict",
+      "cacheVariables": {
+        "BUILD_TESTING": "ON",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "gcc-strict",
+      "displayName": "GCC 16 strict C++26",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../../../build/cpp-hip/gcc-strict",
+      "cacheVariables": {
+        "BUILD_TESTING": "ON",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_COMPILER": "g++",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "hip-gfx1151-hard-seam",
+      "displayName": "ROCm 10.2.0 gfx1151 hard-seam checkpoint",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../../../build/cpp-hip/hip-gfx1151-hard-seam",
+      "cacheVariables": {
+        "BUILD_TESTING": "ON",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_HIP_ARCHITECTURES": "gfx1151",
+        "KAMERTON_ENABLE_HIP_HARD_SEAM": "ON",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../configuration/cmake/rocm_toolchain.cmake"
+      }
+    },
+    {
+      "name": "hip-gfx1151-release",
+      "inherits": "hip-gfx1151-hard-seam",
+      "displayName": "ROCm gfx1151 optimized Release qualification",
+      "binaryDir": "${sourceDir}/../../../build/cpp-hip/gate-device-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "clang-sanitizers",
+      "inherits": "clang-strict",
+      "displayName": "Clang 23 C++26 AddressSanitizer and UndefinedBehaviorSanitizer",
+      "binaryDir": "${sourceDir}/../../../build/cpp-hip/clang-sanitizers",
+      "cacheVariables": {
+        "KAMERTON_ENABLE_SANITIZERS": "ON"
+      }
+    },
+    {
+      "name": "clang-tidy",
+      "inherits": "clang-strict",
+      "displayName": "Clang 23 C++26 measured clang-tidy policy",
+      "binaryDir": "${sourceDir}/../../../build/cpp-hip/clang-tidy",
+      "cacheVariables": {
+        "KAMERTON_ENABLE_CLANG_TIDY": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "clang-strict",
+      "configurePreset": "clang-strict",
+      "jobs": 10
+    },
+    {
+      "name": "gcc-strict",
+      "configurePreset": "gcc-strict",
+      "jobs": 10
+    },
+    {
+      "name": "hip-gfx1151-hard-seam",
+      "configurePreset": "hip-gfx1151-hard-seam",
+      "jobs": 10
+    },
+    {
+      "name": "hip-gfx1151-release",
+      "configurePreset": "hip-gfx1151-release",
+      "jobs": 10
+    },
+    {
+      "name": "clang-sanitizers",
+      "configurePreset": "clang-sanitizers",
+      "jobs": 10
+    },
+    {
+      "name": "clang-tidy",
+      "configurePreset": "clang-tidy",
+      "targets": [
+        "cpp_tidy_check"
+      ],
+      "jobs": 10
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "clang-strict",
+      "configurePreset": "clang-strict",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "gcc-strict",
+      "configurePreset": "gcc-strict",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "hip-gfx1151-hard-seam",
+      "configurePreset": "hip-gfx1151-hard-seam",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "hip-gfx1151-release",
+      "configurePreset": "hip-gfx1151-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "clang-sanitizers",
+      "configurePreset": "clang-sanitizers",
+      "environment": {
+        "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1"
+      },
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

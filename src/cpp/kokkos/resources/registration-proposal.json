@@ -1,0 +1,252 @@
+{
+  "schema": "kamerton.kokkos-inactive-registration-proposal/v1",
+  "registered": false,
+  "requested_execution": {
+    "engine_id": "cpp_kokkos",
+    "backend_id": "kokkos_hip",
+    "provider_id": "project_owned_kokkos",
+    "configuration_id": "cpp_kokkos_rocm_gfx1151_fp32",
+    "target_id": "gpu",
+    "device_id": "gfx1151",
+    "master_dtype": "fp32",
+    "compute_dtype": "fp32",
+    "accumulation_dtype": "fp32",
+    "storage_dtype": "fp32",
+    "materialization_permission": "forbid"
+  },
+  "availability": {
+    "capability_predicate_id": "cpp_kokkos_kokkos_hip_fp32_route_available",
+    "reason_code": "kokkos_hip_fp32_route_unavailable",
+    "requires": [
+      "selected_kokkos_hip_context_device_query",
+      "executed_fp32_store_add_probe",
+      "host_strict_scalar_witness"
+    ],
+    "source_bindings": [
+      {
+        "path": "src/cpp/kokkos/source/backend/runtime_capability.cpp",
+        "symbol": "kamerton::kokkos::engine::detail::query_runtime_capability",
+        "observation": "The same selected Kokkos::HIP instance allocates, launches, fences and supplies hip_device() to the architecture query; binary32_type_present requires the executed 1.5 + 0.25 store/add probe to equal 1.75."
+      },
+      {
+        "path": "src/cpp/kokkos/source/backend/device_storage/device_tensor.cpp",
+        "symbol": "kamerton::kokkos::backend::detail::runtime_architecture(int)",
+        "observation": "hipGetDeviceProperties queries the actual selected device index and retains gcnArchName; no dtype acceleration or matrix-core predicate is inferred from that name."
+      },
+      {
+        "path": "src/cpp/determinism/source/strict_scalar_math.cpp",
+        "symbol": "kamerton::determinism::strict_scalar_semantics_supported",
+        "observation": "The executing host must satisfy the existing selected strict scalar witness."
+      }
+    ]
+  },
+  "strict_scalar_predicate_proposal": {
+    "registered": false,
+    "provider_route_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos",
+    "predicate_kind": "execution_environment_strict_scalar_semantics",
+    "predicate_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos.execution_environment_strict_scalar_semantics",
+    "evaluation_classification": "runtime_query",
+    "unsupported_reason_code": "strict_scalar_semantics_not_supported",
+    "battery_revision": "strict_scalar_semantics_battery_v1",
+    "fixture_identity": {
+      "source_path": "canonical-reference/tests/fixtures/strict_math/strict-math-kats.json",
+      "schema_version": "kamerton.strict-math-kats.v1"
+    }
+  },
+  "capability_predicate_registration_proposals": [
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos",
+      "dtype": "bf16",
+      "predicate_kind": "route_available",
+      "predicate_id": "cpp_kokkos_kokkos_hip_bf16_route_available",
+      "evaluation_classification": "runtime_query",
+      "unsupported_reason_code": "kokkos_hip_bf16_route_unavailable"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos",
+      "dtype": "fp32",
+      "predicate_kind": "route_available",
+      "predicate_id": "cpp_kokkos_kokkos_hip_fp32_route_available",
+      "evaluation_classification": "runtime_query",
+      "unsupported_reason_code": "kokkos_hip_fp32_route_unavailable"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos",
+      "dtype": "bf16",
+      "predicate_kind": "library_accelerated",
+      "predicate_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos.bf16.library_accelerated",
+      "evaluation_classification": "compile_target",
+      "unsupported_reason_code": "library_acceleration_not_supported"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos",
+      "dtype": "bf16",
+      "predicate_kind": "native_matrix_core_on_this_device",
+      "predicate_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos.bf16.native_matrix_core_on_this_device",
+      "evaluation_classification": "compile_target",
+      "unsupported_reason_code": "native_matrix_core_not_supported_on_this_device"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos",
+      "dtype": "bf16",
+      "predicate_kind": "type_present",
+      "predicate_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos.bf16.type_present",
+      "evaluation_classification": "runtime_query",
+      "unsupported_reason_code": "dtype_not_present"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos",
+      "dtype": null,
+      "predicate_kind": "execution_environment_strict_scalar_semantics",
+      "predicate_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos.execution_environment_strict_scalar_semantics",
+      "evaluation_classification": "runtime_query",
+      "unsupported_reason_code": "strict_scalar_semantics_not_supported"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos",
+      "dtype": "fp32",
+      "predicate_kind": "library_accelerated",
+      "predicate_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos.fp32.library_accelerated",
+      "evaluation_classification": "compile_target",
+      "unsupported_reason_code": "library_acceleration_not_supported"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos",
+      "dtype": "fp32",
+      "predicate_kind": "native_matrix_core_on_this_device",
+      "predicate_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos.fp32.native_matrix_core_on_this_device",
+      "evaluation_classification": "compile_target",
+      "unsupported_reason_code": "native_matrix_core_not_supported_on_this_device"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos",
+      "dtype": "fp32",
+      "predicate_kind": "type_present",
+      "predicate_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos.fp32.type_present",
+      "evaluation_classification": "runtime_query",
+      "unsupported_reason_code": "dtype_not_present"
+    },
+    {
+      "provider_route_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos",
+      "dtype": null,
+      "predicate_kind": "target_identity_observed",
+      "predicate_id": "cpp_kokkos.kokkos_hip.project_owned_kokkos.target_identity_observed",
+      "evaluation_classification": "runtime_query",
+      "unsupported_reason_code": "target_identity_not_observed"
+    }
+  ],
+  "capability_registration_proposal_bindings": {
+    "status": "Prospective only: the existing registered=false envelope remains authoritative. These rows are not installed in spec or public dispatch.",
+    "type_present_bf16": {
+      "source_path": "src/cpp/kokkos/source/backend/runtime_capability.cpp",
+      "symbol": "query_bfloat16",
+      "evaluation": "runtime_query",
+      "basis": "Both actual 16-bit Kokkos::Experimental::bhalf_t RNE store/load/add/store probes must download the existing expected words. Missing or mismatched storage proof reports not_claimed, not a proven negative."
+    },
+    "type_present_fp32": {
+      "source_path": "src/cpp/kokkos/source/backend/runtime_capability.cpp",
+      "symbol": "query_runtime_capability",
+      "evaluation": "runtime_query",
+      "basis": "Actual binary32 device store/add/download must equal the existing expected word. Missing or mismatched storage proof reports not_claimed."
+    },
+    "library_accelerated_all_dtypes": {
+      "source_path": "src/cpp/kokkos/source/engine/capabilities.cpp",
+      "symbol": "observe_capability_assessment",
+      "evaluation": "compile_target",
+      "basis": "Matrix products widen operands to FP32 and call KokkosBlas::gemm through Kokkos Kernels, while both library_accelerated answers remain not_claimed pending an executed acceleration proof. Kokkos, Kokkos Kernels, or HIP availability does not imply library acceleration."
+    },
+    "native_matrix_core_all_dtypes": {
+      "source_path": "src/cpp/kokkos/source/engine/capabilities.cpp",
+      "symbol": "observe_capability_assessment",
+      "evaluation": "compile_target",
+      "basis": "This source compiles no native matrix-core kernel path for any denominator dtype; both matrix answers remain not_claimed pending same-device instruction/ISA proof, and instruction_routes is empty. Raw architecture never creates a positive."
+    },
+    "target_identity_observed": {
+      "source_path": "src/cpp/kokkos/source/backend/device_storage/device_tensor.cpp",
+      "symbol": "runtime_device_properties",
+      "evaluation": "runtime_query",
+      "basis": "The same selected Kokkos HIP context's hip_device ordinal supplies the raw hipGetDeviceProperties.gcnArchName. Empty or unequal-to-requested device identity is refusal; no suffix normalization or relabeling."
+    },
+    "strict_scalar": {
+      "source_path": "src/cpp/determinism/source/strict_scalar_math.cpp",
+      "symbol": "observe_strict_scalar_semantics",
+      "evaluation": "runtime_query",
+      "basis": "All 25 retained host scalar witness expected/observed words drive the existing source vote and assessment identity. Provider-wide dtype is null and the kind explicitly denotes execution_environment, not GPU arithmetic. This process performs initialization/strict scalar work on the host before device execution, so its vote governs both routes. The complete device key associates that host environment with the executed route; it does not relocate witness execution to the GPU. PROTOCOL-001 predicate_rows cardinality covers every advertised/refusal-governing predicate, not just the dtype triples. Other GPU reference engines advertising no scalar row supply no contrary requirement. The existing closed artifact retains host/toolchain and runtime identities separately; query_id is its actual assessment identity."
+    },
+    "route_availability": {
+      "source_path": "src/cpp/kokkos/source/runner/capability/private_capability_evidence.cpp",
+      "symbol": "predicate_value",
+      "evaluation": "runtime_query",
+      "basis": "Both existing refusal-governing FP32/BF16 availability IDs now have six-field prospective registration rows and one result row each. On a successfully bound target, the exact dtype executed storage vote AND host strict-scalar vote determine availability. Target absent/mismatch refuses first through target_identity_observed; genuine query exceptions remain failures. No missing availability row is excluded from cardinality."
+    },
+    "target_match_policy": "Exact equality is intentional: request device_id gfx1151 must equal raw gcnArchName. Feature suffixes remain in the observed identity and therefore refuse that request; no conversion/normalization occurs. Existing native HIP's device_id:suffix matching is a looser engine-owned admission rule, not the protected observation-source/value law. This stricter cpp_kokkos rule can honestly refuse additional contexts and never fabricates support; a suffix-specific cpp_kokkos route would require its own exact selected execution identity.",
+    "topology": {
+      "source_path": "src/cpp/kokkos/source/backend/runtime_capability.cpp",
+      "symbol": "query_runtime_capability",
+      "basis": "Retain actual multiProcessorCount, warpSize and sharedMemPerBlock. All six cache fact slots stay not_exposed: no complete cache tuple or line-size observation exists."
+    },
+    "runtime_query_ids": [
+      "cpp_kokkos.runtime_query.cpp_kokkos_kokkos_hip_bf16_route_available",
+      "cpp_kokkos.runtime_query.cpp_kokkos_kokkos_hip_fp32_route_available",
+      "cpp_kokkos.runtime_query.cpp_kokkos.kokkos_hip.project_owned_kokkos.bf16.type_present",
+      "cpp_kokkos.runtime_query.cpp_kokkos.kokkos_hip.project_owned_kokkos.fp32.type_present",
+      "cpp_kokkos.runtime_query.cpp_kokkos.kokkos_hip.project_owned_kokkos.target_identity_observed",
+      "cpp_kokkos.runtime_query.topology.compute_unit_count",
+      "cpp_kokkos.runtime_query.topology.wave_width",
+      "cpp_kokkos.runtime_query.topology.cache_hierarchy.l1.capacity",
+      "cpp_kokkos.runtime_query.topology.cache_hierarchy.l1.line_size",
+      "cpp_kokkos.runtime_query.topology.cache_hierarchy.l2.capacity",
+      "cpp_kokkos.runtime_query.topology.cache_hierarchy.l2.line_size",
+      "cpp_kokkos.runtime_query.topology.cache_hierarchy.llc.capacity",
+      "cpp_kokkos.runtime_query.topology.cache_hierarchy.llc.line_size",
+      "cpp_kokkos.runtime_query.topology.shared_memory_size"
+    ],
+    "strict_scalar_query_identity": "The existing runtime-computed assessment_identity, not a new fixed query label.",
+    "activation_leaf": "Select these exact 13 shared rows (nine dtype triples, target identity, host execution-environment scalar semantics and two route availability votes) plus query identities and coherent public resources. Install only cpp_kokkos in its separate engine landing; source composition alone is not selection or public capabilities activation."
+  },
+  "additional_requested_execution_proposals": [
+    {
+      "registered": false,
+      "requested_execution": {
+        "engine_id": "cpp_kokkos",
+        "backend_id": "kokkos_hip",
+        "provider_id": "project_owned_kokkos",
+        "configuration_id": "cpp_kokkos_rocm_gfx1151_bf16",
+        "target_id": "gpu",
+        "device_id": "gfx1151",
+        "master_dtype": "fp32",
+        "compute_dtype": "bf16",
+        "accumulation_dtype": "fp32",
+        "storage_dtype": "bf16",
+        "materialization_permission": "forbid"
+      },
+      "availability": {
+        "capability_predicate_id": "cpp_kokkos_kokkos_hip_bf16_route_available",
+        "reason_code": "kokkos_hip_bf16_route_unavailable",
+        "requires": [
+          "selected_kokkos_hip_context_device_query",
+          "executed_uint16_bf16_even_odd_rne_store_add_probe",
+          "host_strict_scalar_witness"
+        ],
+        "source_bindings": [
+          {
+            "path": "src/cpp/kokkos/source/backend/runtime_capability.cpp",
+            "symbol": "kamerton::kokkos::engine::detail::query_runtime_capability",
+            "observation": "query_bfloat16 allocates actual 16-bit Kokkos::Experimental::bhalf_t HIP storage on the same selected Kokkos::HIP context. The exact FP32 midpoints 0x1.01p0 and 0x1.03p0 undergo the production BF16 RNE store, exact FP32 load, nonidentity addition of 0.25 and final RNE store. bfloat16_type_present requires the downloaded stored words to equal 0x3fa0 and 0x3fa2. Library acceleration and native matrix-core predicates remain independently false; no architecture-name inference."
+          },
+          {
+            "path": "src/cpp/kokkos/source/backend/device_storage/device_tensor.cpp",
+            "symbol": "kamerton::kokkos::backend::detail::runtime_device_properties(int)",
+            "observation": "hipGetDeviceProperties queries the exact selected context hip_device() ordinal; retain raw gcnArchName, name, multiProcessorCount, warpSize and sharedMemPerBlock without normalization or invented cache-hierarchy facts."
+          },
+          {
+            "path": "src/cpp/determinism/source/strict_scalar_math.cpp",
+            "symbol": "kamerton::determinism::strict_scalar_semantics_supported",
+            "observation": "The executing host must satisfy the same existing selected strict scalar witness."
+          }
+        ]
+      },
+      "composition_status": "Inactive draft only. Private ordinary dispatch consumes the exact generated tuple for source integration; it is not installed in a capability registry or qualified. Both dtype routes require coherent enumeration, source predicate/evidence and build-owned selftest roster composition before the user registration packet."
+    }
+  ]
+}

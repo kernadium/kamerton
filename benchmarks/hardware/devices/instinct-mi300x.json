@@ -1,0 +1,116 @@
+{
+  "architecture": {
+    "family": null,
+    "target": null
+  },
+  "id": "instinct-mi300x",
+  "instructions": {
+    "bf16": {
+      "matrix": {
+        "status": "unknown"
+      }
+    },
+    "fp8_e4m3fnuz": {
+      "matrix": {
+        "status": "unknown"
+      }
+    },
+    "fp8_e5m2fnuz": {
+      "matrix": {
+        "status": "unknown"
+      }
+    }
+  },
+  "kind": "gpu",
+  "measurements": {},
+  "memory": {
+    "advertised_bytes": {
+      "kind": "published",
+      "source": "S1",
+      "value": 206158430208
+    },
+    "bandwidth_bytes_per_second": {
+      "measured": [],
+      "published": {
+        "kind": "published",
+        "source": "S2",
+        "value": 5300000000000
+      }
+    },
+    "note": "HBM3, eight stacks; 5.3 TB/s theoretical aggregated peak bandwidth",
+    "technology": "HBM3",
+    "topology": "discrete_vram",
+    "usable_bytes": {
+      "basis": "as_sold",
+      "kind": "published",
+      "source": "S1",
+      "value": 206158430208
+    }
+  },
+  "name": "AMD Instinct MI300X",
+  "peaks_mops_per_second": {
+    "bf16": {
+      "matrix": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "boost",
+          "measured": [],
+          "published": {
+            "kind": "published",
+            "source": "S2",
+            "value": 1307400000
+          },
+          "sparsity": "dense"
+        }
+      ]
+    },
+    "fp32": {
+      "matrix": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "boost",
+          "measured": [],
+          "published": {
+            "kind": "published",
+            "source": "S2",
+            "value": 163400000
+          },
+          "sparsity": "dense"
+        }
+      ],
+      "vector": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "boost",
+          "measured": [],
+          "published": {
+            "kind": "published",
+            "source": "S2",
+            "value": 163400000
+          },
+          "sparsity": "dense"
+        }
+      ]
+    }
+  },
+  "schema": "kamerton.hardware-device/v1",
+  "short": "MI300X",
+  "sources": {
+    "S1": {
+      "location": "MI300X row: VRAM 192 GiB",
+      "retrieved": "2026-11-04",
+      "title": "AMD GPU specifications, ROCm 10.1.0 documentation",
+      "url": "https://rocm.docs.amd.com/en/latest/reference/gpu-arch-specs.html",
+      "version": "ROCm 10.1.0"
+    },
+    "S2": {
+      "location": "Theoretical peak bandwidth 5.3 TB/s; peak-performance table: Matrix BF16 dense 1307.4 TFLOPS, Vector and Matrix FP32 163.4 TFLOPS",
+      "retrieved": "2026-11-04",
+      "title": "AMD Instinct MI300 Series microarchitecture, ROCm 10.1.0 documentation",
+      "url": "https://rocm.docs.amd.com/en/latest/reference/gpu-arch/mi300.html",
+      "version": "ROCm 10.1.0"
+    }
+  },
+  "tag": "Data-centre card",
+  "vendor": "AMD"
+}

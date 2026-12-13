@@ -1,0 +1,27 @@
+[run]
+branch = true
+relative_files = true
+parallel = true
+patch =
+    subprocess
+source =
+    canonical-reference/src/kamerton_canonical
+    src/python/triton/src/kamerton_triton
+    src/python/jax/src/kamerton_jax
+    src/python/iree/src/kamerton_iree
+    src/python/shared/src/kamerton_python_shared
+    tools/test-harness/src/kamerton_benchmark
+    tools/test-harness/src/kamerton_smoke
+    tools/quality/src/kamerton_quality
+    tools/quality/src/kamerton_build
+
+[report]
+precision = 6
+skip_empty = false
+include_namespace_packages = true
+# Type-only declarations are not executable behavior; every other line remains counted.
+exclude_lines =
+    ^\s*@(typing\.)?overload$
+    ^\s*\.\.\.\s*$
+partial_branches =
+    (?!)

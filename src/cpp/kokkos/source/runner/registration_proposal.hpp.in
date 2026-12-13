@@ -1,0 +1,34 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string_view>
+
+namespace kamerton::kokkos::runner::detail::registration_proposal {
+// Inactive proposal values: source use does not install or bless a route.
+inline constexpr bool registered = false;
+inline constexpr std::string_view engine_id = "@proposal_engine_id@";
+inline constexpr std::string_view backend_id = "@proposal_backend_id@";
+inline constexpr std::string_view provider_id = "@proposal_provider_id@";
+inline constexpr std::string_view configuration_id = "@proposal_configuration_id@";
+inline constexpr std::string_view target_id = "@proposal_target_id@";
+inline constexpr std::string_view device_id = "@proposal_device_id@";
+inline constexpr std::string_view master_dtype = "@proposal_master_dtype@";
+inline constexpr std::string_view compute_dtype = "@proposal_compute_dtype@";
+inline constexpr std::string_view accumulation_dtype = "@proposal_accumulation_dtype@";
+inline constexpr std::string_view storage_dtype = "@proposal_storage_dtype@";
+inline constexpr std::string_view materialization_permission = "@proposal_materialization_permission@";
+inline constexpr std::string_view capability_predicate_id = "@proposal_capability_predicate_id@";
+inline constexpr std::string_view reason_code = "@proposal_reason_code@";
+inline constexpr std::array<std::string_view, 11U> fp32_execution{
+    engine_id, backend_id, provider_id, configuration_id,
+    target_id, device_id, master_dtype, compute_dtype, accumulation_dtype,
+    storage_dtype, materialization_permission};
+inline constexpr std::array<std::string_view, 11U> bf16_execution{
+    "@proposal_bf16_engine_id@", "@proposal_bf16_backend_id@",
+    "@proposal_bf16_provider_id@", "@proposal_bf16_configuration_id@",
+    "@proposal_bf16_target_id@",
+    "@proposal_bf16_device_id@", "@proposal_bf16_master_dtype@",
+    "@proposal_bf16_compute_dtype@", "@proposal_bf16_accumulation_dtype@",
+    "@proposal_bf16_storage_dtype@", "@proposal_bf16_materialization_permission@"};
+} // namespace kamerton::kokkos::runner::detail::registration_proposal

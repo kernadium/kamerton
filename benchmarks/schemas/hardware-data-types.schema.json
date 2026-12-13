@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kamerton.hardware-data-types/v1",
+  "title": "Kamerton Hardware Data Types Catalogue",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "types"
+  ],
+  "properties": {
+    "schema": {
+      "const": "kamerton.hardware-data-types/v1"
+    },
+    "types": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/dataType"
+      }
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "typeId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "safePositiveInt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "floatLayout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bias",
+        "exponent_bits",
+        "fraction_bits",
+        "rule"
+      ],
+      "properties": {
+        "bias": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1048575
+        },
+        "exponent_bits": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "fraction_bits": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 128
+        },
+        "rule": {
+          "enum": [
+            "ieee",
+            "fn",
+            "fnuz"
+          ]
+        }
+      }
+    },
+    "storedPacking": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bits_per_block",
+        "elements_per_block"
+      ],
+      "properties": {
+        "bits_per_block": {
+          "$ref": "#/$defs/safePositiveInt"
+        },
+        "elements_per_block": {
+          "$ref": "#/$defs/safePositiveInt"
+        },
+        "packing_note": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "dataType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "aliases",
+        "configurator_selectable",
+        "family",
+        "float_layout",
+        "id",
+        "name",
+        "storage_role",
+        "stored_packing",
+        "theoretical_states"
+      ],
+      "properties": {
+        "aliases": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "configurator_selectable": {
+          "type": "boolean"
+        },
+        "family": {
+          "enum": [
+            "float",
+            "integer",
+            "quantized"
+          ]
+        },
+        "float_layout": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/floatLayout"
+            }
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/typeId"
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "storage_role": {
+          "enum": [
+            "storage_and_compute",
+            "compute_rounding_grid",
+            "storage_only"
+          ]
+        },
+        "stored_packing": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/storedPacking"
+            }
+          ]
+        },
+        "theoretical_states": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 9007199254740991
+            }
+          ]
+        }
+      }
+    }
+  }
+}

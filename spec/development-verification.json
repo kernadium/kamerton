@@ -1,0 +1,16 @@
+{
+  "schema": "kamerton.development-verification/v1",
+  "coverage": {
+    "dotnet": "enforced",
+    "rust_educational": "enforced",
+    "rust_optimized": "suspended for refactoring",
+    "rust_burn": "suspended for refactoring",
+    "rust_cubecl": "suspended for refactoring",
+    "cpp": "suspended for refactoring",
+    "julia": "suspended for refactoring",
+    "python": "suspended for refactoring",
+    "mojo": "suspended for refactoring",
+    "shared_python_tooling": "enforced",
+    "canonical_reference": "suspended for refactoring"
+  }
+}

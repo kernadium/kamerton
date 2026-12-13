@@ -1,0 +1,988 @@
+{
+  "schema": "kamerton.docs-glossary/v1",
+  "categories": [
+    {
+      "id": "model",
+      "title": "Model and training basics",
+      "description": "How our shared network turns inputs into guesses and learns from errors."
+    },
+    {
+      "id": "numerics",
+      "title": "Number formats and rounding",
+      "description": "How floats, tiny numbers, and short bit widths hold weights and round values."
+    },
+    {
+      "id": "optimizers",
+      "title": "Optimizers and state",
+      "description": "How AdamW, 8-bit optimizer state, Muon, update cohorts and neuron resets change weights."
+    },
+    {
+      "id": "systems",
+      "title": "Engines, hardware and verification",
+      "description": "Engines, chip routes, compilers, speed limits, file formats, and math checks."
+    }
+  ],
+  "terms": [
+    {
+      "id": "residual-stream",
+      "term": "Residual stream",
+      "category": "model",
+      "synonyms": ["running vector"],
+      "abbreviations": [],
+      "guided": "Think of a conveyor belt carrying a list of numbers from start to end. Each block reads a copy, works out a small change, and adds it back onto the belt.",
+      "expert": "The width-d activation vector flowing across the block stack in GRAPH-001. Each block computes x_{l+1} = x_l + down(SwiGLU(RMSNorm(x_l))), preserving a direct additive gradient path from the final normalization back to the input projection.",
+      "related": ["residual-block", "rmsnorm", "swiglu"],
+      "links": [
+        {"label": "The network and one training step", "href": "network-at-a-glance.html#a-residual-block"},
+        {"label": "GRAPH-001", "href": "decisions.html#graph-001"}
+      ]
+    },
+    {
+      "id": "residual-block",
+      "inline_always": ["residual blocks"],
+      "term": "Residual block",
+      "category": "model",
+      "synonyms": ["residual blocks", "pre-norm block", "SwiGLU block"],
+      "abbreviations": [],
+      "guided": "One repeatable stage of the network. It evens out the list with RMSNorm, runs a SwiGLU gate, shrinks back to main width, and adds to the input.",
+      "expert": "The repeated GRAPH-001 sub-module: pre-RMSNorm, parallel up and gate linear projections (width -> intermediate_width), elementwise SiLU(gate) * up, down projection (intermediate_width -> width), and residual addition. Blocks carry no biases.",
+      "related": ["residual-stream", "rmsnorm", "swiglu", "projection"],
+      "links": [
+        {"label": "A residual block", "href": "network-at-a-glance.html#a-residual-block"},
+        {"label": "One block, store by store", "href": "lab-trace.html#nn-block"}
+      ]
+    },
+    {
+      "id": "rmsnorm",
+      "term": "RMSNorm",
+      "category": "model",
+      "synonyms": ["root mean square normalization", "RMS normalization"],
+      "abbreviations": [],
+      "guided": "A volume knob that keeps a row of numbers from getting too huge or too tiny. It divides by the row's average size and multiplies by a learned scale.",
+      "expert": "Root mean square layer normalization without mean subtraction: y = (x / sqrt(mean(x^2) + eps)) * gamma. Under NUMERICS-001, the squared-sum reduction and reciprocal square root run in at least FP32 before rounding outputs in BF16 mode.",
+      "related": ["residual-block", "residual-stream"],
+      "links": [
+        {"label": "A residual block", "href": "network-at-a-glance.html#a-residual-block"},
+        {"label": "GRAPH-001", "href": "decisions.html#graph-001"}
+      ]
+    },
+    {
+      "id": "swiglu",
+      "term": "SwiGLU",
+      "category": "model",
+      "synonyms": ["Swish-gated linear unit", "SiLU-gated linear unit"],
+      "abbreviations": [],
+      "guided": "A smart valve inside each block. One branch suggests new values (up). A second branch uses SiLU to decide how wide to open each valve (gate).",
+      "expert": "Gated activation combining two projections of the normalized input: SwiGLU(h) = SiLU(h W_gate^T) * (h W_up^T). Requires retaining pre-activation gate and up values (or equivalent recomputation inputs) across the backward pass.",
+      "related": ["silu", "residual-block", "retained-activations"],
+      "links": [
+        {"label": "A residual block", "href": "network-at-a-glance.html#a-residual-block"},
+        {"label": "GRAPH-001", "href": "decisions.html#graph-001"}
+      ]
+    },
+    {
+      "id": "silu",
+      "term": "SiLU",
+      "category": "model",
+      "synonyms": ["Swish", "sigmoid linear unit"],
+      "abbreviations": [],
+      "guided": "A smooth curve for gates. Positive numbers pass through almost unchanged. Negative numbers shrink softly toward zero instead of cutting off sharply.",
+      "expert": "Sigmoid linear unit activation: SiLU(x) = x / (1 + exp(-x)). Used on the gate branch of each GRAPH-001 SwiGLU block; evaluated in FP32 accumulation precision under NUMERICS-001.",
+      "related": ["swiglu", "residual-block"],
+      "links": [
+        {"label": "A residual block", "href": "network-at-a-glance.html#a-residual-block"}
+      ]
+    },
+    {
+      "id": "projection",
+      "inline_never": ["Projection"],
+      "term": "Projection",
+      "category": "model",
+      "synonyms": ["linear layer", "dense layer", "matrix multiplication"],
+      "abbreviations": ["matmul"],
+      "guided": "A step that mixes every number in a list using a grid of weights. It makes a new list that can be wider or narrower.",
+      "expert": "Matrix multiplication Y = X W^T (plus optional output bias only on the final layer when output_bias is true). Dominates both compute FLOPs and weight memory across the input, block up/gate/down and output projections.",
+      "related": ["residual-block", "blas", "roofline"],
+      "links": [
+        {"label": "The network and one training step", "href": "network-at-a-glance.html"},
+        {"label": "Model calculator: the speed prediction", "href": "model-calculator.html#prediction"}
+      ]
+    },
+    {
+      "id": "forward-pass",
+      "inline_never": ["inference"],
+      "term": "Forward pass",
+      "category": "model",
+      "synonyms": ["inference", "prediction pass"],
+      "abbreviations": [],
+      "guided": "Running inputs from the front of the network to the end to make a guess. When you only predict, you do not need gradients or saved scratchpad values.",
+      "expert": "Evaluation of the GRAPH-001 computational graph from input batch X to output logits or predictions. Standalone inference conceptually needs only working weights and transient activation buffers (as modeled in the memory calculator), though neither NUMERICS-001 nor PROTOCOL-001 requires Kamerton engines to drop FP32 master weights on forward-only routes; training retains per-block activations needed for reverse-mode differentiation.",
+      "related": ["backward-pass", "working-weights", "retained-activations"],
+      "links": [
+        {"label": "Prediction", "href": "network-at-a-glance.html#prediction"},
+        {"label": "Forward-only trace", "href": "lab-trace.html#explainer-inference"}
+      ]
+    },
+    {
+      "id": "backward-pass",
+      "inline_always": ["backprop"],
+      "term": "Backward pass",
+      "category": "model",
+      "synonyms": ["backpropagation", "backprop", "reverse-mode differentiation"],
+      "abbreviations": [],
+      "guided": "Working backward from the miss to find how much each weight helped or hurt. Each layer uses values saved in the forward pass to compute those blame scores.",
+      "expert": "Reverse-mode automatic differentiation of the loss with respect to all trainable parameters and intermediate activations. Each forward matrix multiplication produces two backward matrix multiplications (activation gradient and weight gradient), so the backward pass alone costs about 2x the forward matmul FLOPs and forward plus backward together cost about 3x the forward matmul FLOPs.",
+      "related": ["forward-pass", "gradient", "retained-activations"],
+      "links": [
+        {"label": "Training", "href": "network-at-a-glance.html#training"},
+        {"label": "Training trace player", "href": "lab-trace.html#nn-train"}
+      ]
+    },
+    {
+      "id": "gradient",
+      "inline_never": ["Gradient", "gradients"],
+      "inline_guided": ["Gradient", "gradients"],
+      "term": "Gradient",
+      "category": "model",
+      "synonyms": ["gradients", "weight gradient", "activation gradient", "partial derivative"],
+      "abbreviations": [],
+      "guided": "A blame score showing which way raised the error. A positive gradient means raising that weight made the miss bigger, so the optimizer nudges it down.",
+      "expert": "Vector or tensor of partial derivatives dL/dW (weight gradients, always accumulated and stored in FP32 under NUMERICS-001) or dL/dx (activation gradients flowing backward between layers in the active compute format).",
+      "related": ["backward-pass", "adamw", "master-weights"],
+      "links": [
+        {"label": "Training", "href": "network-at-a-glance.html#training"},
+        {"label": "Model calculator", "href": "model-calculator.html"}
+      ]
+    },
+    {
+      "id": "master-weights",
+      "term": "Master weights",
+      "category": "model",
+      "synonyms": ["FP32 master weights", "master parameters"],
+      "abbreviations": [],
+      "guided": "The full-precision FP32 copy of every weight kept during training. Tiny updates that would vanish in 16-bit BF16 add up safely here.",
+      "expert": "Canonical FP32 parameter tensors updated by the optimizer in BF16 training mode (NUMERICS-001). In FP32 mode there is only one FP32 copy because master and working weights coincide.",
+      "related": ["working-weights", "bf16", "fp32", "adamw"],
+      "links": [
+        {"label": "BF16 is not an FP32 label", "href": "number-formats.html#bf16-is-not-an-fp32-label"},
+        {"label": "Model calculator", "href": "model-calculator.html"}
+      ]
+    },
+    {
+      "id": "working-weights",
+      "term": "Working weights",
+      "category": "model",
+      "synonyms": ["compute weights", "BF16 working weights", "recomputed working weights"],
+      "abbreviations": [],
+      "guided": "The smaller copy of weights (like BF16) fed into fast matrix math. An engine can store this copy or rebuild it from FP32 master weights on the fly.",
+      "expert": "Parameters cast to the active compute format (BF16 in implemented mixed-precision routes) for forward and backward matmuls. Storing them adds 2 bytes/param of fixed memory; recomputing them from FP32 masters removes that fixed buffer in exchange for transient cast scratch and extra master-weight memory traffic.",
+      "related": ["master-weights", "bf16", "forward-pass"],
+      "links": [
+        {"label": "Model calculator", "href": "model-calculator.html"},
+        {"label": "NUMERICS-001", "href": "decisions.html#numerics-001"}
+      ]
+    },
+    {
+      "id": "retained-activations",
+      "term": "Retained activations",
+      "category": "model",
+      "synonyms": ["saved activations", "activation cache", "forward cache"],
+      "abbreviations": [],
+      "guided": "Scratchpad values saved during the forward pass so the backward pass can find gradients later. One set is kept per batch item, so this bucket grows fast with batch size.",
+      "expert": "Per-batch intermediate tensors held from forward to backward (residual inputs, RMSNorm stats, up/gate projections, SwiGLU outputs and final normalized features). Scales linearly with batch size B and block count L, driving the fixed-versus-batch crossover in the memory calculator.",
+      "related": ["forward-pass", "backward-pass", "swiglu"],
+      "links": [
+        {"label": "Model calculator", "href": "model-calculator.html"},
+        {"label": "One block, store by store", "href": "lab-trace.html#nn-block"}
+      ]
+    },
+    {
+      "id": "fp32",
+      "term": "FP32",
+      "category": "numerics",
+      "synonyms": ["float32", "single precision", "binary32", "32-bit floating point"],
+      "abbreviations": ["f32"],
+      "guided": "Standard 32-bit (4-byte) float numbers that keep about seven digits. We use FP32 for running sums, gradients, master weights, and optimizer math.",
+      "expert": "IEEE 754 binary32 format: 1 sign bit, 8 exponent bits (bias 127) and 23 explicit fraction bits (24-bit significand precision), occupying 4 bytes. Declared in PROTOCOL-001 as one of Kamerton's two implemented compute/storage dtypes alongside BF16.",
+      "related": ["bf16", "tf32", "master-weights"],
+      "links": [
+        {"label": "Numerics and stored state", "href": "number-formats.html"},
+        {"label": "Number-format experiments", "href": "lab-number.html#num-try"}
+      ]
+    },
+    {
+      "id": "bf16",
+      "term": "BF16",
+      "category": "numerics",
+      "synonyms": ["bfloat16", "brain float 16", "brain floating point"],
+      "abbreviations": [],
+      "guided": "A 16-bit (2-byte) float that matches FP32's huge range by keeping only two or three digits. It cuts tensor size in half while sums stay in FP32.",
+      "expert": "Brain floating-point 16-bit format: 1 sign bit, 8 exponent bits (same bias 127 and dynamic range as FP32) and 7 explicit fraction bits (8-bit significand precision), occupying 2 bytes. Under NUMERICS-001, BF16 mode stores inter-operation tensors in BF16 rounded to nearest even while accumulating sums and holding gradients, master weights and optimizer math in FP32.",
+      "related": ["fp32", "fp16", "tf32", "round-to-nearest-even"],
+      "links": [
+        {"label": "BF16 is not an FP32 label", "href": "number-formats.html#bf16-is-not-an-fp32-label"},
+        {"label": "Number-format experiments", "href": "lab-number.html#num-try"}
+      ]
+    },
+    {
+      "id": "fp16",
+      "term": "FP16",
+      "category": "numerics",
+      "synonyms": ["float16", "IEEE half precision", "binary16", "half precision"],
+      "abbreviations": ["f16"],
+      "guided": "Standard 16-bit float numbers. Unlike BF16, its narrow range tops out at 65,504 and overflows fast, so we refuse FP16 for parameters, activations and training.",
+      "expert": "IEEE 754 binary16 format: 1 sign bit, 5 exponent bits (bias 15, max finite 65,504) and 10 fraction bits (11-bit significand precision). Explicitly refused by ARCH-001 (fp16_refusal) and excluded from PROTOCOL-001 dtype_denominator; shown in the memory calculator for comparison only.",
+      "related": ["bf16", "fp32", "fp8"],
+      "links": [
+        {"label": "NUMERICS-001", "href": "decisions.html#numerics-001"},
+        {"label": "Model calculator", "href": "model-calculator.html"}
+      ]
+    },
+    {
+      "id": "tf32",
+      "term": "TF32",
+      "category": "numerics",
+      "synonyms": ["TensorFloat-32", "TensorFloat32"],
+      "abbreviations": [],
+      "guided": "A chip shortcut inside some GPU matrix units. Values stay in 32-bit slots, yet the unit rounds inputs to 10 fraction bits (19 bits total) for speed.",
+      "expert": "19-bit compute representation carried inside a 32-bit FP32 container: 1 sign bit, 8 exponent bits and 10 fraction bits (11-bit significand precision), accumulating products in FP32. Kamerton's number-format lab rounds entered values onto the 19-bit TF32 grid using round-to-nearest-even (actual hardware instructions vary by vendor, such as PTX cvt.rna.tf32.f32 rounding ties away from zero). Not a Kamerton storage format (PROTOCOL-001); on AMD RDNA 3.5 (gfx1151) there is no TF32 hardware path.",
+      "related": ["fp32", "bf16", "fma"],
+      "links": [
+        {"label": "Numerical limits we know about", "href": "limitations.html#numerical-limits-we-know-about"},
+        {"label": "Number-format experiments", "href": "lab-number.html#num-try"}
+      ]
+    },
+    {
+      "id": "fp8",
+      "term": "FP8",
+      "category": "numerics",
+      "synonyms": ["8-bit floating point", "E4M3", "E5M2", "FP8 E4M3", "FP8 E5M2"],
+      "abbreviations": [],
+      "guided": "Tiny 1-byte floats in two styles: E4M3 keeps more digits, while E5M2 reaches wider scales. No engine here runs FP8; the calculator only estimates its size.",
+      "expert": "8-bit floating-point formats (1 byte/value): E4M3 (1 sign, 4 exponent, 3 fraction bits) prioritizes mantissa resolution, while E5M2 (1 sign, 5 exponent, 2 fraction bits) matches FP16's exponent range. Excluded from current PROTOCOL-001 implemented dtypes; surfaced in the memory calculator explicitly marked not implemented.",
+      "related": ["bf16", "fp16", "int8-int4-ternary"],
+      "links": [
+        {"label": "Model calculator", "href": "model-calculator.html"}
+      ]
+    },
+    {
+      "id": "int8-int4-ternary",
+      "inline_never": ["ternary"],
+      "inline_guided": ["ternary"],
+      "term": "Low-bit integer and ternary weights",
+      "category": "numerics",
+      "synonyms": ["INT8", "INT4", "2-bit weights", "ternary weights", "~1.5-bit ternary", "quantized weights"],
+      "abbreviations": ["ternary"],
+      "guided": "Packing weights into 8-bit, 4-bit, or 2-bit whole numbers—or just three values (minus 1, 0, plus 1), called ternary—shrinks weight size fast. No engine here uses these formats.",
+      "expert": "Sub-16-bit integer and ternary weight encodings (8, 4, 2 bits/weight, and ternary {-1, 0, +1} whose information-theoretic entropy floor is log2(3) ~= 1.585 bits/weight and practical 5-trits/byte packing uses 1.6 bits/weight). Not implemented by any Kamerton engine; modeled alongside FP32/BF16 in the memory calculator with per-tensor packing estimates.",
+      "related": ["fp8", "optimizer-state-q8", "working-weights"],
+      "links": [
+        {"label": "Model calculator", "href": "model-calculator.html"}
+      ]
+    },
+    {
+      "id": "round-to-nearest-even",
+      "inline_always": ["banker's rounding"],
+      "term": "Round-to-nearest-even",
+      "category": "numerics",
+      "synonyms": ["banker's rounding", "ties to even", "round half to even"],
+      "abbreviations": ["RNE"],
+      "guided": "Our tie-breaking rule when a number lands halfway between two ticks. It picks the neighbour whose last bit is even (0), so sums do not drift upward.",
+      "expert": "IEEE 754 default rounding mode (roundTiesToEven) mandated by NUMERICS-001 for BF16 conversion and float arithmetic. Midpoints round to the adjacent representable encoding with LSB = 0, eliminating half-ULP directional bias.",
+      "related": ["bf16", "ulp", "fma"],
+      "links": [
+        {"label": "NUMERICS-001", "href": "decisions.html#numerics-001"},
+        {"label": "Round a number and inspect its bits", "href": "lab-number.html#num-try"}
+      ]
+    },
+    {
+      "id": "subnormal",
+      "inline_always": ["subnormal", "subnormals"],
+      "term": "Subnormal number",
+      "category": "numerics",
+      "synonyms": ["subnormal", "subnormals", "denormal", "denormalized number", "gradual underflow"],
+      "abbreviations": [],
+      "guided": "Tiny float numbers below the smallest normal step. They fill the gap smoothly down to zero, with fewer kept bits.",
+      "expert": "IEEE 754 encodings with an all-zero exponent field and non-zero fraction, removing the implicit leading 1 bit to provide linearly spaced values below the minimum normal magnitude (e.g. ~1.18e-38 in FP32/BF16). Preserving them is required by NUMERICS-001 unless explicitly documented as a runtime finding.",
+      "related": ["ftz-daz", "bf16", "fp32"],
+      "links": [
+        {"label": "BF16 arithmetic can discard tiny values", "href": "number-formats.html#bf16-arithmetic-can-discard-tiny-values"},
+        {"label": "Gradual underflow vs flushing", "href": "lab-number.html#num-ftz"}
+      ]
+    },
+    {
+      "id": "ftz-daz",
+      "term": "FTZ / DAZ",
+      "category": "numerics",
+      "synonyms": ["flush-to-zero", "denormals-are-zero", "subnormal flushing"],
+      "abbreviations": ["FTZ", "DAZ"],
+      "guided": "Speed shortcuts that snap tiny subnormal numbers straight to zero. FTZ changes outputs, and DAZ changes inputs, which shifts tiny values away from standard math.",
+      "expert": "Flush-To-Zero (FTZ) coerces subnormal operation outputs to zero; Denormals-Are-Zero (DAZ) treats subnormal inputs as zero. Documented in Kamerton findings because XLA's CPU runtime and MAX's CPU matrix worker flush subnormals on certain host paths.",
+      "related": ["subnormal", "xla"],
+      "links": [
+        {"label": "Findings on subnormal flushing", "href": "findings.html#xlas-cpu-runtime-flushes-subnormal-numbers-julia-reactant"},
+        {"label": "Gradual underflow vs flushing", "href": "lab-number.html#num-ftz"}
+      ]
+    },
+    {
+      "id": "ulp",
+      "term": "ULP",
+      "category": "numerics",
+      "synonyms": ["unit in the last place", "rounding step"],
+      "abbreviations": [],
+      "guided": "The gap between two next-door numbers a float type can store. Near 1 that gap is tiny; near 1,000,000 it is a million times wider.",
+      "expert": "Unit in the Last Place: the spacing between adjacent representable floating-point numbers around magnitude x (2^(exponent - fraction_bits)). In BF16 (7 fraction bits), 1 ULP at 1.0 is 2^-7 = 1/128; in FP32 (23 fraction bits), 2^-23.",
+      "related": ["round-to-nearest-even", "bf16", "fp32", "conformance"],
+      "links": [
+        {"label": "Stored rounding distances", "href": "lab-tolerance.html#spec-tol-gap"},
+        {"label": "The gaps between adjacent values", "href": "lab-number.html#num-gap"}
+      ]
+    },
+    {
+      "id": "fma",
+      "term": "FMA",
+      "category": "numerics",
+      "synonyms": ["fused multiply-add"],
+      "abbreviations": [],
+      "guided": "One chip command that multiplies two numbers and adds a third with only one rounding at the end. It is faster and slightly closer, yet can change the last bit.",
+      "expert": "Fused multiply-add computes round(a * b + c) with unbounded intermediate product precision. Because TOL-001 derives tolerance envelopes from all legal evaluation orders (sequential, pairwise, FMA), FMA differences fall inside pre-computed bounds without calibrating against any engine.",
+      "related": ["round-to-nearest-even", "conformance", "ulp"],
+      "links": [
+        {"label": "TOL-001", "href": "decisions.html#tol-001"},
+        {"label": "gfx1151 matrix rounding finding", "href": "findings.html#the-gfx1151-matrix-instructions-do-not-round-like-a-multiply-followed-by-an-add"}
+      ]
+    },
+    {
+      "id": "adamw",
+      "term": "AdamW",
+      "category": "optimizers",
+      "synonyms": ["AdamW32", "decoupled weight decay", "32-bit AdamW"],
+      "abbreviations": [],
+      "guided": "Our main weight-update rule. For each weight, it tracks past gradient direction and size so steps stay steady, plus gentle weight decay.",
+      "expert": "Adam with decoupled weight decay (OPT-STATE-001). Every engine implements AdamW32 (two FP32 moments per parameter: 8 bytes/param) and hybrid blockwise 8-bit AdamW. Weight decay applies to all weight matrices and RMSNorm scales, never to output bias; updates are transactional.",
+      "related": ["optimizer-state-q8", "update-cohort", "muon", "master-weights"],
+      "links": [
+        {"label": "AdamW and Muon", "href": "optimizers.html"},
+        {"label": "OPT-STATE-001", "href": "decisions.html#opt-state-001"}
+      ]
+    },
+    {
+      "id": "optimizer-state-q8",
+      "inline_always": ["quantised moments", "quantized moments"],
+      "term": "8-bit optimizer state",
+      "category": "optimizers",
+      "synonyms": [
+        "q8 state",
+        "8-bit moments",
+        "quantised moments",
+        "quantized moments",
+        "blockwise 8-bit",
+        "hybrid blockwise 8-bit AdamW"
+      ],
+      "abbreviations": ["q8", "adamw8bit", "hybrid_blockwise_adamw8bit"],
+      "guided": "A compact way to save AdamW's two weight memories on big tables. Blocks of 256 values share one FP32 scale and store 1-byte codes, cutting memory nearly four times.",
+      "expert": "Blockwise 8-bit quantized optimizer state defined in OPT-STATE-001. In hybrid_blockwise_adamw8bit, weight matrices with at least 4,096 elements store first and second moments as uint8 dynamic-map codebook indices plus one FP32 absmax scale per 256-element block of each moment (smaller matrices and all 1D tensors stay in FP32). In optional muon_hybrid_blockwise8bit, Muon momentum uses per-neuron 256-value blocks with a 255-level linear codebook and no 4,096-element threshold.",
+      "related": ["adamw", "codebook", "muon"],
+      "links": [
+        {"label": "AdamW and Muon", "href": "optimizers.html"},
+        {"label": "OPT-STATE-001", "href": "decisions.html#opt-state-001"},
+        {"label": "Model calculator", "href": "model-calculator.html"}
+      ]
+    },
+    {
+      "id": "codebook",
+      "inline_never": ["256-entry table"],
+      "term": "Codebook",
+      "category": "optimizers",
+      "synonyms": ["dynamic map", "quantization lookup table", "256-entry table"],
+      "abbreviations": [],
+      "guided": "A fixed lookup list that turns 1-byte codes back into floats. 8-bit AdamW uses two 256-entry maps with tight steps near zero; 8-bit Muon uses an even 255-entry map.",
+      "expert": "Fixed quantization lookup tables defined in OPT-STATE-001. Hybrid 8-bit AdamW uses two 256-level non-uniform dynamic maps: signed for first moments (-0.992968738079071 at code 0, sole +0 at code 127, +1.0 at code 255) and unsigned positive for second moments (code 0 is 0x336c3924 through +1.0). Optional muon_hybrid_blockwise8bit uses a separate 255-level uniform linear codebook (table[code] = R32((code - 127) / 127) for codes 0..254, with code 255 reserved and refused). Under TOL-001, codec outputs on fixed test inputs must match bit-for-bit.",
+      "related": ["optimizer-state-q8", "adamw", "muon"],
+      "links": [
+        {"label": "OPT-STATE-001", "href": "decisions.html#opt-state-001"},
+        {"label": "Exact versus numerical checks", "href": "number-formats.html#exact-versus-numerical-checks"}
+      ]
+    },
+    {
+      "id": "muon",
+      "term": "Muon",
+      "category": "optimizers",
+      "synonyms": ["muon_hybrid32", "muon_hybrid_blockwise8bit", "Newton-Schulz momentum"],
+      "abbreviations": [],
+      "guided": "An extra optimizer that shapes whole block weight grids at once, while small layers keep AdamW. Only our reference and educational .NET build have it.",
+      "expert": "Optional hybrid optimizer (muon_hybrid32 and muon_hybrid_blockwise8bit in OPT-STATE-001) applying momentum plus Newton-Schulz orthogonalization to eligible block matrices while leaving other roles on AdamW. Muon matrices carry a single momentum buffer (no fabricated second AdamW moment) and are implemented exclusively in canonical-reference and dotnet_educational.",
+      "related": ["adamw", "optimizer-state-q8", "codebook"],
+      "links": [
+        {"label": "Optional Muon variants", "href": "optimizers.html#optional-muon-variants"},
+        {"label": "Compare explicit optimizer variants", "href": "lab-trace.html#op-family"}
+      ]
+    },
+    {
+      "id": "update-cohort",
+      "term": "Update cohort",
+      "category": "optimizers",
+      "synonyms": ["cohort age", "bias correction products"],
+      "abbreviations": [],
+      "guided": "A group of weights that train on the same schedule. Tracking age per group lets you freeze one group without throwing off the weights that keep learning.",
+      "expert": "Disjoint parameter partition defined by OPT-AGE-001. Each cohort maintains two FP32 accumulated decay products (first_beta_product, second_beta_product) that exclusively drive bias correction; frozen cohorts do not advance, and the global update_count never substitutes for cohort products.",
+      "related": ["adamw", "neuron-reset"],
+      "links": [
+        {"label": "OPT-AGE-001", "href": "decisions.html#opt-age-001"},
+        {"label": "Neuron reset", "href": "neuron-reset.html"}
+      ]
+    },
+    {
+      "id": "neuron-reset",
+      "term": "Neuron reset",
+      "category": "optimizers",
+      "synonyms": ["dormant neuron reset", "unit re-initialization"],
+      "abbreviations": [],
+      "guided": "Giving chosen hidden neurons a fresh start mid-training. All three weight slices are drawn afresh from a random stream—not zeroed—while its memories and age reset.",
+      "expert": "Explicit authenticated transaction resetting selected block intermediate cohorts (PRNG-001 reserved reset streams, OPT-AGE-001). Deterministically re-draws all three weight slices—up_projection row, gate_projection row and down_projection column (drawn afresh, not zeroed as in ReDo)—zeroes per-unit moments, resets AdamW cohort beta products to +1.0 and advances parameter_generation_id without incrementing update_count.",
+      "related": ["update-cohort", "philox", "adamw"],
+      "links": [
+        {"label": "Neuron reset", "href": "neuron-reset.html#what-one-reset-does"},
+        {"label": "PRNG-001", "href": "decisions.html#prng-001"}
+      ]
+    },
+    {
+      "id": "execution-route",
+      "inline_never": ["route"],
+      "term": "Execution route",
+      "category": "systems",
+      "synonyms": ["route", "backend route", "compute route"],
+      "abbreviations": [],
+      "guided": "One exact pairing of an engine, a math library, and a CPU or GPU. One engine can have several routes, and each route is checked on its own.",
+      "expert": "A declared (engine_id, backend_id, provider_id, target_id/device) tuple assembled from spec/*-package-layout.json and benchmarks/route-names.json. Declaration is not runtime availability or numerical qualification; conformance and timing verdicts are scoped per route.",
+      "related": ["conformance", "saved-tuning", "forward-session"],
+      "links": [
+        {"label": "Code locations and declared routes", "href": "engines.html#code-locations-and-declared-routes"},
+        {"label": "Routes and devices", "href": "limitations.html#routes-and-devices"}
+      ]
+    },
+    {
+      "id": "simd",
+      "term": "SIMD",
+      "category": "systems",
+      "synonyms": ["Single Instruction, Multiple Data", "vector instructions", "CPU vectorization"],
+      "abbreviations": ["AVX"],
+      "guided": "Running the same math step on a whole row of numbers at once—like stamping eight cookies with one cutter. Our fast CPU engines use SIMD heavily.",
+      "expert": "Single Instruction, Multiple Data execution on wide CPU vector registers (such as AVX2/AVX-512 on x86-64). Used directly by dotnet_optimized (project_owned_simd across matrix tiles, RMSNorm and SwiGLU) and by rust_optimized (pulp::Simd matrix-product output tiles, with scalar threaded RMSNorm and SwiGLU loops) on host CPUs.",
+      "related": ["blas", "roofline", "fma"],
+      "links": [
+        {"label": "Engine lineage", "href": "engines.html#engine-lineage"}
+      ]
+    },
+    {
+      "id": "blas",
+      "term": "BLAS",
+      "category": "systems",
+      "synonyms": ["Basic Linear Algebra Subprograms", "GEMM library", "linear algebra kernel library"],
+      "abbreviations": ["GEMM"],
+      "guided": "A set of fast math tools built to multiply big grids of numbers. Many engines hand grid math to OpenBLAS or hipBLASLt.",
+      "expert": "Basic Linear Algebra Subprograms: standardized dense vector and matrix routines, especially general matrix multiply (GEMM). Kamerton's canonical reference pins single-threaded OpenBLAS for deterministic float64 checks, while GPU and native routes may call vendor BLAS such as hipBLASLt or rocBLAS.",
+      "related": ["projection", "simd", "roofline"],
+      "links": [
+        {"label": "Engine lineage", "href": "engines.html#engine-lineage"},
+        {"label": "NUMERICS-001", "href": "decisions.html#numerics-001"}
+      ]
+    },
+    {
+      "id": "xla",
+      "term": "XLA",
+      "category": "systems",
+      "synonyms": ["Accelerated Linear Algebra", "StableHLO compiler"],
+      "abbreviations": ["StableHLO"],
+      "guided": "A math compiler used by JAX and Julia Reactant. Instead of saving every tiny step to RAM, XLA merges nearby steps into tighter CPU or GPU programs.",
+      "expert": "Accelerated Linear Algebra compiler consuming StableHLO/HLO graphs for python_jax and the Julia Reactant routes of julia. Kamerton records one XLA finding—XLA's CPU runtime flushes subnormal numbers on the Julia Reactant CPU route—and separately documents a conditional limitation: Julia Reactant disables XLA autotuning only on chips its prebuilt library cannot tune (gfx1151; tuning is enabled on supported chips).",
+      "related": ["iree", "ftz-daz", "saved-tuning"],
+      "links": [
+        {"label": "Engine lineage", "href": "engines.html#engine-lineage"},
+        {"label": "XLA CPU subnormal finding", "href": "findings.html#xlas-cpu-runtime-flushes-subnormal-numbers-julia-reactant"},
+        {"label": "Routes and devices", "href": "limitations.html#routes-and-devices"}
+      ]
+    },
+    {
+      "id": "iree",
+      "term": "IREE",
+      "category": "systems",
+      "synonyms": ["Intermediate Representation Execution Environment"],
+      "abbreviations": [],
+      "guided": "A compiler and slim runner built on MLIR. Our Python IREE build uses it to turn the network into standalone programs for a CPU or AMD GPU.",
+      "expert": "MLIR-based compiler and runtime stack powering python_iree. Lowers StableHLO/MLIR graph descriptions into compiled VMFB modules executed by the IREE HAL runtime across host CPU and HIP/ROCm GPU targets.",
+      "related": ["xla", "execution-route"],
+      "links": [
+        {"label": "Engine lineage", "href": "engines.html#engine-lineage"}
+      ]
+    },
+    {
+      "id": "philox",
+      "term": "Philox",
+      "category": "systems",
+      "synonyms": ["Philox4x32-10", "counter-based PRNG", "full24"],
+      "abbreviations": [],
+      "guided": "A shuffle recipe that turns a key and slot number straight into four repeatable 32-bit numbers. Every engine in every language gets the exact same starting weights.",
+      "expert": "Philox4x32-10 counter-based pseudorandom generator mandated by PRNG-001. Maps (key, 128-bit counter) through 10 rounds to four deterministic uint32 words; uniform [0, 1) draws keep 24 random bits (full24, 16,777,216 discrete levels) and Gaussian initializations derive deterministically from those streams.",
+      "related": ["neuron-reset", "conformance"],
+      "links": [
+        {"label": "PRNG-001", "href": "decisions.html#prng-001"},
+        {"label": "Philox in the browser", "href": "lab-random.html#spec-rng-demo"}
+      ]
+    },
+    {
+      "id": "tensorpack",
+      "term": "TensorPack",
+      "category": "systems",
+      "synonyms": ["binary tensor file", "tensor container"],
+      "abbreviations": [],
+      "guided": "Our strict binary file format for handing weights and state between the test harness and each engine. Entries sit in sorted order with checksums to catch bad bytes.",
+      "expert": "Deterministic binary container defined by TENSORPACK-001: 32-byte header, name-sorted tensor directory (name, dtype, shape), 64-byte-aligned little-endian payloads with per-payload CRC-32 and external SHA-256 authentication. Readers fail closed on unknown versions, padding mismatches or trailing bytes.",
+      "related": ["conformance", "execution-route"],
+      "links": [
+        {"label": "TENSORPACK-001", "href": "decisions.html#tensorpack-001"},
+        {"label": "Persistence formats", "href": "number-formats.html#persistence-formats"}
+      ]
+    },
+    {
+      "id": "roofline",
+      "term": "Roofline model",
+      "category": "systems",
+      "synonyms": ["roofline", "arithmetic intensity", "memory-bound", "compute-bound"],
+      "abbreviations": [],
+      "guided": "A simple two-limit speed chart for any chip. Small batches wait on memory speed (memory-bound). Large batches reuse weights enough that raw math speed takes over (compute-bound).",
+      "expert": "Upper-bound throughput model plotting attainable FLOP/s against arithmetic intensity (FLOPs per byte transferred, bounded by bandwidth * intensity and peak compute). For small-batch matrix-vector products, traffic is dominated by reading the weight matrix itself, making the kernel memory-bandwidth-bound until batch size crosses the chip's ridge point.",
+      "related": ["projection", "blas", "simd"],
+      "links": [
+        {"label": "Explore a user-supplied roofline", "href": "lab-hardware.html#spec-hw-roofline"},
+        {"label": "Model calculator: the speed prediction", "href": "model-calculator.html#prediction"}
+      ]
+    },
+    {
+      "id": "conformance",
+      "inline_never": ["Conformance"],
+      "term": "Conformance",
+      "category": "systems",
+      "synonyms": ["reference check", "numerical verification", "tolerance check"],
+      "abbreviations": [],
+      "guided": "Checking that an engine matches our 64-bit reference on fixed test jobs inside set bounds. It must also repeat the exact same bits on a rerun.",
+      "expert": "Per-scenario verification under SCEN-001, NUMERICS-001 and TOL-001 comparing engine outputs against the float64 canonical reference plus same-machine repeatability. Exact fields (shapes, dtypes, digests, PRNG bits, q8 codec outputs) must match bit-for-bit; floating-point tensors use pre-derived bounds never fitted to engine outputs.",
+      "related": ["wrong-answer-control", "no-evidence", "fma", "ulp"],
+      "links": [
+        {"label": "Verification and measurement scope", "href": "verification.html"},
+        {"label": "TOL-001", "href": "decisions.html#tol-001"}
+      ]
+    },
+    {
+      "id": "wrong-answer-control",
+      "term": "Wrong-answer control",
+      "category": "systems",
+      "synonyms": ["control screen", "sensitivity check", "mutation control"],
+      "abbreviations": [],
+      "guided": "A test of the test itself. We hand the checker a known-wrong answer to make sure it fails. If a bound is too loose to catch it, we refuse to count that test.",
+      "expert": "Calibration sensitivity gate in TOL-001 (control_screen_met in spec/assets/tolerance/calibration.json). Any tensor comparison whose derived bound fails to reject its adversarial wrong-answer control is downgraded to not checked rather than treated as passing conformance.",
+      "related": ["conformance", "no-evidence"],
+      "links": [
+        {"label": "Sensitivity is evidence too", "href": "verification.html#sensitivity-is-evidence-too"},
+        {"label": "Claims are made per scenario", "href": "limitations.html#claims-are-made-per-scenario"}
+      ]
+    },
+    {
+      "id": "no-evidence",
+      "inline_never": ["No evidence"],
+      "term": "No evidence",
+      "category": "systems",
+      "synonyms": ["not checked", "unverified state"],
+      "abbreviations": [],
+      "guided": "A label for a check that did not run or lacks evidence for a verdict. Keeping it separate from passed, failed, and refused stops unchecked items from looking like passes.",
+      "expert": "One of the four closed verdict states in PROTOCOL-001 (passed, failed, refused, no evidence). Assigned whenever a comparison lacks a valid control screen, an unmeasured cell is absent or a scenario is deferred; never coerced to zero or passed.",
+      "related": ["conformance", "wrong-answer-control"],
+      "links": [
+        {"label": "PROTOCOL-001", "href": "decisions.html#protocol-001"},
+        {"label": "What is verified, and known limits", "href": "limitations.html#claims-are-made-per-scenario"}
+      ]
+    },
+    {
+      "id": "saved-tuning",
+      "term": "Saved tuning",
+      "category": "systems",
+      "synonyms": ["autotune replay", "frozen tuning choices", "tuning replay"],
+      "abbreviations": [],
+      "guided": "Saving which fast kernel settings a tuner picked so later timing runs reuse them without searching again. Replayed runs still face the exact same math checks.",
+      "expert": "Immutable, content-addressed kernel/schedule selection artifacts (benchmarks/tuning-choice-roots.json) replayed during checked and timed runs without modifying the mathematical contract. Separate from model weights and teacher/learning datasets.",
+      "related": ["execution-route", "forward-session", "xla"],
+      "links": [
+        {"label": "Saved tuning and replay", "href": "replay.html"}
+      ]
+    },
+    {
+      "id": "forward-session",
+      "term": "Forward session",
+      "category": "systems",
+      "synonyms": ["session timing", "OPEN READY RUN FINISH"],
+      "abbreviations": [],
+      "guided": "Our fair way to time inference speed. We start a fresh process, warm it up, time a burst of finished passes from outside, and report startup time separately.",
+      "expert": "Harness-side forward timing protocol (ordinary_forward_session_completed_work_v1 in MEAS-001): one calibration session followed by three fresh scored starts with three measured intervals each executing OPEN, READY, RUN and FINISH, scoring elapsed_ns / completed_forward_count over the warmed RUN window while separating load_to_ready and preparation_to_ready.",
+      "related": ["execution-route", "saved-tuning", "forward-pass", "train-session"],
+      "links": [
+        {"label": "How speed is measured", "href": "measuring-speed.html"},
+        {"label": "MEAS-001", "href": "decisions.html#meas-001"},
+        {"label": "Timing and memory", "href": "verification.html#timing-and-memory"}
+      ]
+    },
+    {
+      "id": "train-session",
+      "term": "Training session",
+      "category": "systems",
+      "synonyms": ["training session timing", "train_sequence_control"],
+      "abbreviations": [],
+      "guided": "Our fair way to time training speed and steady memory. Each fresh run warms up, times a ten-second stretch of real steps from outside, and keeps startup time separate.",
+      "expert": "Harness-side training timing and memory protocol (ordinary_train_session_completed_work_v1 with kamerton.train-sequence-control/v1 in MEAS-001 and PROTOCOL-001): calibration freezes W, R_warm and N targeting a 10 s sustained RUN(N), then three fresh scored starts with three measured intervals each score elapsed_ns / N, exclude load_to_ready from the scored-time limit, report a finish-growth value against a short-session reference, and measure VmHWM main memory and sampled fdinfo GPU memory (including runtime pool memory) separately without summing.",
+      "related": ["execution-route", "forward-session", "saved-tuning"],
+      "links": [
+        {"label": "How speed is measured", "href": "measuring-speed.html"},
+        {"label": "MEAS-001", "href": "decisions.html#meas-001"},
+        {"label": "Timing and memory", "href": "verification.html#timing-and-memory"}
+      ]
+    },
+    {
+      "id": "loss",
+      "inline_never": ["Loss"],
+      "inline_guided": ["Loss"],
+      "term": "Loss",
+      "category": "model",
+      "synonyms": ["error score", "loss value"],
+      "abbreviations": [],
+      "guided": "One single score showing how far the network's guesses missed the truth. Zero means a perfect match; training nudges weights to shrink this score.",
+      "expert": "Scalar training objective evaluated over a batch (GRAPH-001 supports mean squared error and softmax cross-entropy, accumulated in FP32 under NUMERICS-001) whose gradients drive the backward pass.",
+      "related": ["gradient", "backward-pass", "softmax"],
+      "links": [
+        {"label": "One training step", "href": "training-step.html"}
+      ]
+    },
+    {
+      "id": "softmax",
+      "inline_always": ["Softmax", "softmax cross-entropy"],
+      "term": "Softmax",
+      "category": "model",
+      "synonyms": ["softmax cross-entropy"],
+      "abbreviations": [],
+      "guided": "A rule that turns raw output scores into positive chances that add up to 1. Paired with cross-entropy, it scores how much chance went to the right class.",
+      "expert": "Normalized exponential map softmax(z)_i = exp(z_i - max z) / sum_j exp(z_j - max z), evaluated in at least FP32 with max-shift stability; paired with negative log-likelihood for GRAPH-001 classification loss.",
+      "related": ["loss", "forward-pass"],
+      "links": [
+        {"label": "One training step", "href": "training-step.html"},
+        {"label": "GRAPH-001", "href": "decisions.html#graph-001"}
+      ]
+    },
+    {
+      "id": "batch",
+      "inline_never": ["Batch"],
+      "inline_guided": ["Batch", "batch size"],
+      "term": "Batch",
+      "category": "model",
+      "synonyms": ["batch size", "mini-batch"],
+      "abbreviations": [],
+      "guided": "A group of examples run through the network together in one pass. Bigger batches keep fast chips busier, yet need more memory for saved scratchpad values.",
+      "expert": "Leading axis B of input/activation tensors evaluated simultaneously. Forward weight reads amortize over B (raising arithmetic intensity), while retained training activations and activation gradients scale linearly in B.",
+      "related": ["retained-activations", "roofline"],
+      "links": [
+        {"label": "The network at a glance", "href": "network-at-a-glance.html"},
+        {"label": "Model calculator", "href": "model-calculator.html"}
+      ]
+    },
+    {
+      "id": "output-bias",
+      "inline_always": ["Output bias"],
+      "inline_never": ["bias offset"],
+      "term": "Output bias",
+      "category": "model",
+      "synonyms": ["bias offset"],
+      "abbreviations": [],
+      "guided": "One optional constant added to each final output score at the very end. Unlike weight tables, it skips weight decay during AdamW steps.",
+      "expert": "Optional 1D additive parameter vector on GRAPH-001's final output projection (controlled by output_bias). Blocks carry no trunk biases, and OPT-STATE-001 excludes output_projection_bias from weight decay.",
+      "related": ["adamw", "weight-decay", "projection"],
+      "links": [
+        {"label": "The network at a glance", "href": "network-at-a-glance.html"},
+        {"label": "How AdamW moves weights", "href": "adamw.html"}
+      ]
+    },
+    {
+      "id": "fan-in",
+      "inline_always": ["Fan-in"],
+      "inline_never": ["input width"],
+      "term": "Fan-in",
+      "category": "model",
+      "synonyms": ["input width"],
+      "abbreviations": [],
+      "guided": "How many inputs feed each row of a weight table. Dividing starting weights by the square root of the fan-in keeps layer outputs steady.",
+      "expert": "Input dimension n of a linear projection W in R^{out x n}. Scaling starting weights by 1/sqrt(n) preserves unit second moment across width changes under PRNG-001.",
+      "related": ["projection", "random-seed"],
+      "links": [
+        {"label": "Starting weights", "href": "starting-weights.html"}
+      ]
+    },
+    {
+      "id": "learning-rate",
+      "inline_always": ["Learning rate"],
+      "inline_never": ["step size"],
+      "term": "Learning rate",
+      "category": "optimizers",
+      "synonyms": ["step size"],
+      "abbreviations": [],
+      "guided": "A knob setting how big each weight nudge is during training. Too small and learning crawls; too large and weights jump past the goal.",
+      "expert": "Scalar multiplier eta scaling both the adaptive step and decoupled weight decay (1 - eta * lambda) in OPT-STATE-001 optimizer transitions.",
+      "related": ["adamw", "weight-decay", "gradient"],
+      "links": [
+        {"label": "Optimizers", "href": "optimizers.html"},
+        {"label": "How AdamW moves weights", "href": "adamw.html"}
+      ]
+    },
+    {
+      "id": "weight-decay",
+      "inline_always": ["Weight decay"],
+      "term": "Weight decay",
+      "category": "optimizers",
+      "synonyms": ["decoupled decay"],
+      "abbreviations": [],
+      "guided": "A gentle shrink on weights each step so they do not grow huge. In AdamW, it multiplies the old weight straight away instead of mixing into the gradient.",
+      "expert": "Decoupled L2 shrinkage factor lambda multiplying master weights by (1 - eta * lambda) prior to subtracting the adaptive step (OPT-STATE-001); skipped on output_projection_bias and frozen cohorts.",
+      "related": ["adamw", "learning-rate", "output-bias"],
+      "links": [
+        {"label": "How AdamW moves weights", "href": "adamw.html"},
+        {"label": "OPT-STATE-001", "href": "decisions.html#opt-state-001"}
+      ]
+    },
+    {
+      "id": "random-seed",
+      "inline_never": ["Seed"],
+      "inline_guided": ["Seed", "starting seed"],
+      "term": "Seed",
+      "category": "systems",
+      "synonyms": ["starting seed", "random seed"],
+      "abbreviations": [],
+      "guided": "A starting code number given to our random tool. With the same seed, every engine in every language draws the exact same starting weights.",
+      "expert": "Explicit 64-bit unsigned integer key fed into Philox4x32-10 streams under PRNG-001 so parameter initialization and neuron resets are bit-identical across all engines and languages.",
+      "related": ["philox", "neuron-reset"],
+      "links": [
+        {"label": "Random numbers", "href": "random-numbers.html"},
+        {"label": "PRNG-001", "href": "decisions.html#prng-001"}
+      ]
+    },
+    {
+      "id": "gpu-kernel",
+      "inline_never": ["kernel", "kernels"],
+      "inline_guided": ["kernel", "kernels", "GPU kernels"],
+      "term": "GPU kernel",
+      "category": "systems",
+      "synonyms": ["kernel", "kernels", "GPU kernels"],
+      "abbreviations": [],
+      "guided": "A short function sent to a GPU chip. Thousands of tiny workers run that same code on different data slots at the same time.",
+      "expert": "Device function launched across a grid of GPU workgroups (HIP, Kokkos, Triton, CubeCL, or compiler-emitted code) to execute one operator or fused subgraph on device memory.",
+      "related": ["workgroup", "gpu-thread", "matrix-core"],
+      "links": [
+        {"label": "How a GPU runs code", "href": "gpu-basics.html"}
+      ]
+    },
+    {
+      "id": "workgroup",
+      "inline_always": ["Workgroup", "workgroups"],
+      "term": "Workgroup",
+      "category": "systems",
+      "synonyms": ["workgroups", "thread group", "thread groups"],
+      "abbreviations": [],
+      "guided": "A fixed-size team of GPU workers (like 256 threads) launched together on one chip unit. If the job size does not divide evenly, the last team has idle seats.",
+      "expert": "Scheduled block of GPU threads sharing local memory and barrier synchronization on one compute unit (CUDA block / HIP workgroup). Launch count is ceil(elements / workgroup_size).",
+      "related": ["gpu-thread", "wave", "gpu-kernel"],
+      "links": [
+        {"label": "How a GPU runs code", "href": "gpu-basics.html"},
+        {"label": "The tail effect", "href": "tail-effect.html"}
+      ]
+    },
+    {
+      "id": "gpu-thread",
+      "inline_never": ["thread", "threads"],
+      "inline_guided": ["thread", "threads"],
+      "term": "GPU thread",
+      "category": "systems",
+      "synonyms": ["thread", "threads"],
+      "abbreviations": [],
+      "guided": "One single worker inside a GPU team. Each thread gets its own slot number so it knows which entry in a list or grid to compute.",
+      "expert": "Single scalar execution lane within a GPU workgroup (work-item) executing in lockstep with sibling lanes inside a hardware wave.",
+      "related": ["workgroup", "wave", "gpu-kernel"],
+      "links": [
+        {"label": "How a GPU runs code", "href": "gpu-basics.html"}
+      ]
+    },
+    {
+      "id": "wave",
+      "inline_never": ["Wave", "waves"],
+      "inline_guided": ["Wave", "waves"],
+      "term": "Wave",
+      "category": "systems",
+      "synonyms": ["wavefront", "warp", "waves"],
+      "abbreviations": [],
+      "guided": "A squad of 32 or 64 GPU threads moving in lockstep. Every thread in the squad runs the same step on each clock beat, like rowers pulling together.",
+      "expert": "Hardware SIMT lockstep execution unit (AMD wavefront of 32 or 64 lanes; NVIDIA warp of 32 lanes). Partial final waves mask out inactive lanes while still occupying the wave slot.",
+      "related": ["workgroup", "gpu-thread", "matrix-core"],
+      "links": [
+        {"label": "The tail effect", "href": "tail-effect.html"}
+      ]
+    },
+    {
+      "id": "matrix-core",
+      "inline_always": ["Matrix core", "matrix cores"],
+      "term": "Matrix core",
+      "category": "systems",
+      "synonyms": ["matrix cores", "tensor core", "WMMA"],
+      "abbreviations": [],
+      "guided": "Special GPU hardware that multiplies whole 16-by-16 grids of numbers in one step instead of one value at a time. That makes BF16 matrix math much faster.",
+      "expert": "Dedicated matrix-multiply-accumulate hardware units (AMD RDNA WMMA / CDNA MFMA, NVIDIA Tensor Cores) computing fixed-tile products such as 16x16x16 BF16->FP32 in one wave instruction.",
+      "related": ["bf16", "wave", "blas"],
+      "links": [
+        {"label": "Matrix cores", "href": "matrix-cores.html"}
+      ]
+    },
+    {
+      "id": "engine",
+      "inline_never": ["Engine", "engines"],
+      "inline_guided": ["Engine", "engines"],
+      "term": "Engine",
+      "category": "systems",
+      "synonyms": ["engines"],
+      "abbreviations": [],
+      "guided": "One complete build of the Kamerton neural network in a chosen language or toolkit. Each engine runs the same math rules and is judged against the reference.",
+      "expert": "An independently implemented numerical system under VOCAB-001 and ARCH-001 realizing GRAPH-001, NUMERICS-001, OPT-STATE-001, and PROTOCOL-001. Each engine counts once even when it exposes both CPU and GPU routes.",
+      "related": ["reference-implementation", "execution-route", "conformance"],
+      "links": [
+        {"label": "Choose an engine", "href": "engines.html"},
+        {"label": "How to read this project", "href": "how-to-read-this-project.html"}
+      ]
+    },
+    {
+      "id": "reference-implementation",
+      "inline_never": ["Reference implementation", "canonical reference"],
+      "inline_guided": ["Reference implementation", "canonical reference"],
+      "term": "Reference implementation",
+      "category": "systems",
+      "synonyms": ["canonical reference"],
+      "abbreviations": [],
+      "guided": "Our slow, clear Python program that works out the right answers in 64-bit math. We check every engine against it, not against other engines.",
+      "expert": "The canonical float64 Python implementation (canonical-reference/) that generates authoritative golden answers under NUMERICS-001, PRNG-001, and OPT-STATE-001; it is the check against which all engines are judged.",
+      "related": ["engine", "conformance"],
+      "links": [
+        {"label": "How Kamerton checks its engines", "href": "method.html"},
+        {"label": "How to read this project", "href": "how-to-read-this-project.html"}
+      ]
+    },
+    {
+      "id": "single-threaded",
+      "inline_never": ["Single-threaded", "single-thread"],
+      "inline_guided": ["Single-threaded", "single-thread"],
+      "term": "Single-threaded",
+      "category": "systems",
+      "synonyms": ["single-thread"],
+      "abbreviations": [],
+      "guided": "Code that runs one step after another on a single CPU core, with no parallel workers. That makes it slower, yet much easier to read and trace.",
+      "expert": "Scalar execution running sequentially on one OS thread without thread-pool partitioning, used by Educational engines so every loop and rounding step matches the specification in order.",
+      "related": ["cpu-core", "simd", "tiling"],
+      "links": [
+        {"label": "How to read this project", "href": "how-to-read-this-project.html"}
+      ]
+    },
+    {
+      "id": "tiling",
+      "inline_never": ["Tiling"],
+      "inline_guided": ["Tiling"],
+      "term": "Tiling",
+      "category": "systems",
+      "synonyms": ["register tiling", "output tiling"],
+      "abbreviations": [],
+      "guided": "Splitting a big table of numbers into small blocks that fit inside a chip's fast nearby cache. Reusing each small block cuts slow main-memory reads.",
+      "expert": "Loop blocking that partitions matrix operands or outputs into cache- and register-sized tiles so loaded elements are reused across many multiply-adds before eviction.",
+      "related": ["simd", "cpu-core", "roofline"],
+      "links": [
+        {"label": "How to read this project", "href": "how-to-read-this-project.html"},
+        {"label": "Choose an engine", "href": "engines.html"}
+      ]
+    },
+    {
+      "id": "cpu-core",
+      "inline_never": ["CPU core", "cores"],
+      "inline_guided": ["CPU core", "cores"],
+      "term": "CPU core",
+      "category": "systems",
+      "synonyms": ["cores"],
+      "abbreviations": [],
+      "guided": "One independent processor inside a CPU chip that can run its own stream of steps. Fast CPU engines split work across many cores at once.",
+      "expert": "An independent CPU execution core capable of running a hardware thread in parallel; optimized native CPU engines partition rows or tiles across multiple cores.",
+      "related": ["single-threaded", "simd", "tiling"],
+      "links": [
+        {"label": "How to read this project", "href": "how-to-read-this-project.html"}
+      ]
+    },
+    {
+      "id": "canonical-stem",
+      "inline_never": ["Canonical stem", "stems", "full-word stems"],
+      "inline_guided": ["stems", "full-word stems"],
+      "term": "Canonical stem",
+      "category": "systems",
+      "synonyms": ["stems", "full-word stems"],
+      "abbreviations": [],
+      "guided": "The one official full-word name for a concept in our shared word list, such as learning_rate. Every language keeps the same words and changes only letter case.",
+      "expert": "A registered lowercase ASCII snake_case semantic identifier defined in VOCAB-001 and projected mechanically across wire formats, runtimes, and compiler artifacts.",
+      "related": ["semantic-alias", "casing-surface"],
+      "links": [
+        {"label": "How to read this project", "href": "how-to-read-this-project.html"},
+        {"label": "VOCAB-001", "href": "decisions.html#vocab-001"}
+      ]
+    },
+    {
+      "id": "semantic-alias",
+      "inline_never": ["Shortcut alias", "aliases", "shortcut aliases"],
+      "inline_guided": ["aliases", "shortcut aliases"],
+      "term": "Shortcut alias",
+      "category": "systems",
+      "synonyms": ["aliases", "shortcut aliases"],
+      "abbreviations": [],
+      "guided": "A short nickname like lr or grad used in place of a full word. Our naming rule bans shortcut aliases so one idea always has one clear name.",
+      "expert": "An alternate or abbreviated spelling for a registered semantic concept; VOCAB-001 keeps alias_count at zero and explicitly lists forbidden short aliases.",
+      "related": ["canonical-stem", "casing-surface"],
+      "links": [
+        {"label": "How to read this project", "href": "how-to-read-this-project.html"},
+        {"label": "VOCAB-001", "href": "decisions.html#vocab-001"}
+      ]
+    },
+    {
+      "id": "casing-surface",
+      "inline_never": ["Naming style", "naming styles", "casing surfaces"],
+      "inline_guided": ["naming styles"],
+      "term": "Naming style",
+      "category": "systems",
+      "synonyms": ["naming styles", "casing surfaces"],
+      "abbreviations": [],
+      "guided": "How a language writes multi-word names, such as snake_case in Python or PascalCase in C#. Our rule keeps the exact same words and adapts only letter case.",
+      "expert": "One of the eight VOCAB-001 casing projections (wire JSON/TensorPack, six language runtimes, and StableHLO/IREE) that mechanically transform canonical stems into language-idiomatic casing.",
+      "related": ["canonical-stem", "semantic-alias"],
+      "links": [
+        {"label": "How to read this project", "href": "how-to-read-this-project.html"},
+        {"label": "VOCAB-001", "href": "decisions.html#vocab-001"}
+      ]
+    },
+    {
+      "id": "debugger",
+      "inline_never": ["Debugger", "debuggers"],
+      "inline_guided": ["Debugger", "debuggers"],
+      "term": "Debugger",
+      "category": "systems",
+      "synonyms": ["debuggers"],
+      "abbreviations": [],
+      "guided": "A tool that pauses a running program so you can inspect every live number. Full-word names show up clearly there without guessing what short letters mean.",
+      "expert": "An interactive inspection tool for stepping through code and examining stack frames and variable values; full-word VOCAB-001 identifiers remain unambiguous in debugger views and stack traces.",
+      "related": ["canonical-stem", "single-threaded"],
+      "links": [
+        {"label": "How to read this project", "href": "how-to-read-this-project.html"}
+      ]
+    }
+  ]
+}

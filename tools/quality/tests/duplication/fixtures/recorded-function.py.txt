@@ -1,0 +1,13 @@
+def weighted_total(values, weights, scale):
+    total = 0.0
+    for index, value in enumerate(values):
+        weight = weights[index % len(weights)]
+        if value < 0:
+            total -= value * weight * scale
+        elif value > 100:
+            total += 100 * weight + (value - 100) / (index + 1)
+        else:
+            total += value * weight / (index + 1)
+    if total == 0:
+        return 0.0
+    return round(total * scale / len(values), 6)

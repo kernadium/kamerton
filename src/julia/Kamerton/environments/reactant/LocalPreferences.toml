@@ -1,0 +1,3 @@
+[Reactant_jll]
+gpu = "rocm"
+gpu_version = "10.2"

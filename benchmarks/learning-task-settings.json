@@ -1,0 +1,39 @@
+{
+  "schema": "kamerton.learning-task-settings/v1",
+  "dataset": "fashion_mnist",
+  "step_count": 128,
+  "heldout_batch_count": 16,
+  "minimum_reference_accuracy": 0.75,
+  "parameter_seed": "0x000000000000001f",
+  "reference_numeric_mode": "bf16",
+  "default_optimizer_variant": "adamw32",
+  "supported_optimizer_variants": [
+    "adamw32",
+    "hybrid_blockwise_adamw8bit"
+  ],
+  "model_configuration": {
+    "input_width": 784,
+    "model_width": 64,
+    "intermediate_width": 128,
+    "block_count": 2,
+    "output_width": 10,
+    "output_bias": true,
+    "rms_epsilon": 1e-6
+  },
+  "workload_configuration": {
+    "batch_size": 64,
+    "loss_identity": "softmax_cross_entropy"
+  },
+  "optimizer_recipe": {
+    "learning_rate": 0.01,
+    "beta_one": 0.9,
+    "beta_two": 0.999,
+    "optimizer_epsilon": 1e-8,
+    "weight_decay": 0.1
+  },
+  "threshold_margin": {
+    "reference_weight": 2,
+    "guess_weight": 1,
+    "divisor": 3
+  }
+}

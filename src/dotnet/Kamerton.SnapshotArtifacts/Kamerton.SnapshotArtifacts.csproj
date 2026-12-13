@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <KamertonAnswersRoot Condition="'$(KAMERTON_ANSWERS_ROOT)' == ''"
+      >$(MSBuildThisFileDirectory)../../..</KamertonAnswersRoot>
+    <KamertonAnswersRoot Condition="'$(KAMERTON_ANSWERS_ROOT)' != ''"
+      >$(KAMERTON_ANSWERS_ROOT)</KamertonAnswersRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Current generated closure; the generators name their inputs in the inventory.
+         Runtime CAS references still authenticate every consumed payload. -->
+    <_SelftestObject Include="../../../tests/conformance/selftest-fixtures/objects/sha256/*/*" />
+    <_GoldenObject Include="$(KamertonAnswersRoot)/docs/evidence/goldens/v1/objects/sha256/*/*" />
+    <!-- A current payload may be used by both generators; embed each CAS name once. -->
+    <_GoldenObject Remove="@(_SelftestObject)" MatchOnMetadata="Filename" />
+    <EmbeddedResource
+      Include="@(_SelftestObject);@(_GoldenObject)"
+      LogicalName="Kamerton.SnapshotArtifacts.Selftest.%(Filename)"
+    />
+    <EmbeddedResource
+      Include="../../../tests/conformance/selftest-fixtures/manifest.json"
+      LogicalName="Kamerton.SnapshotArtifacts.Selftest.Inventory"
+    />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Kamerton.Contracts/Kamerton.Contracts.csproj" />
+    <ProjectReference Include="../Kamerton.TensorPack/Kamerton.TensorPack.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kamerton.Educational" />
+    <InternalsVisibleTo Include="Kamerton.Diagnostics" />
+    <InternalsVisibleTo Include="Kamerton.Educational.Tests" />
+    <InternalsVisibleTo Include="Kamerton.Optimized" />
+    <InternalsVisibleTo Include="Kamerton.Optimized.Tests" />
+    <InternalsVisibleTo Include="Kamerton.RunnerSupport" />
+  </ItemGroup>
+</Project>

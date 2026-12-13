@@ -1,0 +1,67 @@
+<!-- page: {"title": "How we benchmark hardware", "summary": "The same network design, checked by the same rules in every engine, becomes a self-checking test of a machine: correct answers first, then a profile of what the machine really does."} -->
+<aside class="callout" data-kind="illustrative"><p><strong>Method overview, not a results table.</strong> This section explains the method and the machine. It contains no measured speeds, measured references or energy figures: every figure in it is a schematic, drawn without values.</p></aside>
+
+<h2 id="why">Why benchmark hardware at all</h2>
+<div data-level="simple">
+<p>Testing which computers run these networks best is one of our three main goals, together with the community. One winner rarely tells the whole story. A chip can fly at prediction (inference) yet lag during training, depending on memory and maths balance.</p>
+<p>This test method applies to many kinds of boxes: plug-in graphics cards, shared CPU-and-GPU chips like our test box, other compute chips, and Apple Macs. Only the single AMD test box is tested here; outside machines are not included.</p>
+</div>
+<div data-level="expert">
+<p>Hardware comparison is one of the project's three purposes, to be done with the community: which machines run these networks best. The comparison should show whether a machine leads across the board or, for example, excels at inference but trails in training, and how the balance of memory bandwidth and arithmetic throughput decides that at a given network size.</p>
+<p>Device classes the method addresses: discrete GPUs, unified-memory chips such as the test machine (CPU and GPU in one package sharing one memory), other vendors' accelerator systems, and Apple machines. Only the single AMD test machine is tested here; no outside-machine submissions are included.</p>
+</div>
+
+<h2 id="idea">One network design, {{fact:kp.engine_count|int}} engines, one machine</h2>
+<div data-level="simple">
+<p>Think of running one stress test across every lane of a highway. We build one network {{fact:kp.engine_count|count_word}} times in {{fact:kp.family_count|count_word}} languages, from plain loops and CPU SIMD to hand-written GPU kernels and compilers.</p>
+<p>Every engine starts from the exact same weights and is held to the exact same checks. Running them all on one box tests the CPU, GPU kernels, matrix cores, and memory together. If a driver or library gets an answer wrong, it fails the check instead of posting a fake fast time.</p>
+</div>
+<div data-level="expert">
+<p>{{fact:kp.engine_count|int}} engines in {{fact:kp.family_count|int}} languages implement one graph under shared numerical contracts: one tolerance policy against one reference implementation, and bit-identical initialization. Their execution models (scalar loops, CPU SIMD, GPU kernels, portability layers, graph compilers and frameworks) span the machine's arithmetic hierarchy: vector units, GPU kernels, matrix instructions and the memory system.</p>
+<p>The shared correctness checks make the suite self-checking: a defective device, driver or library route surfaces as a tolerance failure, not as a timing.</p>
+</div>
+
+<h2 id="correct-first">Correct first: a wrong answer never counts as fast</h2>
+<div data-level="simple">
+<p>Think of a race where cutting across the grass gets you flagged out. A speed score counts only after the engine passes correctness checks for that exact job, plus warm-up, repeat, and machine-health checks. Training runs also record the wrap-up step against a short run to watch for work left after the clock stops, without changing any score or rank.</p>
+<p>A point that misses a check still appears. Either its time stays with a label that says what, and it gets no place, or it shows no time and its row says why. No qualified speed or memory scores are published on this page.</p>
+<p>Forward runs check memory in a separate untimed run after timing ends. Training runs check memory from outside after warm-up ends. Upfront memory reserves are turned off or capped first. The harness keeps the largest peak across all {{fact:meas.starts_per_point|count_word}} starts ({{fact:meas.interval_count|count_word}} timed bursts).</p>
+<p>In those training runs, main memory is the highest peak the system records for that process. GPU memory is sampled from per-process numbers the graphics driver reports. That GPU count includes any memory the runtime holds back to reuse later. Those two memory numbers stay separate and are never added together.</p>
+<p>Energy is not measured, and missing energy never cancels a valid speed score. See <a href="measuring-speed.html#energy">How speed is measured</a> for the energy rules and full checklist.</p>
+</div>
+<div data-level="expert">
+<p>A timing is qualified only when the numerics pass verification for the measured work and every other measurement check passes (precision rule, warm-up stability, machine fitness and completed calibration). Points that fail a check are still reported, with their labels or reasons. No qualified result is published on this page; each report lists its actual failed or missing checks. For forward runs, memory is collected in one separate untimed run after the timed samples (device-wide graphics memory on the GPU, the process's high-water mark on the CPU). For training runs, both steady-step peak memory figures are measured externally by the neutral harness during the measured <code>RUN</code> after warm-up across all {{fact:meas.starts_per_point|count_word}} scored starts ({{fact:meas.interval_count|count_word}} timed intervals), with runtime ahead-of-time memory reservation disabled or capped: main memory via kernel <code>VmHWM</code> after resetting <code>/proc/&lt;pid&gt;/clear_refs</code>, and GPU memory via sampled per-process <code>/proc/&lt;pid&gt;/fdinfo</code> <code>drm-memory-*</code> counters (which report the memory the process holds, including what its runtime keeps in a pool). Main memory and GPU memory are reported as two separate figures and never summed. Energy is not measured, and missing energy alone does not disqualify valid speed; see <a href="measuring-speed.html#energy">How speed is measured</a> for the energy rules and full protocol.</p>
+</div>
+
+<h2 id="profile">A profile, not a single score</h2>
+<div data-level="simple">
+<p>A single number only says which box ran faster. A five-part profile shows what a machine truly does well:</p>
+<ul>
+<li><strong>Share of its roof:</strong> how close each run gets to that machine's measured limit, not the maker's brochure claim. See <a href="machine-limits.html">The machine's limits</a>.</li>
+<li><strong>Plain versus tuned:</strong> how much faster a tuned engine runs than a plain one on the same chip.</li>
+<li><strong>Spread across engines:</strong> how far apart correct engines land, showing how much code style matters.</li>
+<li><strong>Growth with size:</strong> how speed changes as the batch or network grows.</li>
+<li><strong>CPU-to-GPU handoff:</strong> the size where the GPU finally beats the CPU, if it does.</li>
+</ul>
+</div>
+<div data-level="expert">
+<p>A single score answers which is faster; a profile answers what this machine actually does, and whether it does it correctly. The profile has five views:</p>
+<ul>
+<li><strong>Fraction of the measured roof:</strong> each result relative to the machine's own roof for the same number format, from output-checked probes, never from an advertised peak (see <a href="machine-limits.html">The machine's limits</a>).</li>
+<li><strong>Naive versus tuned:</strong> the ratio between straightforward and optimized implementations of the same graph on one machine.</li>
+<li><strong>Spread across engines:</strong> the dispersion of results across engines for one machine and scenario.</li>
+<li><strong>Scaling with size:</strong> throughput as the batch and the network grow.</li>
+<li><strong>CPU–GPU crossover:</strong> the problem size at which a GPU route first beats a CPU route on the same machine, if it does.</li>
+</ul>
+</div>
+<figure class="figure">
+<div class="figure-stage" data-figure="spec-hw-profile"></div>
+<figcaption><strong>Correct first, then a profile.</strong> Every answer is checked before its speed counts; a machine is then described by five views instead of one number. Select a view to read what it shows.</figcaption>
+<noscript><p>Schematic: every engine runs the same network design; every answer is checked against the reference; only then does its speed count. A wrong answer in the final run stops the release. The profile has five views: closeness to the machine's own roof, plain versus tuned engines, spread between engines, growth with size, and where the GPU overtakes the CPU.</p></noscript>
+</figure>
+
+<h2 id="pages">In this section</h2>
+<div class="cards">
+<a class="card" href="machine-limits.html"><span class="card-kicker">Method</span><h3>The machine's limits</h3><p>Roofs and the roofline: top maths per number type, memory speed, and why real tests beat brochures.</p></a>
+<a class="card" href="comparing-machines.html"><span class="card-kicker">Method</span><h3>Comparing machines</h3><p>Fair rules on one box and across boxes, separate memory figures, and probe scope.</p></a>
+</div>

@@ -1,0 +1,1 @@
+{"command":"queue.remove","data":{"changed":true,"client_request_id":"tui-fixture-remove-11","job_id":"job-2ec9eecc2277ce5702493c4d","kind":"queue_control","operation":"remove","resulting_revision":11},"errors":[],"schema":"kamerton.benchmark-command-envelope/v1","status":"success"}

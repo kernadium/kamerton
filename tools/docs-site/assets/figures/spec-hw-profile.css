@@ -1,0 +1,37 @@
+/* spec-hw-profile: schematic method. Gate --viz-4, failure --viz-6, glyph lines --viz-2 / --viz-5. */
+.hpf .hpf-flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; counter-reset: hpf; }
+.hpf .hpf-step { position: relative; display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 12px; font-size: 14px; font-weight: 600; line-height: 1.4;
+  border: 1px solid var(--sf-hair); background: linear-gradient(180deg, color-mix(in oklch, var(--sf-2) 10%, transparent), color-mix(in oklch, var(--sf-2) 3%, transparent));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 6px 16px rgb(0 0 0 / 0.06); }
+.hpf .hpf-step.is-gate { border-color: color-mix(in oklch, var(--sf-4) 55%, transparent); background: linear-gradient(180deg, color-mix(in oklch, var(--sf-4) 14%, transparent), color-mix(in oklch, var(--sf-4) 4%, transparent)); }
+.hpf .hpf-step + .hpf-step::before { content: ""; position: absolute; left: -22px; top: 50%; width: 16px; height: 2px; background: var(--sf-line); }
+.hpf .hpf-step + .hpf-step::after { content: ""; position: absolute; left: -9px; top: calc(50% - 4px); border: 5px solid transparent; border-left: 6px solid var(--sf-line); border-right: 0; }
+.hpf .hpf-ico { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hpf .hpf-step.is-gate .hpf-ico { color: var(--sf-4); }
+.hpf .hpf-fail { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--sf-muted); margin: -2px 0 0; }
+.hpf .hpf-fail .hpf-ico { width: 18px; height: 18px; color: var(--sf-6); }
+.hpf .hpf-facets { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.hpf .hpf-facet { font: inherit; color: inherit; width: 100%; height: 100%; display: grid; gap: 6px; justify-items: center; text-align: center; padding: 10px 8px 12px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--sf-hair); background: var(--sf-wash); transition: border-color 160ms ease-out, background-color 160ms ease-out, transform 160ms ease-out; }
+.hpf .hpf-facet:hover { transform: translateY(-1px); border-color: var(--sf-line); }
+.hpf .hpf-facet[aria-pressed="true"] { border-color: color-mix(in oklch, var(--sf-2) 65%, transparent); background: color-mix(in oklch, var(--sf-2) 10%, transparent); }
+.hpf .hpf-name { font-size: 13px; font-weight: 600; line-height: 1.35; }
+.hpf .hpf-glyph { width: 100%; max-width: 132px; height: auto; overflow: visible; }
+.hpf .hpf-glyph .g-base { fill: none; stroke: var(--sf-line); stroke-width: 1.5; }
+.hpf .hpf-glyph .g-roof { fill: none; stroke: var(--sf-2); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.hpf .hpf-glyph .g-dash { fill: none; stroke: var(--sf-muted); stroke-width: 1.5; stroke-dasharray: 2 3; }
+.hpf .hpf-glyph .g-dot { fill: var(--sf-6); stroke: var(--surface, Canvas); stroke-width: 2; }
+.hpf .hpf-glyph .g-bar.is-a { fill: color-mix(in oklch, var(--sf-2) 45%, transparent); }
+.hpf .hpf-glyph .g-bar.is-b { fill: var(--sf-2); }
+.hpf .hpf-glyph .g-line { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+.hpf .hpf-glyph .g-line.is-a { stroke: var(--sf-2); }
+.hpf .hpf-glyph .g-line.is-b { stroke: var(--sf-5); }
+.hpf .hpf-detail { min-height: 3.4em; }
+@container (max-width: 760px) { .hpf .hpf-facets { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 560px) {
+  .hpf .hpf-flow { grid-template-columns: 1fr; gap: 18px; }
+  .hpf .hpf-step + .hpf-step::before { left: 24px; top: -14px; width: 2px; height: 10px; }
+  .hpf .hpf-step + .hpf-step::after { left: 20px; top: -7px; border: 5px solid transparent; border-top: 6px solid var(--sf-line); border-bottom: 0; }
+  .hpf .hpf-facets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .hpf .hpf-facet { transition: none; } }

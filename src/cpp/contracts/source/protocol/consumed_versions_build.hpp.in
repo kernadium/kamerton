@@ -1,0 +1,10 @@
+#pragma once
+
+#include <string_view>
+
+namespace kamerton::contracts::protocol::detail {
+inline constexpr std::string_view consumed_version_declaration =
+    R"versions(@kamerton_cpp_consumed_versions@)versions";
+inline constexpr std::string_view known_version_keys =
+    R"versions(@kamerton_cpp_known_version_keys@)versions";
+}

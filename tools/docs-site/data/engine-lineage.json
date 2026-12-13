@@ -1,0 +1,164 @@
+{
+  "schema": "kamerton.docs-engine-lineage/v1",
+  "lineage_groups": [
+    {
+      "id": "educational",
+      "title": "Educational scalar references",
+      "guided": "Plain, step-by-step CPU code. You can read every multiply, scale, and weight update in order without tricky speed shortcuts.",
+      "expert": "Straightforward scalar CPU implementations prioritizing readability and line-by-line fidelity to GRAPH-001, NUMERICS-001 and OPT-STATE-001 over throughput."
+    },
+    {
+      "id": "optimized-native",
+      "title": "Hand-optimized native CPU engines",
+      "guided": "Fast CPU engines built from the same maths as the educational code. They handle several outputs at once with SIMD, fast codecs, and reused prediction memory.",
+      "expert": "Hand-tuned native CPU engines applying register- or output-tiled SIMD matrix multiplication, vectorized codecs and resident prediction storage while honoring identical protocol and numerical contracts."
+    },
+    {
+      "id": "compiler-framework",
+      "title": "Compiler and framework runtimes",
+      "guided": "Engines built with array tools or compilers. They pair our own code with fast math libraries or whole-program compilers like XLA, IREE, MAX, or Burn.",
+      "expert": "Higher-level array-framework and compiler-backed implementations spanning library dispatch (Julia Enzyme + OpenBLAS, Mojo scalar ops with Modular MAX matmul) and graph compilers (XLA/Reactant, IREE, Burn) alongside project-owned operator, optimizer and contract layers."
+    },
+    {
+      "id": "gpu-kernel",
+      "title": "Direct GPU kernel engines",
+      "guided": "Engines whose GPU kernels are written straight for graphics chips. They control how teams of GPU threads load data and run matrix maths.",
+      "expert": "Low-level GPU implementations authoring explicit device kernels and vendor matrix-product dispatches (HIP/hipBLASLt, Kokkos, Triton, CubeCL) with direct control over launch geometry and memory residency."
+    }
+  ],
+  "engines": {
+    "cpp_hip": {
+      "lineage_group": "gpu-kernel",
+      "derived_from": null,
+      "guided_summary": "C++26 AMD GPU build using HIP. It pairs our own HIP kernels with hipBLASLt BF16 matrix math and saved GPU activations.",
+      "expert_summary": "C++26 AMD GPU engine built on ROCm HIP, pairing project-owned HIP kernels with `hipBLASLt` BF16 matrix products and explicit device activation caching.",
+      "optional_optimizers": [],
+      "source_notes": [
+        "GPU-only route (`rocm_hip` on `gfx1151`); no CPU execution route (`spec/cpp-package-layout.json`, [what is verified](limitations.html))."
+      ]
+    },
+    "cpp_kokkos": {
+      "lineage_group": "gpu-kernel",
+      "derived_from": null,
+      "guided_summary": "C++23 AMD GPU build using Kokkos 5.3.1. Kokkos lets the same parallel loops run on AMD ROCm GPUs and other chips.",
+      "expert_summary": "C++23 GPU engine authored over Kokkos 5.3.1 parallel execution spaces (`kokkos_hip`, `project_owned_kokkos`) targeting AMD ROCm GPUs.",
+      "optional_optimizers": [],
+      "source_notes": [
+        "GPU-only route (`kokkos_hip` on `gfx1151`); no CPU execution route (`spec/cpp-package-layout.json`, [what is verified](limitations.html))."
+      ]
+    },
+    "dotnet_educational": {
+      "lineage_group": "educational",
+      "derived_from": null,
+      "guided_summary": "Clear C# and .NET 11 CPU build that runs each step in plain order. It also includes both optional Muon optimizers.",
+      "expert_summary": "Readable C#/.NET 11 scalar CPU implementation (`cpu_scalar`, `project_owned_scalar`) that also implements both optional Muon hybrid optimizer variants under OPT-STATE-001.",
+      "optional_optimizers": [
+        "muon_hybrid32",
+        "muon_hybrid_blockwise8bit"
+      ],
+      "source_notes": [
+        "Also runs the two extra Muon modes (`muon_hybrid32` and `muon_hybrid_blockwise8bit`) from `spec/decisions/OPT-STATE-001.json`."
+      ]
+    },
+    "dotnet_optimized": {
+      "lineage_group": "optimized-native",
+      "derived_from": "dotnet_educational",
+      "guided_summary": "Fast C# and .NET 11 CPU build. It uses cache-blocked FP32 FMA GEMM, tiled SIMD math, fast BF16 and 8-bit codecs, and resident prediction storage.",
+      "expert_summary": "Optimized C#/.NET 11 CPU engine (`cpu_simd`, `project_owned_simd`) with cache-blocked FP32 FMA forward/input-gradient/weight-gradient GEMM (`batch >= 8`), register-tiled small-batch SIMD, vectorized BF16/q8 codecs and resident prediction storage.",
+      "optional_optimizers": [],
+      "source_notes": [
+        "Keeps optimized SIMD math independent from `dotnet_educational` under `ARCH-001` and exposes `PreparePrediction`/`PredictInto` workspace reuse (`src/dotnet/Kamerton.Optimized/README.md`)."
+      ]
+    },
+    "julia": {
+      "lineage_group": "compiler-framework",
+      "derived_from": null,
+      "guided_summary": "One Julia 1.13.4 engine runs the same network three ways. It uses Julia Enzyme + OpenBLAS on the CPU, or Julia Reactant on the CPU or an AMD GPU. A GPU request never falls back to the CPU.",
+      "expert_summary": "The Julia 1.13.4 launcher runs the shared network through Julia Enzyme + OpenBLAS (`cpu_blas`, CPU) or Julia Reactant (`reactant_xla`, CPU or AMD GPU, via XLA). It refuses an unavailable GPU rather than dispatching to the host.",
+      "optional_optimizers": [],
+      "source_notes": [
+        "Julia Reactant on the CPU supports FP32 AdamW moments and refuses a layout that requires blockwise-q8 moments. See the three routes in `spec/julia-package-layout.json`, their setup in `src/julia/Kamerton/README.md`, and [what is verified](limitations.html)."
+      ]
+    },
+    "mojo": {
+      "lineage_group": "compiler-framework",
+      "derived_from": null,
+      "guided_summary": "Mojo 1.2.0 build for a CPU or AMD GPU. It pairs strict FP32 scalar helpers with Modular MAX 26.7.0 matrix multiply.",
+      "expert_summary": "Mojo 1.2.0 implementation pairing Modular MAX 26.7.0 `linalg.matmul` kernels (`cpu_scalar` and `gpu_max`) with strict IEEE binary32 scalar helpers and ordered reductions.",
+      "optional_optimizers": [],
+      "source_notes": [
+        "Preview build. The GPU path keeps `use_tf32=True` so Modular MAX 26.7.0 builds on `gfx1151` (`src/mojo/README.md`). Unpacked CPU tensors use 8-byte slots ([what is verified](limitations.html))."
+      ]
+    },
+    "python_iree": {
+      "lineage_group": "compiler-framework",
+      "derived_from": "python_jax",
+      "guided_summary": "Python build compiled with IREE 3.14.0 from python_jax exports. It turns the model into standalone programs for a CPU or AMD GPU.",
+      "expert_summary": "Python implementation compiling deterministic StableHLO MLIR modules exported from `python_jax` through IREE 3.14.0 for `llvm_cpu` (`iree_local_task`) and `rocm_hip` (`iree_hip`) runtime targets.",
+      "optional_optimizers": [],
+      "source_notes": [
+        "Runs `python_jax` StableHLO exports on LLVM CPU and ROCm HIP routes (`spec/python-package-layout.json`, `src/python/iree/README.md`)."
+      ]
+    },
+    "python_jax": {
+      "lineage_group": "compiler-framework",
+      "derived_from": null,
+      "guided_summary": "Python build using JAX and XLA on a CPU or AMD GPU. It uses JAX automatic gradients and saved-tuning replay.",
+      "expert_summary": "Python/JAX implementation supporting `cpu_jax` and `gpu_jax` routes with compiled `jax.grad` differentiation, operator precision boundaries, and explicit saved-tuning replay.",
+      "optional_optimizers": [],
+      "source_notes": [
+        "GPU replay keeps `KAMERTON_TUNING_PHASE=tuning` separate from `replay` under `KAMERTON_TUNING_STORE` ([replay](replay.html), `benchmarks/tuning-choice-roots.json`)."
+      ]
+    },
+    "python_triton": {
+      "lineage_group": "gpu-kernel",
+      "derived_from": null,
+      "guided_summary": "Python AMD GPU build using Triton over ROCm. It runs our own custom GPU kernels straight on the chip.",
+      "expert_summary": "Python GPU engine driving project-owned Triton kernels (`gpu_triton`, `project_owned_triton`) over AMD ROCm.",
+      "optional_optimizers": [],
+      "source_notes": [
+        "GPU-only route (`gpu_triton`); no CPU execution route (`spec/python-package-layout.json`, [what is verified](limitations.html))."
+      ]
+    },
+    "rust_burn": {
+      "lineage_group": "compiler-framework",
+      "derived_from": null,
+      "guided_summary": "Rust build using Burn on a CPU or AMD GPU. It checks autodiff independently. On the GPU, it is built without Burn's kernel autotuning.",
+      "expert_summary": "Rust implementation built on Burn (`burn_flex` CPU and `burn_rocm` GPU) with independently checked autodiff, built without Burn's CubeCL kernel autotuning.",
+      "optional_optimizers": [],
+      "source_notes": [
+        "Provides CPU (`burn_flex`) and ROCm GPU (`burn_rocm`) routes (`benchmarks/route-names.json`, `src/rust/burn/README.md`)."
+      ]
+    },
+    "rust_cubecl": {
+      "lineage_group": "gpu-kernel",
+      "derived_from": null,
+      "guided_summary": "Rust AMD GPU build using CubeCL. It runs custom GPU kernels straight on the chip through AMD HIP.",
+      "expert_summary": "Rust GPU engine authoring project-owned CubeCL compute kernels (`cubecl_hip`, `project_owned_cubecl`) over AMD HIP.",
+      "optional_optimizers": [],
+      "source_notes": [
+        "Runs only on GPU (`cubecl_hip`) (`benchmarks/route-names.json`, [what is verified](limitations.html))."
+      ]
+    },
+    "rust_educational": {
+      "lineage_group": "educational",
+      "derived_from": null,
+      "guided_summary": "Clear Rust CPU build that keeps every step easy to read. It also builds to WebAssembly for Node and Chromium tests.",
+      "expert_summary": "Readable Rust scalar CPU implementation (`cpu_scalar`, `project_owned_scalar`) also compiled and checked against Node and Chromium WebAssembly tests.",
+      "optional_optimizers": [],
+      "source_notes": [
+        "Plain CPU scalar build (`src/rust/educational/README.md`). Node and Chromium WebAssembly checks live in `spec/quality-gates.json` (`src/rust/wasm/Cargo.toml`)."
+      ]
+    },
+    "rust_optimized": {
+      "lineage_group": "optimized-native",
+      "derived_from": "rust_educational",
+      "guided_summary": "Fast Rust CPU build using SIMD lanes and tiled matrix multiply. It reuses prediction memory and also runs WebAssembly checks.",
+      "expert_summary": "Optimized Rust CPU engine (`cpu_native`, `project_owned_portable`) with portable SIMD output lanes, output-tiled matrix multiplication without implicit operand packing, resident prediction storage and WebAssembly checks.",
+      "optional_optimizers": [],
+      "source_notes": [
+        "Fast SIMD CPU build that reuses `ResidentPredictionOwner` space (`src/rust/optimized/README.md`). WebAssembly checks live in `spec/quality-gates.json`."
+      ]
+    }
+  }
+}

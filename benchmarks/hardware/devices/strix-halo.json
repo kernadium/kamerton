@@ -1,0 +1,209 @@
+{
+  "architecture": {
+    "family": "RDNA 3.5",
+    "pci_ids": {
+      "device": "0x1586",
+      "measurement": "M3",
+      "vendor": "0x1002"
+    },
+    "target": "gfx1151",
+    "target_scheme": "hip_gcn_arch_name",
+    "wave_widths": [
+      32,
+      64
+    ],
+    "wave_widths_source": "S1"
+  },
+  "id": "strix-halo",
+  "instructions": {
+    "bf16": {
+      "matrix": {
+        "entries": [
+          {
+            "accumulate": "fp32",
+            "input_types": [
+              "bf16",
+              "bf16"
+            ],
+            "isa_extension": "rdna3.5",
+            "names": [
+              "V_WMMA_F32_16X16X16_BF16"
+            ],
+            "output": "fp32",
+            "tile": [
+              16,
+              16,
+              16
+            ]
+          }
+        ],
+        "source": "S1",
+        "status": "native"
+      }
+    },
+    "fp8_e4m3fn": {
+      "matrix": {
+        "status": "unknown"
+      }
+    },
+    "fp8_e5m2": {
+      "matrix": {
+        "status": "unknown"
+      }
+    }
+  },
+  "kind": "apu",
+  "measurements": {
+    "M1": {
+      "artifact_sha256": null,
+      "command": "lsmem --bytes --summary=only",
+      "date": "2026-11-04",
+      "method": "Read on our machine: lsmem reports 128 GiB of online memory, 64 blocks of 2 GiB"
+    },
+    "M2": {
+      "artifact_sha256": null,
+      "command": "cat /sys/module/ttm/parameters/pages_limit /sys/class/drm/card[0-9]/device/mem_info_gtt_total /sys/class/drm/card[0-9]/device/mem_info_vram_total",
+      "date": "2026-11-03",
+      "method": "Read on our machine: kernel TTM pages_limit, driver GTT total, and VRAM carveout"
+    },
+    "M3": {
+      "artifact_sha256": null,
+      "command": "cat /sys/class/drm/card[0-9]/device/vendor /sys/class/drm/card[0-9]/device/device",
+      "date": "2026-12-03",
+      "method": "Read on our machine: PCI vendor 0x1002 and device 0x1586 for the integrated Radeon 8060S Graphics"
+    }
+  },
+  "memory": {
+    "advertised_bytes": {
+      "kind": "measured",
+      "measurement": "M1",
+      "value": 137438953472
+    },
+    "bandwidth_bytes_per_second": {
+      "measured": [],
+      "published": {
+        "formula": "(256 / 8) bytes per transfer * 8000 million transfers/s = 256,000,000,000 B/s (256 GB/s)",
+        "kind": "derived",
+        "note": "Derived from AMD's published 256-bit LPDDR5x bus width and LPDDR5x-8000 transfer rate on both the PRO 395 and 395 product pages.",
+        "sources": [
+          "S_AMD_PRO_395",
+          "S_AMD_395"
+        ],
+        "value": 256000000000
+      }
+    },
+    "note": "LPDDR5X, shared by the CPU and the GPU",
+    "pools": {
+      "gtt_limit_bytes": {
+        "kind": "measured",
+        "measurement": "M2",
+        "value": 67140456448
+      },
+      "page_bytes": {
+        "kind": "measured",
+        "measurement": "M2",
+        "value": 4096
+      },
+      "pages_limit": {
+        "kind": "measured",
+        "measurement": "M2",
+        "value": 16391713
+      },
+      "vram_carveout_bytes": {
+        "kind": "measured",
+        "measurement": "M2",
+        "value": 536870912
+      }
+    },
+    "technology": "LPDDR5X",
+    "topology": "unified_shared",
+    "usable_bytes": {
+      "basis": "gpu_gtt_limit",
+      "kind": "measured",
+      "measurement": "M2",
+      "note": "GPU uses system memory through Linux GTT; budget is the kernel TTM page limit matching driver GTT total",
+      "value": 67140456448
+    }
+  },
+  "name": "AMD Ryzen AI Max+ PRO 395 (Strix Halo)",
+  "peaks_mops_per_second": {
+    "bf16": {
+      "matrix": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "unspecified",
+          "measured": [],
+          "published": {
+            "kind": "not_published",
+            "note": "Neither the AMD Ryzen AI Max+ PRO 395 nor 395 product page publishes a BF16 arithmetic peak; FP16 is never substituted for BF16.",
+            "value": null
+          },
+          "sparsity": "dense"
+        }
+      ]
+    },
+    "fp16": {
+      "matrix": [
+        {
+          "accumulate": null,
+          "clock_basis": "unspecified",
+          "measured": [],
+          "published": {
+            "kind": "published",
+            "note": "these two AMD pages give no BF16 figure; the Ryzen AI Max+ 395 page (identical Radeon 8060S Graphics, 40 cores, 2900 MHz, used because the PRO 395 page omits the FP16 line) gives an FP16 figure without stating accumulation type, clock basis, or sparsity",
+            "source": "S_AMD_395",
+            "value": 60000000
+          },
+          "sparsity": "unspecified"
+        }
+      ]
+    },
+    "fp32": {
+      "vector": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "unspecified",
+          "measured": [],
+          "published": {
+            "kind": "not_published",
+            "note": "No arithmetic peak is recorded until a verified vendor source or measured probe receipt is attached",
+            "value": null
+          },
+          "sparsity": "dense"
+        }
+      ]
+    }
+  },
+  "schema": "kamerton.hardware-device/v1",
+  "short": "Strix Halo",
+  "sources": {
+    "S1": {
+      "location": "Wave32 and wave64 WMMA 16x16x16 BF16->FP32 (v_wmma_f32_16x16x16_bf16)",
+      "retrieved": "2026-10-04",
+      "title": "AMD GPUOpen: WMMA on RDNA 3",
+      "url": "https://gpuopen.com/learn/wmma_on_rdna3/"
+    },
+    "S_AMD_395": {
+      "archive_captured": "2026-12-02T18:22:13Z",
+      "archive_url": "https://web.archive.org/web/20261202182213/https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html",
+      "location": "FP16 AI Compute: Up to 60 TFLOPS; System Memory Type: 256-bit LPDDR5x; Max Memory Speed: LPDDR5x-8000; Radeon 8060S Graphics (40 cores, 2900 MHz)",
+      "retrieved": "2026-12-03",
+      "sha256_decompressed": "699712e10991f5e57798fb9dea2e83fa2a9b24d607b12a512bf99546f7c22fd2",
+      "sha256_raw": "8c7d80013019f0f061860c79d481ae139b98c723251ca90269b62fd0d7eda008",
+      "title": "AMD Ryzen™ AI Max+ 395",
+      "url": "https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html"
+    },
+    "S_AMD_PRO_395": {
+      "archive_captured": "2026-08-19T01:17:47Z",
+      "archive_url": "https://web.archive.org/web/20260819011747/https://www.amd.com/en/products/processors/laptop/ryzen-pro/ai-max-pro-300-series/amd-ryzen-ai-max-plus-pro-395.html",
+      "location": "System Memory Type: 256-bit LPDDR5x; Max Memory Speed: LPDDR5x-8000; Radeon 8060S Graphics (40 cores, 2900 MHz); no FP16 AI Compute line",
+      "retrieved": "2026-12-03",
+      "sha256_decompressed": "9ee2c9a0f6139d7b7dbe079ba9a0c4e2146cc794a907c29661f85165c5854991",
+      "sha256_raw": "6b78a5a25ef8e4287e574a16d29e40b5ec8c697545defb6ff413ec9e425a1496",
+      "title": "AMD Ryzen™ AI Max+ PRO 395",
+      "url": "https://www.amd.com/en/products/processors/laptop/ryzen-pro/ai-max-pro-300-series/amd-ryzen-ai-max-plus-pro-395.html"
+    }
+  },
+  "tag": "Our test machine",
+  "vendor": "AMD"
+}

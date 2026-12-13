@@ -1,0 +1,465 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kernadium.dev/kamerton/schemas/v1/event.schema.json",
+  "title": "Kamerton disposable benchmark event family",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/queueRevised"
+    },
+    {
+      "$ref": "#/$defs/cellCompleted"
+    },
+    {
+      "$ref": "#/$defs/attemptTerminal"
+    },
+    {
+      "$ref": "#/$defs/readinessObserved"
+    },
+    {
+      "$ref": "#/$defs/runningAttempt"
+    }
+  ],
+  "$defs": {
+    "queueRevised": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "kind",
+        "sequence",
+        "authoritative",
+        "queue_id",
+        "revision"
+      ],
+      "properties": {
+        "schema": {
+          "const": "kamerton.benchmark-event/v1"
+        },
+        "kind": {
+          "const": "queue_revised"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "authoritative": {
+          "const": false
+        },
+        "queue_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "cellCompleted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "kind",
+        "sequence",
+        "authoritative",
+        "job_id",
+        "cell_id",
+        "bundle"
+      ],
+      "properties": {
+        "schema": {
+          "const": "kamerton.benchmark-event/v1"
+        },
+        "kind": {
+          "const": "cell_completed"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "authoritative": {
+          "const": false
+        },
+        "job_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "cell_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "bundle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      }
+    },
+    "attemptTerminal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "kind",
+        "sequence",
+        "authoritative",
+        "attempt_id",
+        "job_id",
+        "disposition"
+      ],
+      "properties": {
+        "schema": {
+          "const": "kamerton.benchmark-event/v1"
+        },
+        "kind": {
+          "const": "attempt_terminal"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "authoritative": {
+          "const": false
+        },
+        "attempt_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "job_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "disposition": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "timed_out",
+            "cancelled",
+            "superseded"
+          ]
+        }
+      }
+    },
+    "readinessObserved": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "kind",
+        "sequence",
+        "authoritative",
+        "readiness"
+      ],
+      "properties": {
+        "schema": {
+          "const": "kamerton.benchmark-event/v1"
+        },
+        "kind": {
+          "const": "readiness_observed"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "authoritative": {
+          "const": false
+        },
+        "readiness": {
+          "$ref": "#/$defs/readiness"
+        }
+      }
+    },
+    "runningAttempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "kind",
+        "sequence",
+        "authoritative",
+        "attempt_id",
+        "job_id",
+        "cell_id",
+        "cancel_requested",
+        "runner_active",
+        "execution_state"
+      ],
+      "properties": {
+        "schema": {
+          "const": "kamerton.benchmark-event/v1"
+        },
+        "kind": {
+          "const": "running_attempt"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "authoritative": {
+          "const": false
+        },
+        "attempt_id": {
+          "type": "string"
+        },
+        "job_id": {
+          "type": "string"
+        },
+        "cell_id": {
+          "type": "string"
+        },
+        "cancel_requested": {
+          "type": "boolean"
+        },
+        "runner_active": {
+          "type": "boolean"
+        },
+        "execution_state": {
+          "enum": ["running", "interrupted"]
+        }
+      }
+    },
+    "readiness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "benchmark_fitness_claim",
+        "development_execution_allowed",
+        "logical_cpu_count",
+        "observations",
+        "orchestration_only",
+        "predicate_status",
+        "publication_eligible",
+        "resource_expectation_status",
+        "run_mode",
+        "schema",
+        "warnings"
+      ],
+      "properties": {
+        "benchmark_fitness_claim": {
+          "const": "none"
+        },
+        "development_execution_allowed": {
+          "const": true
+        },
+        "logical_cpu_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "orchestration_only": {
+          "const": true
+        },
+        "predicate_status": {
+          "const": "development_observation_using_recorded_candidates"
+        },
+        "publication_eligible": {
+          "const": false
+        },
+        "resource_expectation_status": {
+          "$ref": "#/$defs/resourceStatus"
+        },
+        "run_mode": {
+          "const": "development"
+        },
+        "schema": {
+          "const": "kamerton.benchmark-readiness/v1"
+        },
+        "observations": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "competing_client_names",
+            "load",
+            "mains",
+            "memory",
+            "temperature"
+          ],
+          "properties": {
+            "competing_client_names": {
+              "type": "array",
+              "maxItems": 4,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "load": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "load_average_1m_milli",
+                "status"
+              ],
+              "properties": {
+                "load_average_1m_milli": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "status": {
+                  "enum": [
+                    "observed",
+                    "unassessable"
+                  ]
+                }
+              }
+            },
+            "mains": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "exact_mains_count",
+                "online_exact_mains_count",
+                "status"
+              ],
+              "properties": {
+                "exact_mains_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "online_exact_mains_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "status": {
+                  "enum": [
+                    "online",
+                    "offline",
+                    "unassessable"
+                  ]
+                }
+              }
+            },
+            "memory": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "estimated_memory_bytes",
+                "expectation_status",
+                "mem_available_bytes",
+                "status"
+              ],
+              "properties": {
+                "estimated_memory_bytes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "expectation_status": {
+                  "$ref": "#/$defs/resourceStatus"
+                },
+                "mem_available_bytes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "status": {
+                  "enum": [
+                    "sufficient",
+                    "insufficient",
+                    "unassessable"
+                  ]
+                }
+              }
+            },
+            "temperature": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "maximum_millicelsius",
+                "status",
+                "zone_count"
+              ],
+              "properties": {
+                "maximum_millicelsius": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": -100000,
+                  "maximum": 250000
+                },
+                "status": {
+                  "enum": [
+                    "observed",
+                    "unassessable"
+                  ]
+                },
+                "zone_count": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/warning"
+          }
+        }
+      }
+    },
+    "resourceStatus": {
+      "const": "not_authenticated_development_plan_hint_diagnostic_only"
+    },
+    "warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "applicability",
+        "category",
+        "effect",
+        "observed",
+        "severity",
+        "source",
+        "threshold"
+      ],
+      "properties": {
+        "applicability": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effect": {
+          "const": "development_warning_only"
+        },
+        "observed": {
+          "type": "string",
+          "minLength": 1
+        },
+        "severity": {
+          "enum": [
+            "information",
+            "warning"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "threshold": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

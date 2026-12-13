@@ -1,0 +1,56 @@
+<!-- page: {"title": "Why training needs a loss", "summary": "Why signed errors cancel when summed, why training needs one positive loss score, and how its slope sends signed errors back through the network."} -->
+<h2 id="signed-errors-cancel">Why raw errors cancel out</h2>
+<div data-level="simple">
+<p>Suppose you set two room heaters to keep two rooms warm. One room is too hot by one degree. The other room is too cold by one degree. Both rooms are wrong.</p>
+<p>Now try adding those two misses together. Plus {{fact:concept.loss.toy_err_0|f1}} and {{fact:concept.loss.toy_err_1|f1}} add up to {{fact:concept.loss.toy_err_sum|f1}}. The total looks perfect, even though both rooms missed their mark.</p>
+<p>A neural network has the same problem. Its raw miss is a list of signed numbers, one for each output. Positive means too high, and negative means too low. Adding that list lets opposite misses hide each other.</p>
+<p>For example, aim for [{{fact:concept.loss.toy_target_0|f1}}, {{fact:concept.loss.toy_target_1|f1}}] and guess [{{fact:concept.loss.toy_pred_0|f1}}, {{fact:concept.loss.toy_pred_1|f1}}]. The signed errors are [{{fact:concept.loss.toy_err_0|f1}}, {{fact:concept.loss.toy_err_1|f1}}]. Their sum is {{fact:concept.loss.toy_err_sum|f1}}, so a raw sum gives the network no reason to fix either guess.</p>
+</div>
+<div data-level="expert">
+<p>For a batch of outputs <span class="tex">p \in \mathbb{R}^{B \times O}</span> and targets <span class="tex">t \in \mathbb{R}^{B \times O}</span>, the raw error <span class="tex">e = p - t</span> is a signed tensor of shape <span class="tex">[B, O]</span>, not a scalar objective. Reducing <span class="tex">e</span> directly by summation lets opposite signs cancel: with <span class="tex">t</span> = ({{fact:concept.loss.toy_target_0|f1}}, {{fact:concept.loss.toy_target_1|f1}}) and <span class="tex">p</span> = ({{fact:concept.loss.toy_pred_0|f1}}, {{fact:concept.loss.toy_pred_1|f1}}), the error vector is ({{fact:concept.loss.toy_err_0|f1}}, {{fact:concept.loss.toy_err_1|f1}}) and <span class="tex">\sum_o e_o</span> = {{fact:concept.loss.toy_err_sum|f1}} even though every output is wrong.</p>
+<p>Reverse-mode automatic differentiation computes vector-Jacobian products for any output seed, not only a scalar root; choosing a vector seed directly (for example seeding with <span class="tex">e</span>, which yields the gradient of <span class="tex">\tfrac{1}{2}\|e\|_2^2</span>) already amounts to choosing a loss. Picking one descent direction and ranking two parameter states requires one scalar objective that defines how a gain on one output weighs against a slip on another.</p>
+</div>
+
+<figure class="figure">
+<div class="figure-stage" data-figure="concept-loss-cancel"></div>
+<figcaption><strong>Error versus squared loss.</strong> Drag the two error sliders to see when a raw sum hides misses, while the squared loss stays above zero and keeps a clear slope for each output.</figcaption>
+<noscript><p>With errors +{{fact:concept.loss.toy_err_0|f1}} and {{fact:concept.loss.toy_err_1|f1}}, the raw sum is {{fact:concept.loss.toy_err_sum|f1}}, while the mean squared loss is {{fact:concept.loss.toy_mse|f1}} and its output gradients are [+{{fact:concept.loss.toy_grad_0|f1}}, {{fact:concept.loss.toy_grad_1|f1}}].</p></noscript>
+</figure>
+
+<h2 id="one-score">One score that defines what counts as better</h2>
+<div data-level="simple">
+<p>Training needs one score, called the <strong>loss</strong>, to judge how close the guesses are overall. The loss gets smaller whenever every output moves closer to the truth. It can also shrink when one output gains more than another loses, because the loss defines what counts as better overall.</p>
+<p>Squaring each error turns every miss positive. A miss of {{fact:concept.loss.toy_err_0|f1}} squares to {{fact:concept.loss.toy_sq_0|f1}}. A miss of {{fact:concept.loss.toy_err_1|f1}} also squares to {{fact:concept.loss.toy_sq_1|f1}}. Now opposite signs cannot cancel, and their average gives a loss of {{fact:concept.loss.toy_mse|f1}}.</p>
+<p>Suppose the misses move to [{{fact:concept.loss.toy_trade_err_0|f1}}, {{fact:concept.loss.toy_trade_err_1|f1}}]. Output two gets worse, yet the loss still drops to {{fact:concept.loss.toy_trade_mse|f2}} because output one gained more. Still, the only way to reach a loss of zero is to get every output exact.</p>
+<p>You can see the same score on our tiny film story from <a href="training-step.html#loss">One training step</a>. Across {{fact:story.rows}} evenings and {{fact:story.model.output_width}} outputs ({{fact:story.score_count}} scores in all), the untrained network starts with a mean squared error loss of {{fact:story.train.run.fp32.loss|f3}}.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">L(p, t) = \frac{1}{B\,O} \sum_{b=1}^{B} \sum_{o=1}^{O} (p_{bo} - t_{bo})^2</div>
+<p>In plain words: find each gap between guess and truth. Square each gap so it is not negative. Then average all of them.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>A loss function maps the full batch of predictions and targets to one nonnegative scalar that defines the overall ranking of parameter states. It decreases whenever every entry moves closer to its target, can also decrease when one entry improves more than another worsens, and reaches zero only at exact agreement. For regression in <a href="decisions.html#graph-001">GRAPH-001</a>, <code>mean_squared_error</code> averages the squared difference over all <span class="tex">B \cdot O</span> entries:</p>
+<div class="tex-display">L(p, t) = \frac{1}{B\,O} \sum_{b=1}^{B} \sum_{o=1}^{O} (p_{bo} - t_{bo})^2</div>
+<p>On the toy pair above, each squared error is {{fact:concept.loss.toy_sq_0|f1}} and {{fact:concept.loss.toy_sq_1|f1}}, giving <span class="tex">L</span> = {{fact:concept.loss.toy_mse|f1}}. Shifting the errors to ({{fact:concept.loss.toy_trade_err_0|f1}}, {{fact:concept.loss.toy_trade_err_1|f1}}) lowers <span class="tex">L</span> to {{fact:concept.loss.toy_trade_mse|f2}} even though output two worsened, while <span class="tex">L = 0</span> requires exact match on every entry. On the reference teaching run (<a href="training-step.html#loss">One training step</a>, <span class="tex">B = {{fact:story.rows}}</span>, <span class="tex">O = {{fact:story.model.output_width}}</span>, <span class="tex">B\,O = {{fact:story.score_count}}</span>), the initial FP32 loss is {{fact:story.train.run.fp32.loss|f7}}.</p>
+</div>
+
+<h2 id="slope-recovers-error">How the loss sends signed error backwards</h2>
+<div data-level="simple">
+<p>Squaring erased the plus and minus signs to make one score. So how does the network still know whether each output was too high or too low?</p>
+<p>Picture standing inside a smooth bowl. The bottom of the bowl sits at zero error. If you stand on the right side (too high), the floor tilts up to the right. If you stand on the left side (too low), the floor tilts down to the right.</p>
+<p>That tilt is the <strong>slope</strong> (the gradient) of the loss. For squared error, the slope brings the signed error straight back. Output one gets a positive slope of {{fact:concept.loss.toy_grad_0|f1}}, telling weights to push it down. Output two gets a negative slope of {{fact:concept.loss.toy_grad_1|f1}}, telling weights to push it up.</p>
+<p>That list of slopes is the starting signal for the backward pass. Every earlier weight receives its share of that push through the chain rule. On our film story, both guesses were too low, so the output bias receives negative gradients [{{fact:story.train.grad.output_projection.bias.0|f3}}, {{fact:story.train.grad.output_projection.bias.1|f3}}].</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">\frac{\partial L}{\partial p_{bo}} = \frac{2\,(p_{bo} - t_{bo})}{B\,O}</div>
+<p>In plain words: take twice each output's signed miss. Then divide by the total count of scores in the batch.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>Differentiating <span class="tex">L</span> with respect to the head output <span class="tex">p</span> restores both the sign and the magnitude of every entry's error:</p>
+<div class="tex-display">\frac{\partial L}{\partial p_{bo}} = \frac{2\,(p_{bo} - t_{bo})}{B\,O}</div>
+<p>In <a href="decisions.html#graph-001">GRAPH-001</a>, backward composition seeds the scalar loss with <span class="tex">\partial L / \partial L = 1</span> and produces the exact <span class="tex">[B, O]</span> tensor <code>prediction_gradient</code>. For the toy pair (<span class="tex">B = 1, O = 2</span>), that returns (+{{fact:concept.loss.toy_grad_0|f1}}, {{fact:concept.loss.toy_grad_1|f1}}): the exact signed errors, ready to flow back through the output head. On the film story, both outputs sit below target, producing the negative output-bias gradient ({{fact:story.train.grad.output_projection.bias.0|f7}}, {{fact:story.train.grad.output_projection.bias.1|f7}}).</p>
+<p>Next: <a href="two-losses.html">Why two losses, and how they differ</a> explains why Kamerton pairs mean squared error with softmax cross-entropy.</p>
+</div>
+<aside class="callout" data-kind="tip"><p><strong>Next step.</strong> Read <a href="two-losses.html">Why two losses, and how they differ</a> to see why picking a class needs a different loss than predicting numbers.</p></aside>

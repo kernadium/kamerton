@@ -1,0 +1,91 @@
+{
+  "architecture": {
+    "family": "RTX Blackwell",
+    "target": null
+  },
+  "id": "geforce-rtx-5090",
+  "instructions": {
+    "bf16": {
+      "matrix": {
+        "status": "unknown"
+      }
+    },
+    "fp8_e4m3fn": {
+      "matrix": {
+        "status": "unknown"
+      }
+    }
+  },
+  "kind": "gpu",
+  "measurements": {},
+  "memory": {
+    "advertised_bytes": {
+      "kind": "published",
+      "source": "S1",
+      "value": 34359738368
+    },
+    "bandwidth_bytes_per_second": {
+      "measured": [],
+      "published": {
+        "kind": "published",
+        "source": "S1",
+        "value": 1792000000000
+      }
+    },
+    "note": "GDDR7 on a 512-bit bus",
+    "technology": "GDDR7",
+    "topology": "discrete_vram",
+    "usable_bytes": {
+      "basis": "as_sold",
+      "kind": "published",
+      "source": "S1",
+      "value": 34359738368
+    }
+  },
+  "name": "NVIDIA GeForce RTX 5090",
+  "peaks_mops_per_second": {
+    "bf16": {
+      "matrix": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "boost",
+          "measured": [],
+          "published": {
+            "kind": "published",
+            "source": "S1",
+            "value": 209500000
+          },
+          "sparsity": "dense"
+        }
+      ]
+    },
+    "fp32": {
+      "vector": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "boost",
+          "measured": [],
+          "published": {
+            "kind": "published",
+            "source": "S1",
+            "value": 104800000
+          },
+          "sparsity": "dense"
+        }
+      ]
+    }
+  },
+  "schema": "kamerton.hardware-device/v1",
+  "short": "RTX 5090",
+  "sources": {
+    "S1": {
+      "location": "Table 3: 32 GB GDDR7 512-bit, 1792 GB/sec, BF16 Tensor FP32 acc 209.5 TFLOPS dense, FP32 104.8 TFLOPS",
+      "retrieved": "2026-11-04",
+      "title": "NVIDIA RTX Blackwell GPU Architecture",
+      "url": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf",
+      "version": "1.1"
+    }
+  },
+  "tag": "Consumer card",
+  "vendor": "NVIDIA"
+}

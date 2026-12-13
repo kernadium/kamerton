@@ -1,0 +1,6 @@
+include("diagnostic_formula_test_support.jl")
+include("diagnostic_behavior_tests.jl")
+include("reset/completed_reset_test_support.jl")
+include("reset/completed_reset_fixture_support.jl")
+include("reset/completed_reset_event_tests.jl")
+include("reset/completed_reset_state_tests.jl")

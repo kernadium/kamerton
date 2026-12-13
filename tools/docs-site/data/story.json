@@ -1,0 +1,73 @@
+{
+ "schema": "kamerton.docs-explainer-story/v1",
+ "title": "Should I watch a film tonight?",
+ "status": "fictional illustrative training examples, not observed real data",
+ "about": {
+  "purpose": "The everyday question the teaching pages and films use, so a reader can relate the numbers to something. The reference implementation's teaching run (data/reference-examples.json) feeds these two evenings through the tiny network: input 2, model 2, intermediate 2, one block, output 2 with bias, batch 2, mean squared error. The documentation build checks that the inputs and targets below equal the recorded run's.",
+  "batch": "The two evenings are the batch: one evening per row (lane).",
+  "inputs": "Two input features per evening, each scaled to 0..1. They are inputs, not learned neurons.",
+  "outputs": "Two regression targets per evening, on a 0..1 scale. The network's outputs are estimates of these scores: a linear head trained with mean squared error is not bounded or calibrated, so an output can start outside 0..1, and it is never a probability. The network is not a yes-or-no recommender; a person decides from the scores.",
+  "scope": "One toy training step on 26 numbers shows the mechanics of learning, not useful taste prediction, and an update does not guarantee improvement for every example or output.",
+  "interaction": "Usually, the more tired I am, the sleepier I feel after a film. Evening 2 breaks that: a brilliant film keeps me awake. The effect of tiredness depends on the film, an interaction. A straight-line rule gives tiredness the same effect whatever the film, so across many evenings it cannot capture this; that is what the hidden neurons are for. One training step on two evenings cannot learn it.",
+  "approved": "Fictional example values chosen to show an interaction."
+ },
+ "features": [
+  {
+   "key": "rating",
+   "name": "film rating",
+   "short": "rating",
+   "scale": "the film's rating out of 10, divided by 10 (0 to 1)",
+   "example": "a film-rating website (IMDb, for example)"
+  },
+  {
+   "key": "tiredness",
+   "name": "tiredness",
+   "short": "tiredness",
+   "scale": "how tired I am, from 0 (wide awake) to 1 (exhausted)"
+  }
+ ],
+ "outputs": [
+  {
+   "key": "enjoyment",
+   "name": "enjoyment score",
+   "short": "enjoyment",
+   "scale": "how much I enjoyed the film, from 0 to 1",
+   "kind": "regression target"
+  },
+  {
+   "key": "sleepiness",
+   "name": "sleepiness score after watching",
+   "short": "sleepiness",
+   "scale": "how sleepy I felt after the film, from 0 to 1",
+   "kind": "regression target"
+  }
+ ],
+ "evenings": [
+  {
+   "name": "evening 1",
+   "rating_out_of_10": "7",
+   "input": [
+    "0.7",
+    "0.2"
+   ],
+   "target": [
+    "0.8",
+    "0.4"
+   ],
+   "story": "a good film when I am fairly fresh: I enjoyed it, and felt a little sleepy afterwards"
+  },
+  {
+   "name": "evening 2",
+   "rating_out_of_10": "9",
+   "input": [
+    "0.9",
+    "0.8"
+   ],
+   "target": [
+    "0.9",
+    "0.1"
+   ],
+   "story": "a brilliant film when I am quite tired: I enjoyed it even more, and it kept me awake"
+  }
+ ]
+}

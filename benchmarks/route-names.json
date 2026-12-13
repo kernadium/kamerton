@@ -1,0 +1,25 @@
+{
+  "schema": "kamerton.route-names/v1",
+  "family_order": [".NET", "C++", "Julia", "Mojo", "Python", "Rust"],
+  "routes": [
+    {"engine_id": "cpp_hip", "backend_id": "rocm_hip", "family": "C++", "name": "C++ HIP", "device": "GPU"},
+    {"engine_id": "cpp_kokkos", "backend_id": "kokkos_hip", "family": "C++", "name": "C++ Kokkos", "device": "GPU"},
+    {"engine_id": "dotnet_educational", "backend_id": "cpu_scalar", "family": ".NET", "name": ".NET educational", "device": "CPU"},
+    {"engine_id": "dotnet_optimized", "backend_id": "cpu_simd", "family": ".NET", "name": ".NET optimized", "device": "CPU"},
+    {"engine_id": "julia", "backend_id": "cpu_blas", "family": "Julia", "name": "Julia Enzyme + OpenBLAS", "device": "CPU", "execution_mode": "eager"},
+    {"engine_id": "julia", "backend_id": "reactant_xla", "family": "Julia", "name": "Julia Reactant", "device": "CPU", "execution_mode": "compiled"},
+    {"engine_id": "julia", "backend_id": "reactant_xla", "family": "Julia", "name": "Julia Reactant", "device": "GPU", "execution_mode": "compiled"},
+    {"engine_id": "mojo", "backend_id": "cpu_scalar", "family": "Mojo", "name": "Mojo MAX", "device": "CPU"},
+    {"engine_id": "mojo", "backend_id": "gpu_max", "family": "Mojo", "name": "Mojo MAX", "device": "GPU"},
+    {"engine_id": "python_iree", "backend_id": "llvm_cpu", "family": "Python", "name": "Python IREE", "device": "CPU", "execution_mode": "compiled"},
+    {"engine_id": "python_iree", "backend_id": "rocm_hip", "family": "Python", "name": "Python IREE", "device": "GPU", "execution_mode": "compiled"},
+    {"engine_id": "python_jax", "backend_id": "cpu_jax", "family": "Python", "name": "Python JAX", "device": "CPU", "execution_mode": "compiled"},
+    {"engine_id": "python_jax", "backend_id": "gpu_jax", "family": "Python", "name": "Python JAX", "device": "GPU", "execution_mode": "compiled"},
+    {"engine_id": "python_triton", "backend_id": "gpu_triton", "family": "Python", "name": "Python Triton", "device": "GPU"},
+    {"engine_id": "rust_burn", "backend_id": "burn_flex", "family": "Rust", "name": "Rust Burn", "device": "CPU", "execution_mode": "eager"},
+    {"engine_id": "rust_burn", "backend_id": "burn_rocm", "family": "Rust", "name": "Rust Burn", "device": "GPU"},
+    {"engine_id": "rust_cubecl", "backend_id": "cubecl_hip", "family": "Rust", "name": "Rust CubeCL", "device": "GPU"},
+    {"engine_id": "rust_educational", "backend_id": "cpu_scalar", "family": "Rust", "name": "Rust educational", "device": "CPU"},
+    {"engine_id": "rust_optimized", "backend_id": "cpu_native", "family": "Rust", "name": "Rust optimized", "device": "CPU"}
+  ]
+}

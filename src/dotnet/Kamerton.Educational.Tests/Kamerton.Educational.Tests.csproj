@@ -1,0 +1,158 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="../Kamerton.TestSupport/Optimizer/OwnedStateHookTests.cs" />
+    <!-- Shared protocol provenance assertion; source fixtures and engine execution remain independent. -->
+    <Compile Include="../Kamerton.TestSupport/Optimizer/OptimizerSourceConfigurationAssertions.cs" />
+    <!-- Reset-slice digest known answer of the shared Diagnostics primitive; run once, here. -->
+    <Compile Include="../Kamerton.TestSupport/CompletedReset/CompletedResetSliceDigestKat.cs" />
+    <!-- Value-domain tests of the shared completed-reset snapshot checks, run by both engines. -->
+    <Compile Include="../Kamerton.TestSupport/CompletedReset/CompletedResetSnapshotChecksTests.cs" />
+    <Compile Include="../Kamerton.TestSupport/CompletedReset/CompletedResetTestMutations.cs" />
+    <!-- Shared checking-only init publication fixture; invocation remains engine-local. -->
+    <Compile Include="../Kamerton.TestSupport/Initialization/InitializationPublicationAssertions.cs" />
+    <!-- Shared ordinary-init operation tests and their request fixture, written once; each engine supplies its entrypoints. -->
+    <Compile Include="../Kamerton.TestSupport/Initialization/InitializationOperationContext.cs" />
+    <Compile Include="../Kamerton.TestSupport/Initialization/InitializationOperationSuite.cs" />
+    <!-- Shared test-only parameter view under another generation identity; each engine builds its own candidate. -->
+    <Compile Include="../Kamerton.TestSupport/Parameter/NormalSamplerAddressSuite.cs" />
+    <Compile Include="../Kamerton.TestSupport/Parameter/RegeneratedParameterSource.cs" />
+    <Compile Include="../Kamerton.TestSupport/Parameter/TinyParameterInitializationAssertions.cs" />
+    <Compile Include="../Kamerton.TestSupport/Parameter/UnitMultiplierNormalMath.cs" />
+    <!-- Shared fixture acquisition only; graph authentication and execution remain engine-local. -->
+    <Compile Include="../Kamerton.TestSupport/Selftest/GraphSelftestFixture.cs" />
+    <Compile Include="../Kamerton.TestSupport/Selftest/GraphSelftestExecutionSuite.cs" />
+    <!-- Shared checking-only inventory mutation and refusal assertions; engine observations stay local. -->
+    <Compile Include="../Kamerton.TestSupport/Selftest/OptimizerExecutionContractTests.cs" />
+    <Compile Include="../Kamerton.TestSupport/Selftest/OptimizerInventoryAssertions.cs" />
+    <Compile Include="../Kamerton.TestSupport/Selftest/OptimizerSelftestFixture.cs" />
+    <Compile Include="../Kamerton.TestSupport/Selftest/SelftestRuntimeSuite.cs" />
+    <!-- Shared retained PRNG test inputs and assertions; each test invokes its own engine. -->
+    <Compile Include="../Kamerton.TestSupport/Selftest/PrngSelftestAssertions.cs" />
+    <!-- Shared bit-exact moment comparison; each engine test reads both moments from its own engine. -->
+    <Compile Include="../Kamerton.TestSupport/Optimizer/OptimizerMomentAssertions.cs" />
+    <Compile Include="../Kamerton.TestSupport/Optimizer/ExecutionResetAdmissionSuite.cs" />
+    <!-- Shared q8 hard cases and their stored answers, run by both engines; each supplies its codec. -->
+    <Compile Include="../Kamerton.TestSupport/Optimizer/OptimizerQ8HardCaseSuite.cs" />
+    <!-- Shared q8 positive minimum unsigned storage tests; each engine supplies its codec. -->
+    <Compile Include="../Kamerton.TestSupport/Optimizer/OptimizerQ8MomentCodecSuite.cs" />
+    <Compile Include="../Kamerton.TestSupport/Optimizer/OptimizerQ8PositiveMinimumSuite.cs" />
+    <!-- Shared complete optimizer steps against the canonical reference digests; each engine supplies its optimizer. -->
+    <Compile Include="../Kamerton.TestSupport/Optimizer/OptimizerStepKatSuite.cs" />
+    <!-- Shared faults for a cache producer report; each engine test runs its own consumer on the faulted report. -->
+    <Compile Include="../Kamerton.TestSupport/ActivationCache/ActivationCacheReportMutations.cs" />
+    <!-- Shared formula known answers and their frozen snapshots; each engine test supplies its own inspection. -->
+    <Compile Include="../Kamerton.TestSupport/Diagnostic/DiagnosticFormulaKnownAnswers.cs" />
+    <Compile Include="../Kamerton.TestSupport/Diagnostic/DiagnosticFormulaKnownAnswerSnapshots.cs" />
+    <!-- Shared cache tests, written once; each engine test project supplies one adapter over its own fixtures. -->
+    <Compile Include="../Kamerton.TestSupport/ActivationCache/ActivationCacheFailureSuite.cs" />
+    <Compile Include="../Kamerton.TestSupport/ActivationCache/ActivationCacheEngine.cs" />
+    <Compile Include="../Kamerton.TestSupport/ActivationCache/ActivationCacheOperationSuite.cs" />
+    <Compile Include="../Kamerton.TestSupport/ActivationCache/ActivationCacheRiskSuite.cs" />
+    <Compile Include="../Kamerton.TestSupport/Configuration/ConfigurationCodecSuite.cs" />
+    <!-- Shared persisted checkpoint members and their edits; each engine reads its own checkpoint and resumes. -->
+    <Compile Include="../Kamerton.TestSupport/Execution/PersistedExecutionInputs.cs" />
+    <Compile Include="../Kamerton.TestSupport/Execution/ExecutionCheckpointFailureSuite.cs" />
+    <Compile Include="../Kamerton.TestSupport/Execution/ExecutionMatrixData.cs" />
+    <Compile Include="../Kamerton.TestSupport/Execution/ExecutionResumeSuite.cs" />
+    <Compile Include="../Kamerton.TestSupport/Execution/TrainingMatrixSuite.cs" />
+    <!-- Shared initialization output-boundary tests, written once; each engine supplies its initialization call. -->
+    <Compile Include="../Kamerton.TestSupport/Execution/InitializationBoundarySuite.cs" />
+    <!-- Shared short-read stream for tests that must not rely on whole reads. -->
+    <Compile Include="../Kamerton.TestSupport/Streams/FragmentedReadStream.cs" />
+    <!-- Shared not-implemented refusal assertions; each engine test supplies its own route and outputs. -->
+    <Compile Include="../Kamerton.TestSupport/Runner/NotImplementedRouteAssertions.cs" />
+    <Compile Include="../Kamerton.TestSupport/Runner/CapabilityReportAssertions.cs" />
+    <Compile Include="../Kamerton.TestSupport/Runner/CyclicTrainSessionSuite.cs" />
+    <Compile Include="../Kamerton.TestSupport/Runner/SessionSourceFixture.cs" />
+    <!-- Deletes each test's temporary folders when the test ends. -->
+    <Compile Include="../Kamerton.TestSupport/Runner/TestDirectories.cs" />
+    <Compile Include="../Kamerton.TestSupport/Runner/StateProducerFormatSuite.cs" />
+    <!-- Shared canonical stored-answer judge transport and six-scenario suite base; engine execution stays local. -->
+    <Compile Include="../Kamerton.TestSupport/StoredAnswerComparison/StoredAnswerCaseCatalog.cs" />
+    <Compile Include="../Kamerton.TestSupport/StoredAnswerComparison/StoredAnswerFormatRules.cs" />
+    <Compile Include="../Kamerton.TestSupport/StoredAnswerComparison/CanonicalJudgeScripts.cs" />
+    <Compile Include="../Kamerton.TestSupport/StoredAnswerComparison/CanonicalStoredAnswerTransport.cs" />
+    <Compile Include="../Kamerton.TestSupport/StoredAnswerComparison/PlantedCandidateFaults.cs" />
+    <Compile Include="../Kamerton.TestSupport/StoredAnswerComparison/CalibratedVerdictAssertions.cs" />
+    <Compile Include="../Kamerton.TestSupport/StoredAnswerComparison/StoredAnswerCalibratedComparisonSuiteBase.cs" />
+    <!-- The engine's own OptimizerSupport bindings, compiled from the engine project instead of a copy. -->
+    <Compile Include="../Kamerton.Educational/Configuration/ConfigurationSupportBindings.cs" />
+    <Compile Include="../Kamerton.Educational/Engine/State/EngineStateSupportBindings.cs" />
+    <Compile Include="../Kamerton.Educational/Optimizer/State/OptimizerSupportBindings.cs" />
+    <!-- The engine's own Diagnostics bindings, compiled from the engine project instead of a copy. -->
+    <Compile Include="../Kamerton.Educational/Diagnostics/DiagnosticsSupportBindings.cs" />
+    <Compile Include="../Kamerton.Educational/Runner/RunnerSupportBindings.cs" />
+  </ItemGroup>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <!-- Required only by source-generated interop for the native stdout process-channel test fixture. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NativeApiConsumerSource>Executions/EducationalExecutionPublicConsumer.cs</NativeApiConsumerSource>
+    <NativeApiConsumerAssemblyName>Kamerton.Educational.NativeApiConsumer</NativeApiConsumerAssemblyName>
+    <Include>[Kamerton.Contracts]*,[Kamerton.DataTypes*]*,[Kamerton.Diagnostics]*,[Kamerton.Educational*]*,[Kamerton.OptimizerSupport]*,[Kamerton.RandomNumberGeneration*]*,[Kamerton.RunnerSupport*]*,[Kamerton.SnapshotArtifacts*]*,[Kamerton.TensorPack*]*</Include>
+    <ExcludeAssembliesWithoutSources>None</ExcludeAssembliesWithoutSources>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="coverlet.msbuild" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="xunit.v3.mtp-off" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Kamerton.OptimizerSupport/Kamerton.OptimizerSupport.csproj" />
+    <ProjectReference Include="../Kamerton.Contracts/Kamerton.Contracts.csproj" />
+    <ProjectReference Include="../Kamerton.Diagnostics/Kamerton.Diagnostics.csproj" />
+    <ProjectReference Include="../Kamerton.DataTypes/Kamerton.DataTypes.csproj" />
+    <ProjectReference Include="../Kamerton.Educational/Kamerton.Educational.csproj" />
+    <ProjectReference Include="../Kamerton.Educational.Runner/Kamerton.Educational.Runner.csproj" />
+    <ProjectReference Include="../Kamerton.RandomNumberGeneration/Kamerton.RandomNumberGeneration.csproj" />
+    <ProjectReference Include="../Kamerton.RunnerSupport/Kamerton.RunnerSupport.csproj" />
+    <ProjectReference Include="../Kamerton.SnapshotArtifacts/Kamerton.SnapshotArtifacts.csproj" />
+    <ProjectReference Include="../Kamerton.TensorPack/Kamerton.TensorPack.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None
+      Include="../Kamerton.TestSupport/Optimizer/q8-hard-cases.json"
+      Link="Fixtures/q8-hard-cases.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
+      Include="../Kamerton.TestSupport/Optimizer/adamw-step-kat.json"
+      Link="Fixtures/adamw-step-kat.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+  <ItemGroup>
+    <None
+      Include="../../../spec/assets/muon-step-kat.json"
+      Link="Fixtures/muon-step-kat.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
+      Include="../../../canonical-reference/tests/fixtures/strict_math/scale-bit-inputs.json"
+      Link="Fixtures/strict_math/scale-bit-inputs.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
+      Include="../../../canonical-reference/tests/fixtures/strict_math/scale-bits.json"
+      Link="Fixtures/strict_math/scale-bits.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+  <ItemGroup>
+    <None
+      Include="../../../canonical-reference/tests/fixtures/strict_math/strict-math-kats.json"
+      Link="Fixtures/strict_math/strict-math-kats.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+  <ItemGroup>
+    <None
+      Include="../../../spec/assets/conversion-kat/scalar-conversion-kat.v1.json"
+      Link="Fixtures/conversion-kat/scalar-conversion-kat.v1.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+  <Import Project="../TestCoverage.targets" />
+</Project>

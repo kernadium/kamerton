@@ -1,0 +1,91 @@
+{
+  "architecture": {
+    "family": "RTX Blackwell",
+    "target": null
+  },
+  "id": "geforce-rtx-5080",
+  "instructions": {
+    "bf16": {
+      "matrix": {
+        "status": "unknown"
+      }
+    },
+    "fp8_e4m3fn": {
+      "matrix": {
+        "status": "unknown"
+      }
+    }
+  },
+  "kind": "gpu",
+  "measurements": {},
+  "memory": {
+    "advertised_bytes": {
+      "kind": "published",
+      "source": "S1",
+      "value": 17179869184
+    },
+    "bandwidth_bytes_per_second": {
+      "measured": [],
+      "published": {
+        "kind": "published",
+        "source": "S1",
+        "value": 960000000000
+      }
+    },
+    "note": "GDDR7 on a 256-bit bus",
+    "technology": "GDDR7",
+    "topology": "discrete_vram",
+    "usable_bytes": {
+      "basis": "as_sold",
+      "kind": "published",
+      "source": "S1",
+      "value": 17179869184
+    }
+  },
+  "name": "NVIDIA GeForce RTX 5080",
+  "peaks_mops_per_second": {
+    "bf16": {
+      "matrix": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "boost",
+          "measured": [],
+          "published": {
+            "kind": "published",
+            "source": "S1",
+            "value": 112600000
+          },
+          "sparsity": "dense"
+        }
+      ]
+    },
+    "fp32": {
+      "vector": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "boost",
+          "measured": [],
+          "published": {
+            "kind": "published",
+            "source": "S1",
+            "value": 56300000
+          },
+          "sparsity": "dense"
+        }
+      ]
+    }
+  },
+  "schema": "kamerton.hardware-device/v1",
+  "short": "RTX 5080",
+  "sources": {
+    "S1": {
+      "location": "Table 4: 16 GB GDDR7 256-bit, 960 GB/sec, BF16 Tensor FP32 acc 112.6 TFLOPS dense, FP32 56.3 TFLOPS",
+      "retrieved": "2026-11-04",
+      "title": "NVIDIA RTX Blackwell GPU Architecture",
+      "url": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf",
+      "version": "1.1"
+    }
+  },
+  "tag": "Consumer card",
+  "vendor": "NVIDIA"
+}

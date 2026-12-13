@@ -1,0 +1,10 @@
+Binary32 log in the canonical strict-math route is checked at two precisions: for every positive
+finite binary32 input, mpmath 1.3.0 computes the natural logarithm at 256 bits and at 512 bits,
+the reference rounds each value once to binary32, nearest even, with exact integer arithmetic,
+and it returns the result only when both binary32 values agree; otherwise it refuses.
+
+mpmath does not guarantee a correctly rounded logarithm. Agreement at two precisions makes a
+wrong rounding unlikely but does not exclude it, so this result is not called correctly rounded.
+
+The construction and its refusal paths are tested in
+canonical-reference/tests/engine/test_strict_math_evidence.py.

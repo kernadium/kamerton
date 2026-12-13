@@ -1,0 +1,58 @@
+/* gpu-matrix: SIMD versus matrix instruction on one tile. A viz-1, B viz-2, C viz-3. */
+.gm { container-type: inline-size; display: grid; gap: 14px; font-variant-numeric: tabular-nums; }
+.gm p { margin: 0; }
+.gm-title { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+.gm-sub, .gm-note { font-size: 13px; color: color-mix(in oklch, currentColor 74%, transparent); }
+.gm-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gm-controls button {
+  font: inherit; font-size: 13px; color: inherit; cursor: pointer; min-width: 36px; height: 34px;
+  padding: 0 10px; border-radius: 10px; display: inline-grid; place-items: center;
+  border: 1px solid color-mix(in oklch, currentColor 16%, transparent);
+  background: color-mix(in oklch, currentColor 4%, transparent);
+  transition: background-color .18s ease-out;
+}
+.gm-controls button:hover { background: color-mix(in oklch, currentColor 10%, transparent); }
+.gm-controls button:focus-visible { outline: 2px solid var(--viz-3, currentColor); outline-offset: 2px; }
+.gm-controls button[aria-pressed=true] { background: color-mix(in oklch, var(--viz-3, currentColor) 18%, transparent); }
+.gm-controls svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gm-controls .gm-pi { fill: currentColor; stroke: none; }
+.gm-hint { font-size: 12px; opacity: .65; margin-inline-start: 6px; }
+.gm-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.gm-svg {
+  display: block; width: 100%; height: auto; border-radius: 14px;
+  border: 1px solid color-mix(in oklch, currentColor 10%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklch, currentColor 4%, transparent), transparent 70%);
+}
+.gm-t { font-size: 13px; fill: currentColor; }
+.gm-small { font-size: 11.5px; fill: color-mix(in oklch, currentColor 70%, transparent); }
+.gm-strong { font-weight: 600; }
+.gm-muted { fill: color-mix(in oklch, currentColor 62%, transparent); font-size: 12px; }
+.gm-a { fill: color-mix(in oklch, var(--viz-1, currentColor) 35%, transparent); transition: fill .2s ease-out; }
+.gm-b { fill: color-mix(in oklch, var(--viz-2, currentColor) 35%, transparent); transition: fill .2s ease-out; }
+.gm-a.is-on { fill: var(--viz-1, currentColor); }
+.gm-b.is-on { fill: var(--viz-2, currentColor); }
+.gm-c {
+  --p: 0;
+  fill: color-mix(in oklch, var(--viz-3, currentColor) calc(8% + var(--p) * 62%), transparent);
+  stroke: color-mix(in oklch, currentColor 12%, transparent); stroke-width: 1;
+  transition: fill .2s ease-out, stroke .2s ease-out;
+}
+.gm-c.is-on { stroke: var(--viz-3, currentColor); stroke-width: 1.6; }
+.gm-sweep { fill: none; stroke: var(--viz-3, currentColor); stroke-width: 2; opacity: 0; }
+.gm-sweep.go { animation: gm-pulse .7s ease-out; }
+@keyframes gm-pulse { 0% { opacity: .9; stroke-width: 6; } 100% { opacity: 0; stroke-width: 1; } }
+.gm-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; padding: 0; margin: 0; font-size: 12px; }
+.gm-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.gm-sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.gm-sw-a { background: var(--viz-1, currentColor); }
+.gm-sw-b { background: var(--viz-2, currentColor); }
+.gm-sw-c { background: color-mix(in oklch, var(--viz-3, currentColor) 70%, transparent); }
+.gm-sw-on { border: 2px solid var(--viz-3, currentColor); }
+.gm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@container (max-width: 600px) {
+  .gm-panels { grid-template-columns: 1fr; }
+  .gm-hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gm *, .gm *::before { transition: none !important; animation: none !important; }
+}

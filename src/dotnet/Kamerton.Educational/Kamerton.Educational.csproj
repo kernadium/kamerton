@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <SnapshotProducerMetadataOwner>true</SnapshotProducerMetadataOwner>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- Keep explicit checked admission/allocation boundaries; do not check every hot-loop integer operation. -->
+    <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource
+      Include="../../../tests/conformance/selftest-fixtures/manifest.json"
+      LogicalName="Kamerton.Educational.Selftest.Inventory"
+    />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Kamerton.OptimizerSupport/Kamerton.OptimizerSupport.csproj" />
+    <ProjectReference Include="../Kamerton.Contracts/Kamerton.Contracts.csproj" />
+    <ProjectReference Include="../Kamerton.Diagnostics/Kamerton.Diagnostics.csproj" />
+    <ProjectReference Include="../Kamerton.DataTypes/Kamerton.DataTypes.csproj" />
+    <ProjectReference Include="../Kamerton.RandomNumberGeneration/Kamerton.RandomNumberGeneration.csproj" />
+    <ProjectReference Include="../Kamerton.RunnerSupport/Kamerton.RunnerSupport.csproj" />
+    <ProjectReference Include="../Kamerton.SnapshotArtifacts/Kamerton.SnapshotArtifacts.csproj" />
+    <ProjectReference Include="../Kamerton.TensorPack/Kamerton.TensorPack.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kamerton.Educational.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource
+      Include="../../../spec/assets/conversion-kat/scalar-conversion-kat.v1.json"
+      Link="Fixtures/conversion-kat/scalar-conversion-kat.v1.json"
+      LogicalName="Kamerton.Educational.Fixtures.conversion_kat.scalar-conversion-kat.v1.json"
+    />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Content-stable consumed inputs only. Source commit/tree come from run orchestration,
+         never from compilation or a runtime HEAD lookup. -->
+    <AssemblyMetadata Include="Kamerton.DotnetSdk" Value="$(NETCoreSdkVersion)" />
+  </ItemGroup>
+  <Import Project="../SnapshotProducer.targets" />
+</Project>

@@ -1,0 +1,47 @@
+<Project>
+  <!-- The SDK supplies the restored transitive ProjectReference graph. Keep source roots,
+       dependency locks and runtime assembly reporting on that one build-owned projection. -->
+  <Target
+    Name="GetSnapshotProducerProjectInputs"
+    DependsOnTargets="IncludeTransitiveProjectReferences"
+    Returns="@(_SnapshotProducerInput)"
+  >
+    <ItemGroup>
+      <_SnapshotProducerInput
+        Include="@(ProjectReference)"
+        Condition="'%(ProjectReference.ReferenceOutputAssembly)' != 'false'"
+      />
+      <_SnapshotProducerInput Include="$(MSBuildProjectFullPath)" />
+    </ItemGroup>
+  </Target>
+  <Target
+    Name="CollectSnapshotProducerInputs"
+    BeforeTargets="GetAssemblyAttributes;AssignTargetPaths"
+    Condition="'$(SnapshotProducerMetadataOwner)' == 'true'"
+  >
+    <!-- Resolve the executable's graph without building it or maintaining its closure here. -->
+    <MSBuild
+      Projects="../$(MSBuildProjectName).Runner/$(MSBuildProjectName).Runner.csproj"
+      Targets="GetSnapshotProducerProjectInputs"
+    >
+      <Output TaskParameter="TargetOutputs" ItemName="_SnapshotProducerEntryInput" />
+    </MSBuild>
+    <RemoveDuplicates Inputs="@(_SnapshotProducerEntryInput->'%(FullPath)')">
+      <Output TaskParameter="Filtered" ItemName="SnapshotProducerProject" />
+    </RemoveDuplicates>
+    <Error
+      Condition="!Exists('%(SnapshotProducerProject.Identity)')"
+      Text="A snapshot producer project is missing: %(SnapshotProducerProject.Identity). The actual build graph must identify every consumed project. Restore the declared project; do not substitute a hand-maintained closure or omit it. Runtime source/build integrity is non-waivable."
+    />
+    <ItemGroup>
+      <AssemblyMetadata
+        Include="Kamerton.SourceRoots"
+        Value="@(SnapshotProducerProject->'src/dotnet/%(Filename)', '|')"
+      />
+      <EmbeddedResource
+        Include="%(SnapshotProducerProject.RootDir)%(SnapshotProducerProject.Directory)packages.lock.json"
+        LogicalName="$(AssemblyName).Producer.Locks.%(SnapshotProducerProject.Filename)"
+      />
+    </ItemGroup>
+  </Target>
+</Project>

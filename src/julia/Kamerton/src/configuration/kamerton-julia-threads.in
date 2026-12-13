@@ -1,0 +1,133 @@
+# Shared POSIX shell helper sourced by the Julia engine launcher.
+# Resolves Julia default thread count from allowed physical cores using the exact
+# same Linux procfs + sysfs rule as Kamerton.allowed_physical_cores_with_basis,
+# failing closed when /proc/self/status cannot yield a valid allowed CPU list.
+
+_kamerton_is_uint() {
+    case "$1" in
+        ''|*[!0-9]*) return 1 ;;
+        *) return 0 ;;
+    esac
+}
+
+_kamerton_resolve_julia_threads() {
+    if [ -n "${JULIA_NUM_THREADS:-}" ]; then
+        threads="$JULIA_NUM_THREADS"
+        threads_basis="env_override"
+        export JULIA_NUM_THREADS="$threads"
+        export KAMERTON_JULIA_THREADS_BASIS="$threads_basis"
+        return 0
+    fi
+
+    # Optional path overrides mirror allowed_physical_cores_with_basis keyword defaults so
+    # host tests can exercise procfs/sysfs topology parsing against synthetic fixtures.
+    status_path="${KAMERTON_PROC_STATUS_PATH:-/proc/self/status}"
+    topology_root="${KAMERTON_CPU_TOPOLOGY_ROOT:-/sys/devices/system/cpu}"
+    allowed_list=""
+    if [ -r "$status_path" ]; then
+        while IFS= read -r status_line || [ -n "$status_line" ]; do
+            case "$status_line" in
+                Cpus_allowed_list:*)
+                    allowed_list="${status_line#Cpus_allowed_list:}"
+                    break
+                    ;;
+            esac
+        done < "$status_path"
+    fi
+    allowed_list="${allowed_list#"${allowed_list%%[! 	]*}"}"
+    allowed_list="${allowed_list%"${allowed_list##*[! 	]}"}"
+    if [ -z "$allowed_list" ]; then
+        printf >&2 \
+            'kamerton-engine: cannot determine allowed physical cores from %s; set JULIA_NUM_THREADS explicitly\n' \
+            "$status_path"
+        return 1
+    fi
+
+    logical_count=0
+    phys_count=0
+    sysfs_ok=1
+    seen_cores="|"
+
+    old_ifs="$IFS"
+    IFS=,
+    set -f
+    # shellcheck disable=SC2086
+    set -- $allowed_list
+    set +f
+    IFS="$old_ifs"
+
+    for range_item in "$@"; do
+        range_item="${range_item#"${range_item%%[! 	]*}"}"
+        range_item="${range_item%"${range_item##*[! 	]}"}"
+        [ -n "$range_item" ] || continue
+        case "$range_item" in
+            *-*)
+                lo="${range_item%%-*}"
+                hi="${range_item#*-}"
+                ;;
+            *)
+                lo="$range_item"
+                hi="$range_item"
+                ;;
+        esac
+        if ! _kamerton_is_uint "$lo" || ! _kamerton_is_uint "$hi" || [ "$lo" -gt "$hi" ]; then
+            printf >&2 \
+                'kamerton-engine: malformed Cpus_allowed_list in %s: %s; set JULIA_NUM_THREADS explicitly\n' \
+                "$status_path" "$allowed_list"
+            return 1
+        fi
+        cpu="$lo"
+        while [ "$cpu" -le "$hi" ]; do
+            logical_count=$((logical_count + 1))
+            if [ "$sysfs_ok" -eq 1 ]; then
+                pkg_file="$topology_root/cpu$cpu/topology/physical_package_id"
+                core_file="$topology_root/cpu$cpu/topology/core_id"
+                if [ -r "$pkg_file" ] && [ -r "$core_file" ]; then
+                    pkg_id=""
+                    core_id=""
+                    IFS= read -r pkg_id < "$pkg_file" || true
+                    IFS= read -r core_id < "$core_file" || true
+                    pkg_id="${pkg_id#"${pkg_id%%[! 	]*}"}"
+                    pkg_id="${pkg_id%"${pkg_id##*[! 	]}"}"
+                    core_id="${core_id#"${core_id%%[! 	]*}"}"
+                    core_id="${core_id%"${core_id##*[! 	]}"}"
+                    if [ -n "$pkg_id" ] && [ -n "$core_id" ]; then
+                        pair="|$pkg_id:$core_id|"
+                        case "$seen_cores" in
+                            *"$pair"*) ;;
+                            *)
+                                seen_cores="${seen_cores}${pkg_id}:${core_id}|"
+                                phys_count=$((phys_count + 1))
+                                ;;
+                        esac
+                    else
+                        sysfs_ok=0
+                    fi
+                else
+                    sysfs_ok=0
+                fi
+            fi
+            cpu=$((cpu + 1))
+        done
+    done
+
+    if [ "$logical_count" -eq 0 ]; then
+        printf >&2 \
+            'kamerton-engine: empty Cpus_allowed_list in %s; set JULIA_NUM_THREADS explicitly\n' \
+            "$status_path"
+        return 1
+    fi
+
+    if [ "$sysfs_ok" -eq 1 ] && [ "$phys_count" -ge 1 ]; then
+        threads="$phys_count"
+        threads_basis="sysfs_physical_cores"
+    else
+        threads="$logical_count"
+        threads_basis="procfs_allowed_logical_cpus"
+    fi
+    export JULIA_NUM_THREADS="$threads"
+    export KAMERTON_JULIA_THREADS_BASIS="$threads_basis"
+    return 0
+}
+
+_kamerton_resolve_julia_threads || exit 1

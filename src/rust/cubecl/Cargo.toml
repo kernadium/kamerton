@@ -1,0 +1,65 @@
+[package]
+name = "kamerton-cubecl"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+build = "src/build.rs"
+rust-version.workspace = true
+
+[[bin]]
+name = "kamerton-engine-rust_cubecl"
+path = "src/main.rs"
+
+[features]
+default = []
+# The selected HIP route uses C++; stable LLVM BF16 lowering exists but that
+# alternate backend is unqualified here (see LLVM-BUNDLE.md).
+hip = ["cubecl/hip", "cubecl/hip-cpp", "dep:cubecl-hip-sys"]
+
+[dependencies]
+kamerton-runner-support = { path = "../runner_support" }
+kamerton-host-runner = { path = "../host_runner" }
+kamerton-diagnostics = { path = "../diagnostics" }
+kamerton-configuration = { path = "../configuration" }
+kamerton-contracts = { path = "../contracts" }
+kamerton-cryptography = { path = "../cryptography" }
+kamerton-determinism = { path = "../determinism" }
+kamerton-device-support = { path = "../device_support" }
+kamerton-dtypes = { path = "../dtypes" }
+kamerton-host-optimizer = { path = "../host_optimizer" }
+kamerton-host-parameters = { path = "../host_parameters" }
+kamerton-tensorpack = { path = "../tensorpack" }
+
+# CubeCL's runtimes (CPU JIT, HIP) exist only on native targets, and cubecl's
+# getrandom-backed environment refuses wasm32-unknown-unknown. On a wasm target
+# this crate compiles to an empty library so the shared Rust gate's wasm32 legs
+# build every other workspace crate exactly as before.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+kamerton-native-inputs = { path = "../native_inputs" }
+cubecl = { workspace = true, features = ["std", "stdlib"] }
+cubecl-hip-sys = { workspace = true, optional = true }
+# CubeCL's own matrix-multiply library for forward and reverse graph projections,
+# with an explicitly pinned strategy per route.
+cubek = { version = "=0.3.1", default-features = false, features = ["matmul", "matmul-multi-level", "reduce", "stdlib"] }
+half = { workspace = true, features = ["bytemuck"] }
+
+[build-dependencies]
+# This upstream feature suppresses its network-enabled installation build script.
+# It unifies with cubecl-llvm's host build dependency, not a runtime dependency.
+tracel-llvm-bundler = { version = "=23.1.0-4", features = ["xtask"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+kamerton-device-support = { path = "../device_support", features = ["test-support"] }
+kamerton-diagnostics = { path = "../diagnostics", features = ["test-support"] }
+kamerton-host-optimizer = { path = "../host_optimizer", features = ["q8-test-support", "test-support"] }
+kamerton-host-runner = { path = "../host_runner", features = ["test-support"] }
+kamerton-runner-support = { path = "../runner_support", features = ["test-support"] }
+rstest.workspace = true
+kamerton-configuration = { path = "../configuration", features = ["test-support"] }
+kamerton-determinism = { path = "../determinism", features = ["test-support"] }
+kamerton-tensorpack = { path = "../tensorpack", features = ["test-support"] }
+# Host execution is a test double for project kernels, not a shipped rust_cubecl route.
+cubecl = { workspace = true, features = ["cpu"] }

@@ -1,0 +1,1 @@
+{"publishable":false,"argv":["python","-c","print('no artifact')"],"working_directory":"work","timeout_milliseconds":1000,"maximum_output_bytes":100,"files":[{"path":"artifact.txt","byte_count":9,"sha256":"5618eadecf51752db8007bedd4c7a79cb67d018ed98814f3868b96b9aa087611"}]}

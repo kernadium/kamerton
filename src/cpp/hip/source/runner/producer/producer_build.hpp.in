@@ -1,0 +1,17 @@
+#pragma once
+
+#include <array>
+#include <string_view>
+#include "@kamerton_compiler_source_header@"
+
+namespace kamerton::hip::runner::detail::build {
+using ::kamerton::configuration::compiler_source::committed;
+using ::kamerton::configuration::compiler_source::tree;
+using ::kamerton::configuration::compiler_source::roots;
+using ::kamerton::configuration::compiler_source::receipt_path;
+using ::kamerton::configuration::compiler_source::receipt_sha256;
+inline constexpr std::string_view compiler_name = "@CMAKE_CXX_COMPILER_ID@";
+inline constexpr std::string_view compiler_version = "@CMAKE_CXX_COMPILER_VERSION@";
+inline constexpr std::string_view clang_target_triple = "@kamerton_clang_target_triple@";
+inline constexpr bool tests_built = @kamerton_producer_tests@;
+} // namespace kamerton::hip::runner::detail::build

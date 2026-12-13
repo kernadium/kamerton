@@ -1,0 +1,83 @@
+/* gpu-tail: tail-effect explorer. Colours come from the shell tokens. */
+.gt { container-type: inline-size; display: grid; gap: 16px; font-variant-numeric: tabular-nums; }
+.gt p { margin: 0; }
+.gt-title, .gt-chart-title { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+.gt-sub { font-size: 13px; color: color-mix(in oklch, currentColor 72%, transparent); }
+.gt-controls { display: grid; gap: 10px; }
+.gt-range { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; }
+.gt-range output { font-weight: 650; font-size: 20px; letter-spacing: -0.02em; }
+.gt input[type=range] { width: 100%; accent-color: var(--viz-1, currentColor); }
+.gt-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gt-presets, .gt-seg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gt button {
+  font: inherit; font-size: 13px; color: inherit; cursor: pointer;
+  padding: 6px 10px; border-radius: 10px;
+  border: 1px solid color-mix(in oklch, currentColor 16%, transparent);
+  background: color-mix(in oklch, currentColor 4%, transparent);
+  transition: background-color .18s ease-out, border-color .18s ease-out, transform .18s ease-out;
+}
+.gt button small { opacity: .7; font-size: 11px; }
+.gt button:hover { background: color-mix(in oklch, currentColor 9%, transparent); }
+.gt button[aria-pressed=true], .gt button[aria-checked=true] {
+  border-color: var(--viz-1, currentColor);
+  background: color-mix(in oklch, var(--viz-1, currentColor) 16%, transparent);
+}
+.gt button:focus-visible { outline: 2px solid var(--viz-1, currentColor); outline-offset: 2px; }
+.gt-seg-label { font-size: 12px; opacity: .72; margin-inline-end: 2px; }
+.gt-play { display: inline-flex; gap: 6px; align-items: center; margin-inline-start: auto; }
+.gt-play svg { width: 14px; height: 14px; fill: currentColor; }
+.gt-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.gt-stats > div {
+  padding: 10px 12px; border-radius: 12px;
+  border: 1px solid color-mix(in oklch, currentColor 12%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklch, currentColor 5%, transparent), transparent);
+}
+.gt-stats dt { font-size: 12px; opacity: .72; line-height: 1.3; }
+.gt-stats dd { margin: 4px 0 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+.gt-grid, .gt-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.gt-label { font-size: 12px; fill: currentColor; }
+.gt-strong { font-weight: 600; font-size: 13px; }
+.gt-muted { fill: color-mix(in oklch, currentColor 62%, transparent); }
+.gt-idle-txt { fill: color-mix(in oklch, currentColor 55%, transparent); font-style: italic; }
+.gt-cell { stroke: color-mix(in oklch, currentColor 14%, transparent); stroke-width: 1; transition: opacity .25s ease-out; }
+.gt-cell.is-busy { stroke: color-mix(in oklch, var(--viz-1, currentColor) 60%, transparent); }
+.gt-cell.is-idle { opacity: .75; }
+.gt-stop-a { stop-color: color-mix(in oklch, var(--viz-1, currentColor) 92%, white); }
+.gt-stop-b { stop-color: var(--viz-1, currentColor); }
+.gt-hatch { stroke: color-mix(in oklch, currentColor 30%, transparent); stroke-width: 1.6; }
+.gt-bracket { fill: none; stroke: color-mix(in oklch, currentColor 35%, transparent); stroke-width: 1.2; }
+.gt-gridline { stroke: color-mix(in oklch, currentColor 10%, transparent); stroke-width: 1; }
+.gt-axis { stroke: color-mix(in oklch, currentColor 30%, transparent); stroke-width: 1; }
+.gt-line { fill: none; stroke: var(--viz-1, currentColor); stroke-width: 2; stroke-linejoin: round; }
+.gt-anno { fill: none; stroke: color-mix(in oklch, currentColor 45%, transparent); stroke-width: 1.2; }
+.gt-dot { fill: var(--viz-1, currentColor); stroke: var(--surface, Canvas); stroke-width: 2.5; transition: cx .2s ease-out, cy .2s ease-out; }
+.gt-cross { stroke: color-mix(in oklch, currentColor 40%, transparent); stroke-dasharray: 3 3; }
+.gt-hit { fill: transparent; cursor: crosshair; }
+.gt-chart-wrap { position: relative; display: grid; gap: 6px; }
+.gt-tip {
+  position: absolute; top: 28px; transform: translateX(-50%); pointer-events: none;
+  padding: 6px 10px; border-radius: 10px; font-size: 12px; line-height: 1.4; white-space: nowrap;
+  background: color-mix(in oklch, Canvas 92%, currentColor); color: CanvasText;
+  border: 1px solid color-mix(in oklch, currentColor 16%, transparent);
+  box-shadow: 0 6px 20px -8px rgb(0 0 0 / .35);
+}
+.gt-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; padding: 0; margin: 0; font-size: 12px; opacity: .85; }
+.gt-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.sw-busy { background: var(--viz-1, currentColor); }
+.sw-idle {
+  border: 1px solid color-mix(in oklch, currentColor 30%, transparent);
+  background: repeating-linear-gradient(45deg, color-mix(in oklch, currentColor 30%, transparent) 0 1.5px, transparent 1.5px 4px);
+}
+.gt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@container (max-width: 560px) {
+  .gt-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gt-play { margin-inline-start: 0; }
+  .gt-label { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gt *, .gt *::before { transition: none !important; animation: none !important; }
+}
+@media (forced-colors: active) {
+  .gt-cell.is-busy { fill: CanvasText; }
+}

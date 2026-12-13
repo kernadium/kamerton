@@ -1,0 +1,116 @@
+{
+  "closed_mutations": [
+    "block_down_skips_depth",
+    "non_down_or_head_incorrectly_applies_depth",
+    "D2_uses_D1_depth"
+  ],
+  "configurations": [
+    {
+      "D": 4,
+      "F": 7,
+      "I": 3,
+      "L": 1,
+      "O": 3,
+      "id": "T1"
+    },
+    {
+      "D": 4,
+      "F": 7,
+      "I": 3,
+      "L": 3,
+      "O": 3,
+      "id": "T2"
+    },
+    {
+      "D": 256,
+      "F": 512,
+      "I": 128,
+      "L": 8,
+      "O": 16,
+      "id": "W1"
+    },
+    {
+      "D": 1024,
+      "F": 2048,
+      "I": 512,
+      "L": 4,
+      "O": 32,
+      "id": "W2"
+    },
+    {
+      "D": 128,
+      "F": 256,
+      "I": 64,
+      "L": 64,
+      "O": 16,
+      "id": "D1G"
+    },
+    {
+      "D": 64,
+      "F": 128,
+      "I": 64,
+      "L": 512,
+      "O": 16,
+      "id": "D2G"
+    }
+  ],
+  "depth_policies": [
+    "D1",
+    "D2"
+  ],
+  "exact_formulas": {
+    "D1": "depth=1/sqrt(L) in MPFR then one binary32 RNE conversion",
+    "D2": "depth=1/sqrt(2*L) in MPFR then one binary32 RNE conversion",
+    "H": "base=1/sqrt(fan_in) in MPFR then one binary32 RNE conversion",
+    "N": "base=exact decimal 0.02 in MPFR then one binary32 RNE conversion",
+    "NT": "base=exact decimal 0.02 in MPFR then one binary32 RNE conversion",
+    "U": "base=sqrt(6/(fan_in+fan_out)) in MPFR then one binary32 RNE conversion",
+    "effective_down": "round32(base_f32*depth_f32) with a binary32 RNE multiply",
+    "effective_non_down_or_head": "base_f32 exactly; depth_bits is binary32 one"
+  },
+  "families": [
+    "U",
+    "N",
+    "NT",
+    "H"
+  ],
+  "role_classes": [
+    {
+      "depth_applies": false,
+      "fan_in_field": "I",
+      "fan_out_field": "D",
+      "head": false,
+      "id": "input_projection"
+    },
+    {
+      "depth_applies": false,
+      "fan_in_field": "D",
+      "fan_out_field": "F",
+      "head": false,
+      "id": "block_up"
+    },
+    {
+      "depth_applies": false,
+      "fan_in_field": "D",
+      "fan_out_field": "F",
+      "head": false,
+      "id": "block_gate"
+    },
+    {
+      "depth_applies": true,
+      "fan_in_field": "F",
+      "fan_out_field": "D",
+      "head": false,
+      "id": "block_down"
+    },
+    {
+      "depth_applies": false,
+      "fan_in_field": "D",
+      "fan_out_field": "O",
+      "head": true,
+      "id": "output_projection"
+    }
+  ],
+  "row_order": "configurations outer, families, depth_policies, role_classes inner; every configuration-family-depth-policy-role_class tuple appears exactly once",
+  "schema_version": "kamerton.scale-bit-inputs.v1"
+}

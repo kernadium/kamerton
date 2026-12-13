@@ -1,0 +1,52 @@
+/* gpu-stall: running total stored as FP32 (viz-1) versus BF16 (viz-4). */
+.gs { container-type: inline-size; display: grid; gap: 14px; font-variant-numeric: tabular-nums; }
+.gs p { margin: 0; }
+.gs-title { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+.gs-sub, .gs-why { font-size: 13px; color: color-mix(in oklch, currentColor 74%, transparent); min-height: 1.4em; }
+.gs-controls { display: flex; gap: 10px; align-items: center; font-size: 13px; }
+.gs-controls input { flex: 1; accent-color: var(--viz-1, currentColor); }
+.gs-controls output { min-width: 3ch; text-align: right; font-weight: 650; }
+.gs-play {
+  font: inherit; color: inherit; cursor: pointer; width: 36px; height: 34px; border-radius: 10px;
+  display: inline-grid; place-items: center;
+  border: 1px solid color-mix(in oklch, currentColor 16%, transparent);
+  background: color-mix(in oklch, currentColor 4%, transparent);
+}
+.gs-play:focus-visible, .gs input:focus-visible { outline: 2px solid var(--viz-1, currentColor); outline-offset: 2px; }
+.gs-play svg { width: 16px; height: 16px; fill: currentColor; }
+.gs-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.gs-stats > div {
+  padding: 10px 12px; border-radius: 12px;
+  border: 1px solid color-mix(in oklch, currentColor 12%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklch, currentColor 5%, transparent), transparent);
+}
+.gs-stats dt { font-size: 12px; opacity: .8; display: flex; align-items: center; gap: 6px; }
+.gs-stats dd { margin: 4px 0 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+.gs-sw { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+.gs-fp .gs-sw { background: var(--viz-1, currentColor); }
+.gs-bf .gs-sw { background: var(--viz-4, currentColor); }
+.gs-chart { position: relative; }
+.gs-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.gs-t { font-size: 12px; fill: currentColor; }
+.gs-muted { fill: color-mix(in oklch, currentColor 62%, transparent); }
+.gs-strong { font-weight: 600; }
+.gs-grid { stroke: color-mix(in oklch, currentColor 10%, transparent); }
+.gs-axis { stroke: color-mix(in oklch, currentColor 30%, transparent); }
+.gs-ref { stroke: color-mix(in oklch, var(--viz-4, currentColor) 55%, transparent); stroke-dasharray: 4 4; }
+.gs-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.gs-line-fp { stroke: var(--viz-1, currentColor); }
+.gs-line-bf { stroke: var(--viz-4, currentColor); }
+.gs-dot { stroke: var(--surface, Canvas); stroke-width: 2.5; }
+.gs-dot-fp { fill: var(--viz-1, currentColor); }
+.gs-dot-bf { fill: var(--viz-4, currentColor); }
+.gs-cross { stroke: color-mix(in oklch, currentColor 40%, transparent); stroke-dasharray: 3 3; }
+.gs-hit { fill: transparent; cursor: crosshair; }
+.gs-tip {
+  position: absolute; top: 8px; transform: translateX(-50%); pointer-events: none;
+  padding: 6px 10px; border-radius: 10px; font-size: 12px; line-height: 1.4; white-space: nowrap;
+  background: color-mix(in oklch, Canvas 92%, currentColor); color: CanvasText;
+  border: 1px solid color-mix(in oklch, currentColor 16%, transparent);
+  box-shadow: 0 6px 20px -8px rgb(0 0 0 / .35);
+}
+@container (max-width: 520px) { .gs-t { font-size: 20px; } }
+@media (prefers-reduced-motion: reduce) { .gs * { transition: none !important; animation: none !important; } }

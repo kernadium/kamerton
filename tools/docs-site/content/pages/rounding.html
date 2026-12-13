@@ -1,0 +1,51 @@
+<!-- page: {"title": "Rounding", "summary": "Round to nearest, ties to even, exactly once per logical store, and why running totals stay in FP32."} -->
+<h2 id="nearest-even">Round to nearest, ties to even</h2>
+<div data-level="simple">
+<p>Imagine rounding coins to the nearest even dollar whenever a price lands right on fifty cents. A BF16 store keeps the top 16 bits of an FP32 number and drops the bottom 16 bits.</p>
+<p>It always picks the closer BF16 neighbour. On an exact tie halfway between two choices, it picks the neighbour whose last kept bit is 0 (the "even" one).</p>
+<p>For example, near 256, BF16 steps by 2 (256, 258, 260). So 257 sits halfway between 256 and 258 and rounds <em>down</em> to 256. Meanwhile 259 sits halfway between 258 and 260 and rounds <em>up</em> to 260.</p>
+<p>This rule stops values from drifting upward. Still, a loop hitting the same tie every time can round the same way over and over. Huge numbers above BF16's top limit turn into infinity. Tiny numbers below half its smallest step turn into zero.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">\operatorname{bf16}(u) = \Bigl\lfloor \frac{u + \mathtt{0x7FFF} + b}{2^{16}} \Bigr\rfloor</div>
+<p>In plain words: add 32,767 (0x7FFF in hex, half of 65,536 minus one) plus the last kept bit. Then drop the bottom 16 bits. That rounds up on a tie only when the kept bit is odd.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>For FP32 bits <i>u</i> (not NaN or infinity), let <span class="tex">\ell = u \bmod 2^{16}</span> be the dropped bits and <span class="tex">b = \lfloor u/2^{16}\rfloor \bmod 2</span> the last kept bit. Round-to-nearest-even is</p>
+<div class="tex-display">\operatorname{bf16}(u) = \Bigl\lfloor \frac{u + \mathtt{0x7FFF} + b}{2^{16}} \Bigr\rfloor</div>
+<p>so <span class="tex">\ell \lt \mathtt{0x8000}</span> truncates, <span class="tex">\ell \gt \mathtt{0x8000}</span> carries into the kept bits, and a tie carries only when <i>b</i> = 1. This avoids the systematic upward drift of always rounding ties up, but it does not guarantee equal numbers of upward and downward tie roundings for a particular set of inputs: repeatedly adding 1 to 256 (the stall below) ties downward every time. The carry propagates through the fraction into the exponent, which is how a value just below a power of two rounds up to it, and how values above the largest finite BF16 round to infinity (try 3.4e38). For a finite result in BF16's normal range that does not overflow, the error is at most half a unit in the last place, <span class="tex">|\hat x - x| \le u\,|x|</span> with <span class="tex">u = 2^{-8}</span>. Outside that range the relative bound fails: FP32 <span class="tex">2^{-135}</span> lies below half of BF16's smallest subnormal, <span class="tex">2^{-133}</span>, so it rounds to zero, a relative error of 1; and a result beyond the largest finite BF16 overflows to infinity.</p>
+</div>
+
+<figure class="figure">
+<div class="figure-stage" data-figure="gpu-bits"></div>
+<figcaption><strong>Try the ties.</strong> 257 rounds down to 256 and 259 rounds up to 260: both are exact ties, decided by the last kept bit.</figcaption>
+<noscript><p>Static description: 257 is FP32 0x43808000; the dropped bits are exactly 0x8000 and the last kept bit is 0, so BF16 keeps 0x4380 = 256. 259 is 0x43818000; the last kept bit is 1, so it rounds up to 0x4382 = 260.</p></noscript>
+</figure>
+
+<!-- engine-code:bf16_round -->
+
+<h2 id="one-rounding-per-store">One rounding per store</h2>
+<div data-level="simple">
+<p>Rounding happens at one clear spot: when a finished step writes its output to memory. All the maths inside that step runs in FP32 or wider. Fast fused GPU kernels may keep middle values in registers and reorder sums, so last bits can differ inside set limits. Still, they must keep every declared output store and never skip or add one. Strict routes must repeat their own bits on a rerun.</p>
+<p>Take the simple pair [0.25, −0.5]. Just like 0.1 is exact in base 10, powers of two like 1/4 and 1/2 are exact in binary. So FP32 and BF16 store both with zero error. A rating like 0.7 already rounds differently before the step even starts.</p>
+<p>Now run RMSNorm on [0.25, −0.5]. Its average squared value is 0.15625. Adding a tiny one-in-a-million floor (0.000001) and taking one over the square root gives a scale of 2.52981 (shown here in 64-bit math). In FP32, the saved answer is [0.6324535, −1.264907]. In BF16, that same answer rounds once to [0.6328125, −1.265625]. Because the inputs and maths matched, that single store is the only gap.</p>
+</div>
+<div data-level="expert">
+<p>Each logical graph output is rounded once, with round-to-nearest-even, from an FP32-or-wider value. A fused kernel may keep intermediates in registers, but it must keep the graph's rounding boundaries: it may not skip a logical store's rounding, and it may not add a rounding the graph does not have. That does not make its bytes identical to an unfused kernel's: a performance route may reassociate sums and contract a multiply and an add into one fused instruction, so the last bits can differ, and every route must stay within the pre-registered tolerance. A strict route must also reproduce its own bits when run again. The RMSNorm example uses the generic pair (0.25, −0.5), chosen because both entries are signed powers of two: they are exact in binary32 and in BF16, so the two formats start from identical inputs and the store is the only rounding. The film story's fictional, illustrative inputs would not isolate the store: its rating 0.7 is not a dyadic rational, so its binary32 value is already 0.699999988 and its BF16 value differs before any arithmetic. Mean square 0.15625, scale <span class="tex">1/\sqrt{\operatorname{mean}(x^2) + \varepsilon}</span> = 2.5298140 with <span class="tex">\varepsilon</span> = 10⁻⁶, stored once as FP32 (0.6324535, −1.264907) or BF16 (0.6328125, −1.265625) (64-bit arithmetic as an illustration of the store rule; in the network the block normalises the running values after the input projection, not the raw input).</p>
+</div>
+
+<h2 id="why-sums-stay-fp32">Why running totals stay in FP32</h2>
+<div data-level="simple">
+<p>Imagine counting 300 steps on a clicker that freezes at 256. Try adding 1 three hundred times while rounding to BF16 after every single add.</p>
+<p>The count climbs smoothly up to 256, then gets stuck. Each time you add 1, 257 is a tie that rounds right back down to 256. You finish at 256 instead of 300. At 256, the step upward is 2 while the step down toward zero is 1. So adding 0.75 (giving 256.75) falls below half the upward step and snaps back to 256, while subtracting 0.75 (giving 255.25) rounds cleanly to 255. FP32 sums stall too once a running total hits 16,777,216 — far higher than 256 — which is why running sums stay in FP32 until the very end.</p>
+</div>
+<div data-level="expert">
+<p>At <span class="tex">x = 2^8</span> the BF16 spacing is <span class="tex">2^{8-7} = 2</span>, so adding 1 is a tie that rounds to even and returns 256. The stall begins at step 257 (computed by the generator). In general, <span class="tex">s + a</span> rounds back to <span class="tex">s</span> when <span class="tex">|a|</span> is less than half the gap from <span class="tex">s</span> to its next BF16 neighbour in the direction of <span class="tex">a</span>; at exactly half, ties to even decide. Away from powers of two both gaps are <span class="tex">2^{\lfloor\log_2|s|\rfloor - 7}</span>, so any <span class="tex">|a| \lt 2^{\lfloor\log_2|s|\rfloor - 8}</span> is lost. At a power of two the gap towards zero is half as large: at <span class="tex">s = 256</span>, <span class="tex">+0.75</span> is lost (256.75 rounds to 256) but <span class="tex">-0.75</span> is not (255.25 rounds to 255). With FP32 accumulation the same loss starts only at <span class="tex">2^{24}</span>.</p>
+</div>
+<figure class="figure">
+<div class="figure-stage" data-figure="gpu-stall"></div>
+<figcaption><strong>The BF16 running total stalls at 256.</strong> Play or drag: both totals add 1 per step; the BF16 one is rounded after every addition and stops growing at addition 257.</figcaption>
+<noscript><p>Static description: the FP32 total rises in a straight line to 300. The BF16 total matches it up to 256, then stays at 256 for the remaining 44 additions, because 257 is a tie that rounds to the even neighbour 256.</p></noscript>
+</figure>
+<aside class="callout" data-kind="note"><p>Every FP32 and BF16 example on this page uses exact IEEE-754 bit rounding. That is the same rule our engines use on BF16 routes.</p></aside>

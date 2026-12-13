@@ -1,0 +1,21 @@
+# python_jax ROCm runtime pins for CPython 3.14, as published in the release metadata at:
+# https://pypi.org/pypi/jax/0.12.1/json
+# https://pypi.org/pypi/jaxlib/0.12.1/json
+# https://pypi.org/pypi/jax-rocm10-plugin/0.12.1.post1/json
+# https://pypi.org/pypi/jax-rocm10-pjrt/0.12.1.post1/json
+# Bootstrap verifies each archive's bytes against its hash below.
+# NumPy 2.5.5 (NUMERICS-001 reference pin) and all host test tools come from requirements/quality.lock.txt.
+jax==0.12.1 \
+    --hash=sha256:617d896256e0e3781f5e6b0e5bcdbe49b038d63f69d37dd8de1edf0f1c9f0573
+jaxlib==0.12.1 \
+    --hash=sha256:85007bf4dadbcdfd84b951cdbfefd3c418c2ff2c30e93760dc83166847345112
+jax-rocm10-plugin==0.12.1.post1 \
+    --hash=sha256:a6ec50e2d076055499763cfca100b54a23e66e6c29c1aaff680d8dba00c07176
+jax-rocm10-pjrt==0.12.1.post1 \
+    --hash=sha256:baa11fa2bf1cc5f6d80fd522312a30b0c0d36b60bda25c96f148b7fc81e52a16
+ml-dtypes==0.7.0 \
+    --hash=sha256:d0e87fdd2d380fa32f45e117687070b0e312b9f9a431bb0555edcd3a7821cb1d
+opt-einsum==3.4.0 \
+    --hash=sha256:69bb92469f86a1565195ece4ac0323943e83477171b91d24c35afe028a90d7cd
+scipy==1.18.1 \
+    --hash=sha256:ac0333bdf38309aa3dcbe7e3fa7ea29e7a2c37c6ea306a757b700ded8e4596ad

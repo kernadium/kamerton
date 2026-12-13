@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kamerton-test-harness"
+version = "0.1.0"
+description = "Neutral Kamerton smoke and development benchmark harnesses"
+requires-python = ">=3.14"
+dependencies = ["jsonschema==4.26.0", "rfc8785==0.1.4"]
+
+[project.urls]
+Documentation = "https://kamerton.kernadium.dev/"
+
+[project.scripts]
+kamerton-benchmark = "kamerton_benchmark.cli:entrypoint"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["kamerton_benchmark*", "kamerton_smoke*"]
+
+[tool.setuptools.package-data]
+"kamerton_benchmark.hardware_limits" = [
+    "probe_schemas/cpu-roof-probe-report.schema.json",
+    "probe_schemas/roof-probe-report.schema.json",
+]

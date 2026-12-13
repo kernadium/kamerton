@@ -1,0 +1,8 @@
+#pragma once
+
+#include <string_view>
+
+namespace kamerton::configuration::detail {
+inline constexpr std::string_view neutral_semantic_versions =
+    R"versions(@kamerton_neutral_semantic_versions@)versions";
+}

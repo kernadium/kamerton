@@ -1,0 +1,19 @@
+#pragma once
+
+#include <array>
+#include <string_view>
+#include "@kamerton_compiler_source_header@"
+
+namespace kamerton::kokkos::runner::detail::build {
+using ::kamerton::configuration::compiler_source::committed;
+using ::kamerton::configuration::compiler_source::tree;
+using ::kamerton::configuration::compiler_source::roots;
+using ::kamerton::configuration::compiler_source::receipt_path;
+using ::kamerton::configuration::compiler_source::receipt_sha256;
+// Registration binds source declarations; support still requires runtime probes.
+inline constexpr bool registered = @kamerton_kokkos_registered@;
+inline constexpr std::string_view compiler_name = "@CMAKE_CXX_COMPILER_ID@";
+inline constexpr std::string_view compiler_version = "@CMAKE_CXX_COMPILER_VERSION@";
+inline constexpr std::string_view strict_fixture_source_path = "@kamerton_strict_fixture_source_path@";
+inline constexpr std::string_view strict_fixture_schema = "@kamerton_strict_fixture_schema@";
+} // namespace kamerton::kokkos::runner::detail::build

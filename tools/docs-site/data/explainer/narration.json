@@ -1,0 +1,2294 @@
+{
+  "schema": "kamerton.docs-explainer-narration/v1",
+  "about": {
+    "purpose": "What the narrator says and the subtitles show, per track and per step. Guided is for a curious beginner (one idea per step, full names, no single-letter symbols); Expert is concise and technical, also in full names because it is spoken.",
+    "groups": "A group is a video id: 'inference', 'training' (forward, loss and backward), one 'optim.<optimizer>' per optimizer chapter of the training video ('optim.adamw', 'optim.adam', 'optim.sgd', 'optim.muon'; AdamW and Muon come from the canonical reference while Adam and SGD with momentum are educational comparisons) and 'optim.race' (the loss over thirty steps). Each player step names its group in its 'narration' property; step ids are unique within a page, so looking a step id up across the page's groups finds the same entry. The training video adds the group \"learning\" (the chapter \"It learns the rule by itself\"), played after the race in every optimizer sequence.",
+    "order": "Entries are in play order. A step listed in only one track plays only in that track. Every step id is a step of data/explainer/storyboard.json for that track.",
+    "placeholders": "{{/json/pointer|n}} is the trace.json number at that JSON Pointer with n decimals and a typographic minus, exactly as assets/explainer/core.js renderCaption formats it. The voice and the subtitles resolve it identically.",
+    "terms": "phrase: an exact, case-sensitive substring of text to colour; token: a colour token from glossary.json ('act', 'w', 'gate', 'grad', 'opt', 'loss'); term: the glossary term id, for a tooltip."
+  },
+  "tracks": {
+    "guided": {
+      "inference": [
+        {
+          "step": "title",
+          "text": "Should I watch a film tonight? This video follows two numbers through a tiny network and turns them into two scores that help me decide.",
+          "terms": [
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            }
+          ]
+        },
+        {
+          "step": "g-story",
+          "text": "Here are two made-up evenings, invented for this example, not real data. On the first the film is rated 7 out of 10 and I am a little tired; on the second it is rated 9 and I am quite tired.",
+          "terms": []
+        },
+        {
+          "step": "g-features",
+          "text": "The network only sees numbers: the rating divided by 10, {{/inference/fp32/steps/input/values/input/value/0/0|1}}, and how tired I am, {{/inference/fp32/steps/input/values/input/value/0/1|1}}. These are its input features, not neurons.",
+          "terms": [
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            },
+            {
+              "phrase": "input features",
+              "token": "act",
+              "term": "input_feature"
+            },
+            {
+              "phrase": "neurons",
+              "token": "w",
+              "term": "neuron"
+            }
+          ]
+        },
+        {
+          "step": "g-scores",
+          "text": "It answers with two scores: how much I would enjoy the film, and how sleepy I would feel after it. They are estimates on a 0 to 1 scale, not probabilities, and I still decide.",
+          "terms": []
+        },
+        {
+          "step": "g-interaction",
+          "text": "Usually the more tired I am, the sleepier I feel after a film, but a brilliant film keeps me awake. When one input changes what another input does, no straight-line rule can capture it across many evenings, and that is why the network has hidden neurons.",
+          "terms": [
+            {
+              "phrase": "input",
+              "token": "act",
+              "term": "input"
+            },
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            },
+            {
+              "phrase": "neurons",
+              "token": "w",
+              "term": "neuron"
+            }
+          ]
+        },
+        {
+          "step": "g-units",
+          "text": "Zoom into the first layer: the two input features on the left, two neurons on the right. Each line carries a weight, a number the network learns.",
+          "terms": [
+            {
+              "phrase": "input features",
+              "token": "act",
+              "term": "input_feature"
+            },
+            {
+              "phrase": "neurons",
+              "token": "w",
+              "term": "neuron"
+            },
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            }
+          ]
+        },
+        {
+          "step": "g-unit1",
+          "text": "A neuron is a tiny calculator. It multiplies each input by its weight, which says how much that input matters and whether it pushes up or down, and then adds the results.",
+          "terms": [
+            {
+              "phrase": "neuron",
+              "token": "w",
+              "term": "neuron"
+            },
+            {
+              "phrase": "input",
+              "token": "act",
+              "term": "input"
+            },
+            {
+              "phrase": "weight",
+              "token": "w",
+              "term": "weight"
+            }
+          ]
+        },
+        {
+          "step": "g-unit1-sum",
+          "text": "Here the result is a small number just below zero. Neurons that only weigh and add like this are called linear units.",
+          "terms": [
+            {
+              "phrase": "linear units",
+              "token": "w",
+              "term": "linear_unit"
+            }
+          ]
+        },
+        {
+          "step": "g-unit2",
+          "text": "The second neuron does the same with its own weights. These two outputs are the network's running values, the residual stream: every later step works on them.",
+          "terms": [
+            {
+              "phrase": "weights",
+              "token": "w",
+              "term": "weight"
+            },
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            },
+            {
+              "phrase": "running values",
+              "token": "act",
+              "term": "residual_stream"
+            }
+          ]
+        },
+        {
+          "step": "g-units-matrix",
+          "text": "Written as a table, the four weights form a matrix, one row per neuron. Multiplying the input by this matrix computes both neurons at once.",
+          "terms": [
+            {
+              "phrase": "weights",
+              "token": "w",
+              "term": "weight"
+            },
+            {
+              "phrase": "input",
+              "token": "act",
+              "term": "input"
+            },
+            {
+              "phrase": "neurons",
+              "token": "w",
+              "term": "neuron"
+            }
+          ]
+        },
+        {
+          "step": "block",
+          "text": "Next comes the block. Real networks stack dozens of these blocks; ours has one. It has two roads: a shortcut that keeps the running values as they are, and a road that works out a correction.",
+          "terms": [
+            {
+              "phrase": "block",
+              "token": "act",
+              "term": "block"
+            },
+            {
+              "phrase": "running values",
+              "token": "act",
+              "term": "residual_stream"
+            },
+            {
+              "phrase": "correction",
+              "token": "act",
+              "term": "correction"
+            }
+          ]
+        },
+        {
+          "step": "g-block-roads",
+          "text": "At the end of the block the two roads meet and are added together. We follow the lower road one step at a time.",
+          "terms": [
+            {
+              "phrase": "block",
+              "token": "act",
+              "term": "block"
+            },
+            {
+              "phrase": "step",
+              "token": "opt",
+              "term": "step"
+            }
+          ]
+        },
+        {
+          "step": "rms-intro",
+          "text": "First the block evens out the size of the running values. This step is not a neuron: it divides both by their typical size. That helps keep the numbers in a similar range from block to block, which makes training easier.",
+          "terms": [
+            {
+              "phrase": "running values",
+              "token": "act",
+              "term": "residual_stream"
+            },
+            {
+              "phrase": "neuron",
+              "token": "w",
+              "term": "neuron"
+            },
+            {
+              "phrase": "typical size",
+              "token": "act",
+              "term": "rms"
+            }
+          ]
+        },
+        {
+          "step": "rms-square",
+          "text": "To measure the typical size, square each value, so that values below zero count as much as values above.",
+          "terms": [
+            {
+              "phrase": "typical size",
+              "token": "act",
+              "term": "rms"
+            },
+            {
+              "phrase": "square",
+              "token": "act",
+              "term": "square"
+            }
+          ]
+        },
+        {
+          "step": "rms-mean",
+          "text": "Then take their average: the typical squared size.",
+          "terms": []
+        },
+        {
+          "step": "rms-root",
+          "text": "Add a tiny safety number, so we never divide by zero, and take the square root: that is the typical size.",
+          "terms": [
+            {
+              "phrase": "tiny safety number",
+              "token": "act",
+              "term": "rms_epsilon"
+            },
+            {
+              "phrase": "square",
+              "token": "act",
+              "term": "square"
+            },
+            {
+              "phrase": "typical size",
+              "token": "act",
+              "term": "rms"
+            }
+          ]
+        },
+        {
+          "step": "rms-scale",
+          "text": "Dividing by it keeps the values' direction but gives them a typical size of about 1. Each is then multiplied by its own learned gain, which starts at 1.",
+          "terms": [
+            {
+              "phrase": "typical size",
+              "token": "act",
+              "term": "rms"
+            },
+            {
+              "phrase": "gain",
+              "token": "w",
+              "term": "gain"
+            }
+          ]
+        },
+        {
+          "step": "g-rms-recap",
+          "text": "So far: the block has evened out the size of the running values without changing their direction.",
+          "terms": [
+            {
+              "phrase": "block",
+              "token": "act",
+              "term": "block"
+            },
+            {
+              "phrase": "running values",
+              "token": "act",
+              "term": "residual_stream"
+            }
+          ]
+        },
+        {
+          "step": "g-gated",
+          "text": "Now the hidden neurons, called gated hidden neurons. Each one has two rows of incoming weights: an up row, which works out a value, and a gate row, which decides how much of that value gets through.",
+          "terms": [
+            {
+              "phrase": "neurons",
+              "token": "w",
+              "term": "neuron"
+            },
+            {
+              "phrase": "gated hidden neurons",
+              "token": "gate",
+              "term": "gated_hidden_neuron"
+            },
+            {
+              "phrase": "weights",
+              "token": "w",
+              "term": "weight"
+            }
+          ]
+        },
+        {
+          "step": "g-gated-up",
+          "text": "The first neuron's up row weighs the evened-out values and adds them: that is its up value.",
+          "terms": [
+            {
+              "phrase": "neuron",
+              "token": "w",
+              "term": "neuron"
+            }
+          ]
+        },
+        {
+          "step": "g-gated-gate",
+          "text": "Its gate row does the same and gives its gate value, here just above zero. The second neuron's gate value is a small negative number.",
+          "terms": []
+        },
+        {
+          "step": "silu-curve",
+          "text": "The gate value goes through a smooth curve and becomes a multiplier for the up value. A gate near zero nearly switches the value off; a large positive gate lets it through, and the multiplier can even be more than 1. A small negative gate gives a small negative multiplier. Because the curve is smooth, training can adjust each gate a little at a time.",
+          "terms": []
+        },
+        {
+          "step": "silu-ride",
+          "text": "For the first neuron, the gate is just above zero, so its multiplier is almost zero. For the second, the small negative gate gives a small negative multiplier.",
+          "terms": [
+            {
+              "phrase": "neuron",
+              "token": "w",
+              "term": "neuron"
+            }
+          ]
+        },
+        {
+          "step": "g-gated-out",
+          "text": "The first neuron's output is its up value times its multiplier. The multiplier is almost zero, so almost nothing gets through: this gate is nearly closed for this evening.",
+          "terms": [
+            {
+              "phrase": "neuron",
+              "token": "w",
+              "term": "neuron"
+            }
+          ]
+        },
+        {
+          "step": "g-gated-two",
+          "text": "The second neuron's up value times its small negative multiplier gives a small negative output. The gate made it negative.",
+          "terms": [
+            {
+              "phrase": "neuron",
+              "token": "w",
+              "term": "neuron"
+            }
+          ]
+        },
+        {
+          "step": "g-gated-matrix",
+          "text": "Written as tables, the up rows and the gate rows form two matrices. They compute every up value and every gate value at once.",
+          "terms": []
+        },
+        {
+          "step": "swiglu-mul",
+          "text": "So each gated hidden neuron gives one number: its up value, scaled by its gate. The gate is worked out from the same inputs, so a feature can matter a lot for one evening and be switched off for another. That is how one input can change what another one does.",
+          "terms": [
+            {
+              "phrase": "gated hidden neuron",
+              "token": "gate",
+              "term": "gated_hidden_neuron"
+            },
+            {
+              "phrase": "up value",
+              "token": "act",
+              "term": "up"
+            },
+            {
+              "phrase": "gate",
+              "token": "gate",
+              "term": "gate"
+            }
+          ]
+        },
+        {
+          "step": "g-swiglu-recap",
+          "text": "So far: two gated hidden neurons weighed, added and scaled the evened-out values into one number each.",
+          "terms": [
+            {
+              "phrase": "gated hidden neurons",
+              "token": "gate",
+              "term": "gated_hidden_neuron"
+            }
+          ]
+        },
+        {
+          "step": "g-down",
+          "text": "Each gated hidden neuron sends its output along its own outgoing weights, the down weights. Two nodes add up what arrives and mix the outputs back into two numbers: the correction.",
+          "terms": [
+            {
+              "phrase": "gated hidden neuron",
+              "token": "gate",
+              "term": "gated_hidden_neuron"
+            },
+            {
+              "phrase": "down weights",
+              "token": "w",
+              "term": "down_weights"
+            },
+            {
+              "phrase": "correction",
+              "token": "act",
+              "term": "correction"
+            }
+          ]
+        },
+        {
+          "step": "down",
+          "text": "Written as a matrix, the down weights make both numbers of the correction at once.",
+          "terms": [
+            {
+              "phrase": "down weights",
+              "token": "w",
+              "term": "down_weights"
+            },
+            {
+              "phrase": "correction",
+              "token": "act",
+              "term": "correction"
+            }
+          ]
+        },
+        {
+          "step": "residual",
+          "text": "Now the two roads meet: the correction is added to the running values that took the shortcut.",
+          "terms": [
+            {
+              "phrase": "correction",
+              "token": "act",
+              "term": "correction"
+            },
+            {
+              "phrase": "running values",
+              "token": "act",
+              "term": "residual_stream"
+            }
+          ]
+        },
+        {
+          "step": "g-add-recap",
+          "text": "So far: the block worked out a correction and added it to the running values it kept. A block never replaces the running values, it only adds to them. The shortcut gives information a direct path through the network, and in training the blame travels back the same way. That helps networks with many blocks train.",
+          "terms": [
+            {
+              "phrase": "block",
+              "token": "act",
+              "term": "block"
+            },
+            {
+              "phrase": "correction",
+              "token": "act",
+              "term": "correction"
+            },
+            {
+              "phrase": "running values",
+              "token": "act",
+              "term": "residual_stream"
+            }
+          ]
+        },
+        {
+          "step": "g-out-norm",
+          "text": "Before answering, the network evens out the size once more, the same way as before.",
+          "terms": [
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            }
+          ]
+        },
+        {
+          "step": "g-out-units",
+          "text": "Two output neurons weigh these values and add them up, and each then adds one more learned number, a bias. A bias is the same for every evening: a positive sleepiness bias raises that score by the same amount on every evening, a bit like a general tendency. Tonight's details then move the score up or down from there.",
+          "terms": [
+            {
+              "phrase": "output neurons",
+              "token": "w",
+              "term": "neuron"
+            },
+            {
+              "phrase": "bias",
+              "token": "w",
+              "term": "output_bias"
+            }
+          ]
+        },
+        {
+          "step": "g-out-scores",
+          "text": "One gives the enjoyment score, the other the sleepiness score. Nothing has been learned yet and the biases start at zero, so both scores are rough and even below 0; training will move them towards what really happened. A bias is optional: this network uses one only here, at the output.",
+          "terms": [
+            {
+              "phrase": "enjoyment score",
+              "token": "loss",
+              "term": "enjoyment_score"
+            },
+            {
+              "phrase": "sleepiness score",
+              "token": "loss",
+              "term": "sleepiness_score"
+            },
+            {
+              "phrase": "bias",
+              "token": "w",
+              "term": "output_bias"
+            }
+          ]
+        },
+        {
+          "step": "batch",
+          "text": "The second evening goes through the same weights at the same time. Inputs that go through together are called a batch. A batch can reuse each weight for every input instead of fetching it again for each one, and it gives the graphics card's matrix units more work at once, so a large batch can handle each input much faster than one at a time.",
+          "terms": [
+            {
+              "phrase": "weights",
+              "token": "w",
+              "term": "weight"
+            },
+            {
+              "phrase": "batch",
+              "token": "act",
+              "term": "batch"
+            }
+          ]
+        },
+        {
+          "step": "g-recap",
+          "text": "So far: weigh and add, even out, gate, recombine and add back, even out, weigh and add. The weights never changed; learning them is the next video.",
+          "terms": [
+            {
+              "phrase": "even out",
+              "token": "act",
+              "term": "rmsnorm"
+            },
+            {
+              "phrase": "weights",
+              "token": "w",
+              "term": "weight"
+            }
+          ]
+        }
+      ],
+      "training": [
+        {
+          "step": "title",
+          "text": "Last time the network scored two made-up evenings. Now we tell it what really happened, and it learns from its mistake.",
+          "terms": [
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            }
+          ]
+        },
+        {
+          "step": "forward",
+          "text": "First it scores both evenings again, exactly as before.",
+          "terms": []
+        },
+        {
+          "step": "g-memory",
+          "text": "This time it also keeps the numbers from the way forward that the way back will need: the activation cache. How much a weight is to blame depends on the number it saw on the way forward. In big networks this memory can get huge. One way out is to drop some values and work them out again when they are needed: that is called activation checkpointing. It saves memory at the cost of extra computing. Here we keep them all.",
+          "terms": []
+        },
+        {
+          "step": "g-targets",
+          "text": "Next to its scores we write what really happened, the targets: on the first evening I enjoyed the film, {{/training/fp32/loss/values/target/value/0/0|1}}, and felt a little sleepy, {{/training/fp32/loss/values/target/value/0/1|1}}; on the second, {{/training/fp32/loss/values/target/value/1/0|1}} and {{/training/fp32/loss/values/target/value/1/1|1}}.",
+          "terms": [
+            {
+              "phrase": "targets",
+              "token": "loss",
+              "term": "target"
+            }
+          ]
+        },
+        {
+          "step": "g-misses",
+          "text": "Each miss is a score minus its target. Some misses are big: the network is far off.",
+          "terms": [
+            {
+              "phrase": "miss",
+              "token": "loss",
+              "term": "miss"
+            },
+            {
+              "phrase": "target",
+              "token": "loss",
+              "term": "target"
+            },
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            }
+          ]
+        },
+        {
+          "step": "g-square-misses",
+          "text": "Square each miss, so that misses in both directions count, and big misses count much more.",
+          "terms": [
+            {
+              "phrase": "misses",
+              "token": "loss",
+              "term": "miss"
+            }
+          ]
+        },
+        {
+          "step": "g-loss-average",
+          "text": "The average of the four squares is the loss: one number that says how wrong we were. Training means making this one number smaller.",
+          "terms": [
+            {
+              "phrase": "squares",
+              "token": "act",
+              "term": "square"
+            },
+            {
+              "phrase": "loss",
+              "token": "loss",
+              "term": "loss"
+            }
+          ]
+        },
+        {
+          "step": "back-dy",
+          "text": "Now the blame goes backwards. Each score's share of the blame is called its gradient; here it is simply half its miss. Its sign says whether the score was too high or too low: to lower the loss, the score has to move the other way.",
+          "terms": [
+            {
+              "phrase": "gradient",
+              "token": "grad",
+              "term": "gradient"
+            },
+            {
+              "phrase": "miss",
+              "token": "loss",
+              "term": "miss"
+            }
+          ]
+        },
+        {
+          "step": "back-flow",
+          "text": "The blame flows back through every step in reverse order, and each weight it passes collects its own share, called its gradient.",
+          "terms": [
+            {
+              "phrase": "step",
+              "token": "opt",
+              "term": "step"
+            },
+            {
+              "phrase": "weight",
+              "token": "w",
+              "term": "weight"
+            },
+            {
+              "phrase": "gradient",
+              "token": "grad",
+              "term": "gradient"
+            }
+          ]
+        },
+        {
+          "step": "g-grad-zoom",
+          "text": "Zoom in on one of the down weights. For the first evening, its share of the blame is the number it saw on the way forward, times the blame that came back to it. That is why the activation cache was kept.",
+          "terms": [
+            {
+              "phrase": "weight",
+              "token": "w",
+              "term": "weight"
+            },
+            {
+              "phrase": "activation cache",
+              "token": "act",
+              "term": "activation_cache"
+            }
+          ]
+        },
+        {
+          "step": "g-grad-sum",
+          "text": "The second evening adds its own share, and the two together make this weight's gradient: one update learns from the whole batch at once. Real training uses batches of many examples; a larger, well-mixed batch can make each step steadier, and it gives the hardware more work at once.",
+          "terms": [
+            {
+              "phrase": "weight",
+              "token": "w",
+              "term": "weight"
+            },
+            {
+              "phrase": "gradient",
+              "token": "grad",
+              "term": "gradient"
+            }
+          ]
+        },
+        {
+          "step": "back-all",
+          "text": "The same bookkeeping runs back through every box. Now all {{/network/configuration/parameter_count|0}} numbers in the network have a gradient.",
+          "terms": [
+            {
+              "phrase": "gradient",
+              "token": "grad",
+              "term": "gradient"
+            }
+          ]
+        },
+        {
+          "step": "g-back-recap",
+          "text": "So far: every weight knows which way to move to make the loss smaller, and how strongly.",
+          "terms": [
+            {
+              "phrase": "weight",
+              "token": "w",
+              "term": "weight"
+            },
+            {
+              "phrase": "loss",
+              "token": "loss",
+              "term": "loss"
+            }
+          ]
+        }
+      ],
+      "optim.adamw": [
+        {
+          "step": "adamw-gradient",
+          "text": "Now every weight takes a small step. A gradient points the way the loss would grow, so on this first update each weight is pushed the other way. We follow three of them, whose gradients are very different in size.",
+          "terms": [
+            {
+              "phrase": "weight",
+              "token": "w",
+              "term": "weight"
+            },
+            {
+              "phrase": "gradient",
+              "token": "grad",
+              "term": "gradient"
+            }
+          ]
+        },
+        {
+          "step": "adamw-moments",
+          "text": "AdamW, the optimizer our engines use, keeps two memories for every weight: the momentum, an average of its recent gradients, and an average of their squares, which tells their typical size.",
+          "terms": [
+            {
+              "phrase": "AdamW",
+              "token": "opt",
+              "term": "adamw"
+            },
+            {
+              "phrase": "momentum",
+              "token": "opt",
+              "term": "momentum"
+            },
+            {
+              "phrase": "average of their squares",
+              "token": "opt",
+              "term": "second_moment"
+            }
+          ]
+        },
+        {
+          "step": "adamw-bias-correction",
+          "text": "Both memories started at zero, so after one step they are still far too small. AdamW scales them back up to full size.",
+          "terms": [
+            {
+              "phrase": "scales them back up",
+              "token": "opt",
+              "term": "bias_correction"
+            }
+          ]
+        },
+        {
+          "step": "g-adamw-ratio",
+          "text": "Then it divides the momentum by the typical size. For the three weights we follow, that gives numbers close to plus or minus one, with the sign of each gradient.",
+          "terms": [
+            {
+              "phrase": "momentum",
+              "token": "opt",
+              "term": "corrected_momentum"
+            },
+            {
+              "phrase": "typical size",
+              "token": "opt",
+              "term": "gradient_size"
+            },
+            {
+              "phrase": "gradient",
+              "token": "grad",
+              "term": "gradient"
+            }
+          ]
+        },
+        {
+          "step": "adamw-step-size",
+          "text": "So these three weights are pushed by about the same small amount, the learning rate, even though their gradients are very different in size.",
+          "terms": [
+            {
+              "phrase": "weight",
+              "token": "w",
+              "term": "weight"
+            },
+            {
+              "phrase": "learning rate",
+              "token": "opt",
+              "term": "learning_rate"
+            },
+            {
+              "phrase": "gradients",
+              "token": "grad",
+              "term": "gradient"
+            }
+          ]
+        },
+        {
+          "step": "adamw-decay",
+          "text": "Weight decay acts on most of the weights. Before each update, it gently pulls them a little closer to zero. So every push leaves a mark that slowly fades. When the evenings agree on a push, it builds up. A push that is not repeated fades away. That can help the network generalize: learn patterns that work on new evenings, rather than memorize the training ones. Too strong a pull can make useful patterns harder to learn.",
+          "terms": [
+            {
+              "phrase": "Weight decay",
+              "token": "opt",
+              "term": "weight_decay"
+            }
+          ]
+        },
+        {
+          "step": "adamw-exemptions",
+          "text": "In this recipe every weight and gain is shrunk this way, except the output bias: it only sets the scores' offset, and shrinking it would pull that offset towards zero.",
+          "terms": [
+            {
+              "phrase": "gain",
+              "token": "w",
+              "term": "gain"
+            },
+            {
+              "phrase": "output bias",
+              "token": "w",
+              "term": "output_bias"
+            }
+          ]
+        },
+        {
+          "step": "adamw-new-weights",
+          "text": "Every weight takes its step. After this one update, the loss is a little smaller.",
+          "terms": [
+            {
+              "phrase": "loss",
+              "token": "loss",
+              "term": "loss"
+            }
+          ]
+        },
+        {
+          "step": "g-adamw-recap",
+          "text": "So far, one full turn of the loop: forward, loss, blame backwards, and a small step for every weight.",
+          "terms": [
+            {
+              "phrase": "loss",
+              "token": "loss",
+              "term": "loss"
+            },
+            {
+              "phrase": "blame",
+              "token": "grad",
+              "term": "gradient"
+            }
+          ]
+        },
+        {
+          "step": "g-toy",
+          "text": "One step on two made-up evenings shows how learning works, not how to predict real taste: two evenings are not enough to show it the brilliant-film rule. And an update does not have to make every score better.",
+          "terms": [
+            {
+              "phrase": "step",
+              "token": "opt",
+              "term": "step"
+            }
+          ]
+        }
+      ],
+      "optim.adam": [
+        {
+          "step": "adam-same",
+          "text": "This is Adam, an educational comparison, not one of our engines' optimizers. It is AdamW without weight decay, and it sees exactly the same gradients.",
+          "terms": [
+            {
+              "phrase": "educational comparison",
+              "token": "opt",
+              "term": "adam"
+            },
+            {
+              "phrase": "weight decay",
+              "token": "opt",
+              "term": "weight_decay"
+            },
+            {
+              "phrase": "gradients",
+              "token": "grad",
+              "term": "gradient"
+            }
+          ]
+        },
+        {
+          "step": "adam-memories",
+          "text": "Same two memories, same start-up correction, same step direction. So these three weights are again pushed by about the learning rate.",
+          "terms": [
+            {
+              "phrase": "start-up correction",
+              "token": "opt",
+              "term": "bias_correction"
+            },
+            {
+              "phrase": "step direction",
+              "token": "opt",
+              "term": "step_direction"
+            },
+            {
+              "phrase": "learning rate",
+              "token": "opt",
+              "term": "learning_rate"
+            }
+          ]
+        },
+        {
+          "step": "adam-one-difference",
+          "text": "The one difference: there is no gentle pull towards zero. Adam's step starts from the weight itself.",
+          "terms": [
+            {
+              "phrase": "gentle pull towards zero",
+              "token": "opt",
+              "term": "weight_decay"
+            }
+          ]
+        },
+        {
+          "step": "adam-new-weights",
+          "text": "The rings mark AdamW's new weights, and Adam's land just beside them. The gap is exactly AdamW's pull towards zero.",
+          "terms": [
+            {
+              "phrase": "new weights",
+              "token": "w",
+              "term": "new_weight"
+            }
+          ]
+        },
+        {
+          "step": "g-adam-recap",
+          "text": "So far: Adam is AdamW without the pull towards zero. On this first step the two land almost on top of each other.",
+          "terms": [
+            {
+              "phrase": "pull towards zero",
+              "token": "opt",
+              "term": "weight_decay"
+            }
+          ]
+        }
+      ],
+      "optim.sgd": [
+        {
+          "step": "sgd-gradient",
+          "text": "This is SGD with momentum, an educational comparison, not one of our engines' optimizers. It starts from the same weights and sees the same gradients.",
+          "terms": [
+            {
+              "phrase": "educational comparison",
+              "token": "opt",
+              "term": "sgd"
+            },
+            {
+              "phrase": "gradients",
+              "token": "grad",
+              "term": "gradient"
+            }
+          ]
+        },
+        {
+          "step": "sgd-momentum",
+          "text": "It keeps one memory per weight, a running sum of its gradients called the momentum. On the first step, it is simply the gradient.",
+          "terms": [
+            {
+              "phrase": "momentum",
+              "token": "opt",
+              "term": "momentum_buffer"
+            },
+            {
+              "phrase": "gradient",
+              "token": "grad",
+              "term": "gradient"
+            }
+          ]
+        },
+        {
+          "step": "sgd-step",
+          "text": "Its step is the learning rate times that memory, so the steps are as uneven as the gradients. The thin arrows are AdamW's steps, all about the same size.",
+          "terms": [
+            {
+              "phrase": "learning rate",
+              "token": "opt",
+              "term": "learning_rate"
+            },
+            {
+              "phrase": "gradients",
+              "token": "grad",
+              "term": "gradient"
+            }
+          ]
+        },
+        {
+          "step": "sgd-new-weights",
+          "text": "The weights take these uneven steps, and on this first step the loss falls further than with AdamW.",
+          "terms": [
+            {
+              "phrase": "loss",
+              "token": "loss",
+              "term": "loss"
+            }
+          ]
+        },
+        {
+          "step": "g-sgd-recap",
+          "text": "So far: with this learning rate, weights with larger gradients take larger first steps. This one example does not tell us which optimizer or learning rate would suit another problem.",
+          "terms": [
+            {
+              "phrase": "gradients",
+              "token": "grad",
+              "term": "gradient"
+            },
+            {
+              "phrase": "learning rate",
+              "token": "opt",
+              "term": "learning_rate"
+            }
+          ]
+        }
+      ],
+      "optim.muon": [
+        {
+          "step": "muon-variant",
+          "text": "This is Muon, an optional optimizer of the project, in a full-precision and an 8-bit version. What you see comes straight from the reference implementation.",
+          "terms": [
+            {
+              "phrase": "Muon",
+              "token": "opt",
+              "term": "muon"
+            }
+          ]
+        },
+        {
+          "step": "g-muon-where",
+          "text": "It is built in the reference implementation and the .NET educational engine, while every engine includes AdamW.",
+          "terms": [
+            {
+              "phrase": "AdamW",
+              "token": "opt",
+              "term": "adamw"
+            }
+          ]
+        },
+        {
+          "step": "muon-momentum",
+          "text": "Muon keeps a running average of the table of gradients, the momentum table. Then it looks one step further ahead along it.",
+          "terms": [
+            {
+              "phrase": "table of gradients",
+              "token": "grad",
+              "term": "gradient_matrix"
+            },
+            {
+              "phrase": "momentum table",
+              "token": "opt",
+              "term": "momentum_matrix"
+            }
+          ]
+        },
+        {
+          "step": "muon-ellipse",
+          "text": "This table turns the circle into an oval: it stretches one direction much more than the other.",
+          "terms": [
+            {
+              "phrase": "stretches",
+              "token": "opt",
+              "term": "singular_values"
+            }
+          ]
+        },
+        {
+          "step": "muon-normalize",
+          "text": "First, Muon divides the table by its overall size, so that no direction is stretched by more than 1.",
+          "terms": [
+            {
+              "phrase": "overall size",
+              "token": "opt",
+              "term": "frobenius_norm"
+            }
+          ]
+        },
+        {
+          "step": "muon-newton-schulz-1",
+          "text": "Then it repeats a fixed recipe, called Newton–Schulz. In the first round the small stretch grows to almost 1, while the large one swings down, further from 1: each round reshuffles the stretches, it does not move each one closer to 1.",
+          "terms": [
+            {
+              "phrase": "Newton–Schulz",
+              "token": "opt",
+              "term": "newton_schulz"
+            },
+            {
+              "phrase": "stretches",
+              "token": "opt",
+              "term": "singular_values"
+            }
+          ]
+        },
+        {
+          "step": "muon-newton-schulz-all",
+          "text": "After {{/optimizers/muon/definition/newton_schulz/iterations|0}} rounds both stretches sit inside the shaded band: every direction is now stretched by roughly the same amount, though not exactly.",
+          "terms": [
+            {
+              "phrase": "stretches",
+              "token": "opt",
+              "term": "singular_values"
+            },
+            {
+              "phrase": "shaded band",
+              "token": "opt",
+              "term": "band"
+            }
+          ]
+        },
+        {
+          "step": "muon-weights",
+          "text": "Here are the up weights before this step.",
+          "terms": [
+            {
+              "phrase": "up weights",
+              "token": "w",
+              "term": "up_weights"
+            }
+          ]
+        },
+        {
+          "step": "muon-update",
+          "text": "Muon shrinks them a little, then moves them by the learning rate, scaled for the table's shape, in the evened-out direction. The other weights, such as the gains and the output bias, still use AdamW.",
+          "terms": [
+            {
+              "phrase": "learning rate",
+              "token": "opt",
+              "term": "learning_rate"
+            },
+            {
+              "phrase": "table's shape",
+              "token": "opt",
+              "term": "shape_scale"
+            },
+            {
+              "phrase": "evened-out direction",
+              "token": "opt",
+              "term": "orthogonalized"
+            },
+            {
+              "phrase": "gains",
+              "token": "w",
+              "term": "gain"
+            },
+            {
+              "phrase": "output bias",
+              "token": "w",
+              "term": "output_bias"
+            }
+          ]
+        },
+        {
+          "step": "g-muon-recap",
+          "text": "So far: Muon evens out how a whole table of weights is pushed, so that no direction gets a much bigger push than another. It is an optional optimizer in the reference implementation and the .NET educational engine.",
+          "terms": [
+            {
+              "phrase": "Muon",
+              "token": "opt",
+              "term": "muon"
+            },
+            {
+              "phrase": "table of weights",
+              "token": "w",
+              "term": "matrix"
+            }
+          ]
+        }
+      ],
+      "optim.race": [
+        {
+          "step": "race-adamw",
+          "text": "Now repeat the loop {{/optimizers/steps|0}} times on the same two evenings. With AdamW, the loss falls close to zero.",
+          "terms": [
+            {
+              "phrase": "AdamW",
+              "token": "opt",
+              "term": "adamw"
+            },
+            {
+              "phrase": "loss",
+              "token": "loss",
+              "term": "loss"
+            }
+          ]
+        },
+        {
+          "step": "race-all",
+          "text": "Here are three other update rules from the same start: Muon from the reference implementation, plus Adam and SGD with momentum as educational comparisons. Every engine uses AdamW; Muon is an optional optimizer built in the reference implementation and the .NET educational engine.",
+          "terms": [
+            {
+              "phrase": "Muon",
+              "token": "opt",
+              "term": "muon"
+            },
+            {
+              "phrase": "educational comparisons",
+              "token": "opt",
+              "term": "optimizer"
+            },
+            {
+              "phrase": "AdamW",
+              "token": "opt",
+              "term": "adamw"
+            }
+          ]
+        },
+        {
+          "step": "g-race-sgd",
+          "text": "SGD with momentum overshoots: its loss climbs back up for a while before it comes down again.",
+          "terms": [
+            {
+              "phrase": "SGD with momentum",
+              "token": "opt",
+              "term": "sgd"
+            },
+            {
+              "phrase": "loss",
+              "token": "loss",
+              "term": "loss"
+            }
+          ]
+        },
+        {
+          "step": "race-tail",
+          "text": "Zoom in on the end: after thirty steps all four losses are small. Several curves have bumps, because an update does not have to lower the loss every time.",
+          "terms": [
+            {
+              "phrase": "loss",
+              "token": "loss",
+              "term": "loss"
+            }
+          ]
+        },
+        {
+          "step": "g-race-recap",
+          "text": "That is training: repeat the loop, and the loss goes down. Everything here was a setting we chose: the optimizer, the learning rate, the batch size, the number of steps and the weight decay. These settings decide whether a network learns well, slowly or not at all. The best values differ from problem to problem and depend on each other, so finding a good combination can take many training runs, which is slow and expensive. One tiny problem cannot tell which choice is best in general.",
+          "terms": [
+            {
+              "phrase": "loss",
+              "token": "loss",
+              "term": "loss"
+            },
+            {
+              "phrase": "optimizer",
+              "token": "opt",
+              "term": "optimizer"
+            }
+          ]
+        }
+      ],
+      "learning": [
+        {
+          "step": "g-learn-question",
+          "text": "Can a network find a rule by itself, if we only show it examples? Here is a made-up rule: the better the film, the less tiredness matters.",
+          "terms": [
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            },
+            {
+              "phrase": "tiredness",
+              "token": "act",
+              "term": "tiredness"
+            }
+          ]
+        },
+        {
+          "step": "g-learn-data",
+          "text": "We invented {{/learning/about/evening_count|0}} evenings from that rule, with a little randomness, and trained the same tiny network on them. We never told it the rule.",
+          "terms": [
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            }
+          ]
+        },
+        {
+          "step": "g-learn-before",
+          "text": "This map colours the predicted sleepiness for every rating, left to right, and every level of tiredness, bottom to top. Before training, almost every guess is below 0, which makes no sense on a 0 to 1 scale.",
+          "terms": [
+            {
+              "phrase": "tiredness",
+              "token": "act",
+              "term": "tiredness"
+            }
+          ]
+        },
+        {
+          "step": "g-learn-train",
+          "text": "Training nudges the weights {{/learning/about/training/steps|0}} times, two evenings at a time. The loss over all the evenings falls close to zero.",
+          "terms": [
+            {
+              "phrase": "weights",
+              "token": "w",
+              "term": "weight"
+            },
+            {
+              "phrase": "loss",
+              "token": "loss",
+              "term": "loss"
+            }
+          ]
+        },
+        {
+          "step": "g-learn-after",
+          "text": "After training, the map looks like the rule: tired viewers of weak films come out sleepy, and good films keep everyone fairly awake. We never told it the rule; it found the pattern from examples, and that is what training is for.",
+          "terms": []
+        },
+        {
+          "step": "g-learn-new",
+          "text": "Ask it about evenings it never saw: tired, with a brilliant film, it predicts I will hardly be sleepy; tired, with a dull film, fairly sleepy.",
+          "terms": []
+        },
+        {
+          "step": "g-learn-limit",
+          "text": "In this run it learned much of the pattern, but for weak films it still underplays how much tiredness matters. That does not prove the network could never learn it.",
+          "terms": [
+            {
+              "phrase": "tiredness",
+              "token": "act",
+              "term": "tiredness"
+            },
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            }
+          ]
+        },
+        {
+          "step": "g-learn-lesson",
+          "text": "More neurons give a network room to learn sharper rules, but how well it learns still depends on the examples and the training. These evenings are made up; a real system needs real data, many more examples and careful checks.",
+          "terms": [
+            {
+              "phrase": "neurons",
+              "token": "w",
+              "term": "neuron"
+            },
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            }
+          ]
+        }
+      ]
+    },
+    "expert": {
+      "inference": [
+        {
+          "step": "title",
+          "text": "Inference on the tiny network for the film story: two fictional evenings, forward through every operation, every number from the reference implementation.",
+          "terms": [
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            }
+          ]
+        },
+        {
+          "step": "story",
+          "text": "The batch is two fictional evenings, not observed data. The input features are the film rating divided by ten and tiredness; the regression targets are an enjoyment score and a sleepiness score after watching, on a zero-to-one scale. The outputs are mean-squared-error estimates, unbounded and uncalibrated, never probabilities. The targets contain an interaction, the effect of tiredness depends on the rating, which no model linear in the inputs can represent, so the network needs a nonlinear part: its gated hidden layer.",
+          "terms": [
+            {
+              "phrase": "enjoyment score",
+              "token": "loss",
+              "term": "enjoyment_score"
+            },
+            {
+              "phrase": "sleepiness score",
+              "token": "loss",
+              "term": "sleepiness_score"
+            },
+            {
+              "phrase": "gated hidden layer",
+              "token": "gate",
+              "term": "swiglu"
+            }
+          ]
+        },
+        {
+          "step": "input",
+          "text": "The input is a two by two matrix, one row per evening: {{/inference/fp32/steps/input/values/input/value/0/0|1}} and {{/inference/fp32/steps/input/values/input/value/0/1|1}}, then {{/inference/fp32/steps/input/values/input/value/1/0|1}} and {{/inference/fp32/steps/input/values/input/value/1/1|1}}. Rows are the batch; the columns are input features, not neurons.",
+          "terms": [
+            {
+              "phrase": "input",
+              "token": "act",
+              "term": "input"
+            },
+            {
+              "phrase": "input features",
+              "token": "act",
+              "term": "input_feature"
+            },
+            {
+              "phrase": "neurons",
+              "token": "w",
+              "term": "neuron"
+            }
+          ]
+        },
+        {
+          "step": "units",
+          "text": "The input projection is two linear units, the input times the transposed input weights, with no bias and no activation. Their outputs start the residual stream.",
+          "terms": [
+            {
+              "phrase": "input projection",
+              "token": "w",
+              "term": "input_projection"
+            },
+            {
+              "phrase": "linear units",
+              "token": "w",
+              "term": "linear_unit"
+            },
+            {
+              "phrase": "input weights",
+              "token": "w",
+              "term": "input_weights"
+            }
+          ]
+        },
+        {
+          "step": "block",
+          "text": "One pre-norm SwiGLU block: the residual stream takes the shortcut, while RMSNorm, the gated hidden layer and the down projection compute a correction that is added back. The identity path gives activations and gradients a direct route, which helps deep stacks of such blocks train.",
+          "terms": [
+            {
+              "phrase": "block",
+              "token": "act",
+              "term": "block"
+            },
+            {
+              "phrase": "gated hidden layer",
+              "token": "gate",
+              "term": "swiglu"
+            },
+            {
+              "phrase": "correction",
+              "token": "act",
+              "term": "correction"
+            }
+          ]
+        },
+        {
+          "step": "rms-intro",
+          "text": "RMSNorm divides the hidden values by their root mean square, with an epsilon of one millionth inside the root, then multiplies by a learned gain. The statistic is formed in binary64 from the stored FP32 operand.",
+          "terms": [
+            {
+              "phrase": "root mean square",
+              "token": "act",
+              "term": "rms"
+            },
+            {
+              "phrase": "gain",
+              "token": "w",
+              "term": "gain"
+            }
+          ]
+        },
+        {
+          "step": "rms-square",
+          "text": "The squares of binary32 values are exact in binary64.",
+          "terms": [
+            {
+              "phrase": "squares",
+              "token": "act",
+              "term": "square"
+            }
+          ]
+        },
+        {
+          "step": "rms-mean",
+          "text": "Their mean is a binary64 reduction over the two positions.",
+          "terms": [
+            {
+              "phrase": "mean",
+              "token": "act",
+              "term": "mean_square"
+            }
+          ]
+        },
+        {
+          "step": "rms-root",
+          "text": "The inverse root mean square stays in binary64 in the activation cache for the backward pass.",
+          "terms": [
+            {
+              "phrase": "root mean square",
+              "token": "act",
+              "term": "rms"
+            },
+            {
+              "phrase": "inverse",
+              "token": "act",
+              "term": "inverse_rms"
+            }
+          ]
+        },
+        {
+          "step": "rms-scale",
+          "text": "The normalised values are stored once in FP32. The gain starts at {{/inference/fp32/steps/block0.rmsnorm/values/scale/value/0|0}}, so it changes nothing at initialisation.",
+          "terms": [
+            {
+              "phrase": "normalised values",
+              "token": "act",
+              "term": "normalized"
+            },
+            {
+              "phrase": "gain",
+              "token": "w",
+              "term": "gain"
+            }
+          ]
+        },
+        {
+          "step": "proj-intro",
+          "text": "The gated hidden layer has two neurons. Each owns one row of the up weights and one row of the gate weights; its up value and its gate value are dot products with the normalized vector, and all of them come from two matrix products.",
+          "terms": [
+            {
+              "phrase": "gated hidden layer",
+              "token": "gate",
+              "term": "swiglu"
+            },
+            {
+              "phrase": "up weights",
+              "token": "w",
+              "term": "up_weights"
+            },
+            {
+              "phrase": "gate weights",
+              "token": "w",
+              "term": "gate_weights"
+            }
+          ]
+        },
+        {
+          "step": "proj-dot",
+          "text": "First hidden neuron, up row: the dot product of the normalised vector with its up weights gives the up value.",
+          "terms": [
+            {
+              "phrase": "neuron",
+              "token": "w",
+              "term": "neuron"
+            },
+            {
+              "phrase": "weight",
+              "token": "w",
+              "term": "weight"
+            }
+          ]
+        },
+        {
+          "step": "proj-ff",
+          "text": "The gate rows give one gate value just above zero and one small negative one; the second neuron's up value comes from its own row.",
+          "terms": [
+            {
+              "phrase": "gate value",
+              "token": "gate",
+              "term": "gate"
+            },
+            {
+              "phrase": "neuron",
+              "token": "w",
+              "term": "neuron"
+            }
+          ]
+        },
+        {
+          "step": "silu-curve",
+          "text": "The gate passes through SiLU, the gate times the logistic sigmoid of the gate. It is near zero for large negative inputs and close to the identity for large positive ones, with a minimum of about minus 0.3, so the multiplier can be negative or exceed one.",
+          "terms": [
+            {
+              "phrase": "sigmoid",
+              "token": "gate",
+              "term": "sigmoid"
+            },
+            {
+              "phrase": "inputs",
+              "token": "act",
+              "term": "input"
+            }
+          ]
+        },
+        {
+          "step": "silu-ride",
+          "text": "SiLU of the first gate is almost zero; SiLU of the second is small and negative.",
+          "terms": []
+        },
+        {
+          "step": "swiglu-mul",
+          "text": "SwiGLU multiplies element by element: the first hidden output is almost zero, the second small and negative. The product of two projections of the same input is what lets one feature modulate another.",
+          "terms": [
+            {
+              "phrase": "input",
+              "token": "act",
+              "term": "input"
+            }
+          ]
+        },
+        {
+          "step": "down",
+          "text": "The down projection recombines the hidden outputs linearly: each column of the down weights holds one hidden neuron's outgoing weights. The result is the correction.",
+          "terms": [
+            {
+              "phrase": "down weights",
+              "token": "w",
+              "term": "down_weights"
+            },
+            {
+              "phrase": "neuron",
+              "token": "w",
+              "term": "neuron"
+            },
+            {
+              "phrase": "correction",
+              "token": "act",
+              "term": "correction"
+            }
+          ]
+        },
+        {
+          "step": "residual",
+          "text": "Residual add: the correction is added to the running values, element by element.",
+          "terms": [
+            {
+              "phrase": "correction",
+              "token": "act",
+              "term": "correction"
+            }
+          ]
+        },
+        {
+          "step": "out",
+          "text": "A final RMSNorm, then the output projection: two linear units with a bias, the only bias in the network, initialised to zero. The first evening's enjoyment and sleepiness estimates are untrained, outside the zero-to-one target scale, and shown unclamped.",
+          "terms": [
+            {
+              "phrase": "output projection",
+              "token": "w",
+              "term": "output_projection"
+            },
+            {
+              "phrase": "linear units",
+              "token": "w",
+              "term": "linear_unit"
+            },
+            {
+              "phrase": "target",
+              "token": "loss",
+              "term": "target"
+            }
+          ]
+        },
+        {
+          "step": "batch",
+          "text": "The batch shares every weight: the second evening's outputs come from the same pass. Batching turns matrix-vector products into matrix-matrix products, which can reuse each weight across the batch and keep matrix instructions busier.",
+          "terms": [
+            {
+              "phrase": "batch",
+              "token": "act",
+              "term": "batch"
+            },
+            {
+              "phrase": "weight",
+              "token": "w",
+              "term": "weight"
+            }
+          ]
+        }
+      ],
+      "training": [
+        {
+          "step": "title",
+          "text": "One training step on the two fictional evenings: forward with the activation cache, mean-squared-error loss, backward pass and optimizer step.",
+          "terms": [
+            {
+              "phrase": "loss",
+              "token": "loss",
+              "term": "loss"
+            },
+            {
+              "phrase": "backward pass",
+              "token": "grad",
+              "term": "backward"
+            },
+            {
+              "phrase": "optimizer",
+              "token": "opt",
+              "term": "optimizer"
+            }
+          ]
+        },
+        {
+          "step": "forward",
+          "text": "The training forward stores the same values as inference, bit for bit; the difference is that the activation cache keeps them, together with the inverse root mean squares in binary64. Activation checkpointing would drop some of them and recompute them in the backward pass, trading compute for memory.",
+          "terms": [
+            {
+              "phrase": "squares",
+              "token": "act",
+              "term": "square"
+            }
+          ]
+        },
+        {
+          "step": "loss-errors",
+          "text": "The targets are what happened: {{/training/fp32/loss/values/target/value/0/0|1}}, {{/training/fp32/loss/values/target/value/0/1|1}}, {{/training/fp32/loss/values/target/value/1/0|1}} and {{/training/fp32/loss/values/target/value/1/1|1}}. Each error is prediction minus target; the largest in magnitude is about {{/training/fp32/loss/values/error/value/0/1|1}}.",
+          "terms": [
+            {
+              "phrase": "targets",
+              "token": "loss",
+              "term": "target"
+            },
+            {
+              "phrase": "error",
+              "token": "loss",
+              "term": "miss"
+            },
+            {
+              "phrase": "prediction",
+              "token": "act",
+              "term": "prediction"
+            }
+          ]
+        },
+        {
+          "step": "loss-squares",
+          "text": "Squared errors, then the mean over the four outputs: the mean squared error.",
+          "terms": [
+            {
+              "phrase": "mean squared error",
+              "token": "loss",
+              "term": "loss"
+            }
+          ]
+        },
+        {
+          "step": "back-dy",
+          "text": "The gradient at each output is two times its miss divided by four, stored in the execution format.",
+          "terms": [
+            {
+              "phrase": "gradient",
+              "token": "grad",
+              "term": "gradient"
+            },
+            {
+              "phrase": "miss",
+              "token": "loss",
+              "term": "miss"
+            }
+          ]
+        },
+        {
+          "step": "back-flow",
+          "text": "Reverse mode visits the operations in reverse order: the output head, the final RMSNorm, then the block. The output bias gradient sums both evenings.",
+          "terms": [
+            {
+              "phrase": "block",
+              "token": "act",
+              "term": "block"
+            },
+            {
+              "phrase": "output bias",
+              "token": "w",
+              "term": "output_bias"
+            },
+            {
+              "phrase": "gradient",
+              "token": "grad",
+              "term": "gradient"
+            }
+          ]
+        },
+        {
+          "step": "back-zoom",
+          "text": "The down-projection weight gradient sums the incoming gradient times the layer input over the batch: the per-example terms are summed in binary64 and stored in FP32.",
+          "terms": [
+            {
+              "phrase": "weight gradient",
+              "token": "grad",
+              "term": "gradient"
+            },
+            {
+              "phrase": "incoming gradient",
+              "token": "grad",
+              "term": "gradient"
+            }
+          ]
+        },
+        {
+          "step": "back-all",
+          "text": "Every parameter's gradient is stored in FP32, also in BF16 mode. The chain rule carries the incoming gradient through SwiGLU, both projections, RMSNorm and the skip path, which passes it on unchanged.",
+          "terms": [
+            {
+              "phrase": "chain rule",
+              "token": "grad",
+              "term": "chain_rule"
+            }
+          ]
+        }
+      ],
+      "optim.adamw": [
+        {
+          "step": "adamw-gradient",
+          "text": "Step one of the reference run, one call to the reference update. The three tensors' gradients have very different magnitudes.",
+          "terms": [
+            {
+              "phrase": "gradients",
+              "token": "grad",
+              "term": "gradient"
+            }
+          ]
+        },
+        {
+          "step": "adamw-moments",
+          "text": "Both moments update from zero, each operation rounded once to binary32. After step one the first moment holds a tenth of the gradient and the second a hundredth of its square.",
+          "terms": [
+            {
+              "phrase": "first moment",
+              "token": "opt",
+              "term": "momentum"
+            }
+          ]
+        },
+        {
+          "step": "adamw-bias-correction",
+          "text": "Bias correction divides by one minus the running beta product, kept in FP32 per update cohort, so at step one the corrected moments are the gradient and its square: exactly in exact arithmetic, to rounding in FP32.",
+          "terms": [
+            {
+              "phrase": "Bias correction",
+              "token": "opt",
+              "term": "bias_correction"
+            }
+          ]
+        },
+        {
+          "step": "adamw-step-size",
+          "text": "At step one the direction, the corrected first moment over the root of the corrected second moment plus epsilon, is in exact arithmetic the gradient over its absolute value plus epsilon: close to plus or minus one, the gradient's sign, only while the gradient is much larger than epsilon, as all of these are, and zero for a zero gradient. So the adaptive part of each step has a size close to the learning rate; decoupled decay adds its own small displacement on top.",
+          "terms": [
+            {
+              "phrase": "direction",
+              "token": "opt",
+              "term": "step_direction"
+            },
+            {
+              "phrase": "learning rate",
+              "token": "opt",
+              "term": "learning_rate"
+            }
+          ]
+        },
+        {
+          "step": "adamw-decay",
+          "text": "Decoupled decay multiplies each eligible FP32 master weight by one minus the learning rate times the weight decay, before the adaptive update. The decay term enters neither moment estimate. With both settings fixed, each past update's contribution shrinks by the same factor every step. With these settings, half of a contribution remains after about seven hundred steps.",
+          "terms": [
+            {
+              "phrase": "Decoupled decay",
+              "token": "opt",
+              "term": "weight_decay"
+            }
+          ]
+        },
+        {
+          "step": "adamw-exemptions",
+          "text": "The decay factor is exactly one for the output-projection bias and below one for every other tensor, normalisation gains included. Frozen cohorts would skip the whole update.",
+          "terms": [
+            {
+              "phrase": "decay factor",
+              "token": "opt",
+              "term": "decay_factor"
+            }
+          ]
+        },
+        {
+          "step": "adamw-new-weights",
+          "text": "The new weights are the reference optimizer's own values, with one rounding per operation, and the loss is lower after this step. This toy step on twenty-six parameters shows the mechanics only; one step does not show whether the model learns the interaction, and a step need not reduce every output's error.",
+          "terms": [
+            {
+              "phrase": "new weights",
+              "token": "w",
+              "term": "new_weight"
+            },
+            {
+              "phrase": "optimizer",
+              "token": "opt",
+              "term": "optimizer"
+            },
+            {
+              "phrase": "interaction",
+              "token": "gate",
+              "term": "interaction"
+            }
+          ]
+        }
+      ],
+      "optim.adam": [
+        {
+          "step": "adam-same",
+          "text": "An educational comparison, not one of our engines' optimizers: our AdamW arithmetic with weight decay zero, from the same weights with the same reference gradients.",
+          "terms": [
+            {
+              "phrase": "educational comparison",
+              "token": "opt",
+              "term": "adam"
+            }
+          ]
+        },
+        {
+          "step": "adam-memories",
+          "text": "Moments, bias correction and direction are bit for bit AdamW's at this step, so the adaptive step again has a size close to the learning rate, these gradients being much larger than epsilon; Adam adds no decay displacement.",
+          "terms": [
+            {
+              "phrase": "learning rate",
+              "token": "opt",
+              "term": "learning_rate"
+            }
+          ]
+        },
+        {
+          "step": "adam-one-difference",
+          "text": "With weight decay zero, the decay factor is one, so the decayed weight is the weight before the step.",
+          "terms": [
+            {
+              "phrase": "decay factor",
+              "token": "opt",
+              "term": "decay_factor"
+            }
+          ]
+        },
+        {
+          "step": "adam-new-weights",
+          "text": "Adam's weights after one step differ from AdamW's only by the decay term; for the decay-exempt output bias they agree. Its loss after this step is almost the same as AdamW's.",
+          "terms": [
+            {
+              "phrase": "output bias",
+              "token": "w",
+              "term": "output_bias"
+            }
+          ]
+        }
+      ],
+      "optim.sgd": [
+        {
+          "step": "sgd-gradient",
+          "text": "An educational comparison, not one of our engines' optimizers: PyTorch SGD semantics with momentum {{/optimizers/sgd_momentum/settings/momentum|1}}, no dampening, no Nesterov and no weight decay, at the same learning rate.",
+          "terms": [
+            {
+              "phrase": "educational comparison",
+              "token": "opt",
+              "term": "sgd"
+            }
+          ]
+        },
+        {
+          "step": "sgd-momentum",
+          "text": "The buffer starts as the gradient itself. These bars share one scale, unlike AdamW's normalised meters.",
+          "terms": [
+            {
+              "phrase": "buffer",
+              "token": "opt",
+              "term": "momentum_buffer"
+            }
+          ]
+        },
+        {
+          "step": "sgd-step",
+          "text": "The step is the learning rate times the buffer, proportional to the gradient, against AdamW's steps of about the learning rate.",
+          "terms": [
+            {
+              "phrase": "learning rate",
+              "token": "opt",
+              "term": "learning_rate"
+            }
+          ]
+        },
+        {
+          "step": "sgd-new-weights",
+          "text": "The weights after one step of the comparison. On this step the loss falls further than with AdamW.",
+          "terms": [
+            {
+              "phrase": "loss",
+              "token": "loss",
+              "term": "loss"
+            }
+          ]
+        }
+      ],
+      "optim.muon": [
+        {
+          "step": "muon-variant",
+          "text": "Muon is an optional optimizer of the project, in two versions, full precision and blockwise 8-bit, implemented in the canonical reference and the .NET educational engine. This run executes the canonical full-precision hybrid variant directly.",
+          "terms": [
+            {
+              "phrase": "Muon",
+              "token": "opt",
+              "term": "muon"
+            }
+          ]
+        },
+        {
+          "step": "muon-recipe",
+          "text": "The canonical full-precision Muon hybrid uses Nesterov exponential moving average momentum {{/optimizers/muon/settings/momentum|1}}, {{/optimizers/muon/definition/newton_schulz/iterations|0}} ordered binary32 quintic Newton–Schulz iterations after floored Frobenius normalisation, match-RMS shape scaling, and the profile's AdamW settings for the remainder.",
+          "terms": [
+            {
+              "phrase": "Newton–Schulz iterations",
+              "token": "opt",
+              "term": "newton_schulz"
+            },
+            {
+              "phrase": "shape scaling",
+              "token": "opt",
+              "term": "shape_scale"
+            }
+          ]
+        },
+        {
+          "step": "muon-momentum",
+          "text": "The momentum buffer moves towards the gradient by one minus beta, and the Nesterov input moves the gradient back towards the buffer. From zero at step one, the buffer is one minus beta times the gradient.",
+          "terms": [
+            {
+              "phrase": "momentum buffer",
+              "token": "opt",
+              "term": "momentum_matrix"
+            },
+            {
+              "phrase": "Nesterov input",
+              "token": "opt",
+              "term": "lookahead"
+            }
+          ]
+        },
+        {
+          "step": "muon-ellipse",
+          "text": "The look-ahead matrix maps the unit circle to an ellipse whose semi-axes are its singular values. It is drawn scaled to fit.",
+          "terms": [
+            {
+              "phrase": "singular values",
+              "token": "opt",
+              "term": "singular_values"
+            }
+          ]
+        },
+        {
+          "step": "muon-normalize",
+          "text": "Dividing by the Frobenius norm, floored at ten to the minus seven, puts every singular value at or below one, the range the iteration is designed for.",
+          "terms": [
+            {
+              "phrase": "Frobenius norm",
+              "token": "opt",
+              "term": "frobenius_norm"
+            }
+          ]
+        },
+        {
+          "step": "muon-newton-schulz-1",
+          "text": "In exact arithmetic, each iteration applies the same quintic polynomial to every singular value and leaves the singular vectors in place: the small singular value jumps to almost one.",
+          "terms": [
+            {
+              "phrase": "quintic",
+              "token": "opt",
+              "term": "quintic"
+            }
+          ]
+        },
+        {
+          "step": "muon-newton-schulz-all",
+          "text": "The coefficients are not tuned to converge to one: the quintic maps a band around one into itself. After {{/optimizers/muon/definition/newton_schulz/iterations|0}} iterations both singular values lie in that band: approximately orthogonal, near the polar factor but not equal to it.",
+          "terms": [
+            {
+              "phrase": "approximately orthogonal",
+              "token": "opt",
+              "term": "orthogonalized"
+            },
+            {
+              "phrase": "polar factor",
+              "token": "opt",
+              "term": "polar_factor"
+            }
+          ]
+        },
+        {
+          "step": "muon-scale",
+          "text": "The match-RMS shape scale is zero point two times the square root of the larger dimension.",
+          "terms": [
+            {
+              "phrase": "shape scale",
+              "token": "opt",
+              "term": "shape_scale"
+            }
+          ]
+        },
+        {
+          "step": "muon-weights",
+          "text": "The up-projection weight matrix before step one, in FP32.",
+          "terms": []
+        },
+        {
+          "step": "muon-update",
+          "text": "The weight is multiplied by the decay factor, then the shape-scaled learning rate times the approximately orthogonal update is subtracted, one rounding per operation. The input projection, the head, the gains and the output bias take the AdamW step.",
+          "terms": [
+            {
+              "phrase": "decay factor",
+              "token": "opt",
+              "term": "decay_factor"
+            },
+            {
+              "phrase": "approximately orthogonal update",
+              "token": "opt",
+              "term": "orthogonalized"
+            }
+          ]
+        }
+      ],
+      "optim.race": [
+        {
+          "step": "race-adamw",
+          "text": "Recorded reference losses after each of {{/optimizers/steps|0}} AdamW steps on the same two evenings, in FP32 mode.",
+          "terms": [
+            {
+              "phrase": "AdamW",
+              "token": "opt",
+              "term": "adamw"
+            },
+            {
+              "phrase": "loss",
+              "token": "loss",
+              "term": "loss"
+            }
+          ]
+        },
+        {
+          "step": "race-all",
+          "text": "From the same initial weights, each with reference gradients at its own weights: the canonical optional Muon hybrid, plus Adam and SGD with heavy-ball momentum as educational comparisons. One seed, one batch and untuned settings, so no ranking follows.",
+          "terms": [
+            {
+              "phrase": "Muon",
+              "token": "opt",
+              "term": "muon"
+            },
+            {
+              "phrase": "educational comparisons",
+              "token": "opt",
+              "term": "optimizer"
+            }
+          ]
+        },
+        {
+          "step": "race-tail",
+          "text": "Final losses after {{/optimizers/steps|0}} steps: SGD with momentum, Adam and AdamW end close together, Muon about twice as high as AdamW. Most curves are non-monotone; one seed, one batch and untuned settings say nothing general.",
+          "terms": [
+            {
+              "phrase": "SGD with momentum",
+              "token": "opt",
+              "term": "sgd"
+            },
+            {
+              "phrase": "AdamW",
+              "token": "opt",
+              "term": "adamw"
+            },
+            {
+              "phrase": "batch",
+              "token": "act",
+              "term": "batch"
+            }
+          ]
+        }
+      ],
+      "learning": [
+        {
+          "step": "learn-setup",
+          "text": "A generalization demonstration: {{/learning/about/evening_count|0}} fictional evenings drawn from a stated rule, where sleepiness is zero point one plus zero point eight times tiredness times the quantity one minus the rating, plus Gaussian noise; the network never sees the rule. The same twenty-six-parameter network and seed is trained with the profile's AdamW settings on mini-batches of two for {{/learning/about/training/steps|0}} steps on CPU, with the canonical reference.",
+          "terms": [
+            {
+              "phrase": "tiredness",
+              "token": "act",
+              "term": "tiredness"
+            },
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            },
+            {
+              "phrase": "AdamW",
+              "token": "opt",
+              "term": "adamw"
+            }
+          ]
+        },
+        {
+          "step": "learn-maps",
+          "text": "The mean squared error over the dataset falls to well under one percent of its starting value. The maps show predicted sleepiness over rating and tiredness before and after training; before, the outputs are mostly negative, outside the target scale.",
+          "terms": [
+            {
+              "phrase": "mean squared error",
+              "token": "loss",
+              "term": "loss"
+            },
+            {
+              "phrase": "tiredness",
+              "token": "act",
+              "term": "tiredness"
+            },
+            {
+              "phrase": "target",
+              "token": "loss",
+              "term": "target"
+            }
+          ]
+        },
+        {
+          "step": "learn-probes",
+          "text": "Held-out probes: tired with a rating of nine point five, the predicted sleepiness is a little below the rule's; tired with a rating of three, it is clearly below the rule's: the network underplays tiredness for weak films.",
+          "terms": []
+        },
+        {
+          "step": "learn-limit",
+          "text": "The final RMSNorm divides the two-wide stream by the square root of its mean square plus epsilon, ten to the minus six. Undoing the output layer and the final gain leaves a vector whose squared length is two times the mean square over the mean square plus epsilon: below two, and close to two only when the mean square is much larger than epsilon. So the predictions lie near one ellipse, not exactly on it: the map is not exactly one-dimensional, and this run does not prove that the network cannot learn the rule. Measured in this run: the recovered radius lies just under the square root of two, and across the grid the average error is small for both scores.",
+          "terms": [
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            },
+            {
+              "phrase": "prediction",
+              "token": "act",
+              "term": "prediction"
+            }
+          ]
+        },
+        {
+          "step": "learn-lesson",
+          "text": "This shortfall comes from this training run of our network, not from the method: smooth units can make an edge as steep as needed with enough capacity and large enough weights, and results always depend on the data and the optimization. The data are fictional; a real system needs real data, held-out validation and many more examples.",
+          "terms": [
+            {
+              "phrase": "network",
+              "token": "act",
+              "term": "network"
+            },
+            {
+              "phrase": "weights",
+              "token": "w",
+              "term": "weight"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

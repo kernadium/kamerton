@@ -1,0 +1,13 @@
+<Solution>
+  <Project Path="Kamerton.Contracts/Kamerton.Contracts.csproj" />
+  <Project Path="Kamerton.Diagnostics/Kamerton.Diagnostics.csproj" />
+  <Project Path="Kamerton.DataTypes/Kamerton.DataTypes.csproj" />
+  <Project Path="Kamerton.RandomNumberGeneration/Kamerton.RandomNumberGeneration.csproj" />
+  <Project Path="Kamerton.OptimizerSupport/Kamerton.OptimizerSupport.csproj" />
+  <Project Path="Kamerton.RunnerSupport/Kamerton.RunnerSupport.csproj" />
+  <Project Path="Kamerton.SnapshotArtifacts/Kamerton.SnapshotArtifacts.csproj" />
+  <Project Path="Kamerton.TensorPack/Kamerton.TensorPack.csproj" />
+  <Project Path="Kamerton.Optimized/Kamerton.Optimized.csproj" />
+  <Project Path="Kamerton.Optimized.Runner/Kamerton.Optimized.Runner.csproj" />
+  <Project Path="Kamerton.Optimized.Tests/Kamerton.Optimized.Tests.csproj" />
+</Solution>

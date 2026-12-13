@@ -1,0 +1,15 @@
+{
+  "schema": "kamerton.forward-measurement-settings/v1",
+  "measurement_policy": "MEAS-001",
+  "scenario_policy": "SCEN-001",
+  "inference_cycle_length": 1,
+  "timeouts": {
+    "build_timeout_seconds": 1800,
+    "preparation_timeout_seconds": 600,
+    "memory_run_timeout_seconds": 1800
+  },
+  "change": {
+    "kind": "plan",
+    "description": "Shared forward time-budget sampling: one calibration session selects the warm round and measured work; three fresh starts warm until stable after the minimum duration or stop at the cap, then run three timed intervals each. Settings are resolved and retained in each prepared plan and result; no engine-specific sampling values."
+  }
+}

@@ -1,0 +1,77 @@
+<!-- page: {"title": "One training step", "summary": "Forward, loss, backward and update on the film story's two evenings, with every computed number from the reference implementation."} -->
+<h2 id="the-loop">The loop</h2>
+<div data-level="simple">
+<p>Think of learning to shoot a basketball. You take a shot, see how far you missed, trace which muscle pushed wrong, and adjust next time.</p>
+<p>Training repeats those exact four moves. First, guess the scores (the forward pass). Second, measure the miss (the loss). Third, trace who caused the miss (the backward pass). Fourth, nudge every weight (the update).</p>
+<p>Press play to watch one full turn on our <strong>made-up film story's</strong> two evenings (rating out of {{fact:story.rating_scale}} and tiredness).</p>
+</div>
+<div data-level="expert">
+<p>One step maps <span class="tex">(\theta_t, x, t) \mapsto \theta_{t+1}</span>: a forward pass that retains the activation cache, <span class="tex">L(p, t)</span>, reverse-mode gradients <span class="tex">\nabla_\theta L</span> in the contract's stage order, and an AdamW update of the FP32 master weights. Here <span class="tex">x</span> is the batch of the film story's two fictional, illustrative evenings (features rating/{{fact:story.rating_scale}} and tiredness) and <span class="tex">t</span> holds their targets (enjoyment and sleepiness scores).</p>
+</div>
+<figure class="figure">
+<div class="figure-stage" data-figure="nn-train"></div>
+<figcaption><strong>One training step as a cycle.</strong> Real values from our reference run for both evenings, including its AdamW step. Hover or focus any stage for full digits.</figcaption>
+<noscript><p>Forward: evening 2 is scored [{{fact:story.forward.fp32.output.1.0|f3}}, {{fact:story.forward.fp32.output.1.1|f3}}] against the target [{{fact:story.train.tiny.target.1.0|f1}}, {{fact:story.train.tiny.target.1.1|f1}}]. Loss: mean squared error {{fact:story.train.run.fp32.loss|f3}}. Backward: the output bias collects the gradient [{{fact:story.train.grad.output_projection.bias.0|f3}}, {{fact:story.train.grad.output_projection.bias.1|f3}}] from both evenings. Update: the output bias moves from {{fact:story.train.init.output_projection.bias.0|num}} to {{fact:story.train.adamw_step1.output_projection.bias.0|f4}} and the final normalization scale from {{fact:story.train.init.final_normalization.normalization_scale.0|num}} to {{fact:story.train.adamw_step1.final_normalization.normalization_scale.0|f3}}.</p></noscript>
+</figure>
+
+<h2 id="loss">Measure the miss: the loss</h2>
+<div data-level="simple">
+<p>On evening 2, the film was great: rated {{fact:story.train.story.rating_out_of_10.1}} out of {{fact:story.rating_scale}}, or {{fact:story.train.tiny.input.1.0|f1}}. I was quite tired, {{fact:story.train.tiny.input.1.1|f1}}. What really happened: I enjoyed it {{fact:story.train.tiny.target.1.0|f1}} and felt only {{fact:story.train.tiny.target.1.1|f1}} sleepy.</p>
+<p>The untrained network guesses [{{fact:story.forward.fp32.output.1.0|f3}}, {{fact:story.forward.fp32.output.1.1|f3}}]. Both scores are far too low. To score the miss, we subtract each guess from the truth and square it. Squaring turns every miss positive and punishes big misses extra hard.</p>
+<p>We average all {{fact:story.score_count}} squared misses across {{fact:story.rows}} evenings and {{fact:story.model.output_width}} scores. That gives a loss of {{fact:story.train.run.fp32.loss|f3}}. Our project also supports softmax cross-entropy for picking classes; this tiny story uses mean squared error. See <a href="why-a-loss.html">Why training needs a loss</a> and <a href="two-losses.html">Why two losses, and how they differ</a>.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">L = \frac{1}{B\,O} \sum_{b,o} (p_{bo} - t_{bo})^2,\qquad \frac{\partial L}{\partial p} = \frac{2(p - t)}{B\,O}</div>
+<p>In plain words: square every gap between prediction and target, then average across all rows and outputs to get the loss. For each score's starting blame, take twice the gap and divide by the total count of scores.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>Mean squared error:</p>
+<div class="tex-display">L = \frac{1}{B\,O} \sum_{b,o} (p_{bo} - t_{bo})^2,\qquad \frac{\partial L}{\partial p} = \frac{2(p - t)}{B\,O} = \frac{p - t}{2}</div>
+<p>Evening 2: input <span class="tex">x[2]</span> = ({{fact:story.train.tiny.input.1.0|f1}}, {{fact:story.train.tiny.input.1.1|f1}}) (rating {{fact:story.train.story.rating_out_of_10.1}}/{{fact:story.rating_scale}}), prediction <span class="tex">p[2]</span> = ({{fact:story.forward.fp32.output.1.0|f7}}, {{fact:story.forward.fp32.output.1.1|f7}}), target <span class="tex">t[2]</span> = ({{fact:story.train.tiny.target.1.0|f1}}, {{fact:story.train.tiny.target.1.1|f1}}). Over the batch, <span class="tex">B = {{fact:story.rows}}</span>, <span class="tex">O = {{fact:story.model.output_width}}</span>, <span class="tex">B\,O</span> = {{fact:story.score_count}} and <span class="tex">L</span> = {{fact:story.train.run.fp32.loss|f7}}. The reference also supports softmax cross-entropy; the tiny profile uses mean squared error.</p>
+</div>
+
+<h2 id="backward">Share out the blame: the backward pass</h2>
+<div data-level="simple">
+<p>Now blame flows back in six set stages: output head, shortcut split, down weights, SwiGLU split, up and gate weights, and RMSNorm. Every one of the {{fact:story.parameter_count}} numbers (weights, scales, and biases) gets its own blame score, called a gradient. Weight gradients stay in FP32, while activation gradients between layers stay in BF16 on BF16 routes.</p>
+<p>For example, the output bias (the final score offset) gets [{{fact:story.train.grad.output_projection.bias.0|f3}}, {{fact:story.train.grad.output_projection.bias.1|f3}}]. Both are negative because the guesses were too low, so raising the bias shrinks the loss. Inside the block, the first row of outgoing down weights gets [{{fact:story.train.grad.blocks.00000000.down_projection.weight.0.0|f3}}, {{fact:story.train.grad.blocks.00000000.down_projection.weight.0.1|f3}}].</p>
+<p>Why is one backward pass enough for the whole batch? The blame of an average equals the average of the blames. Each evening stays in its own row on the way back. Their shares meet only when each weight sums what both evenings sent it.</p>
+<p>Running all rows at once is much faster for the chip. Adding in different orders can change the last tiny digits. Each engine locks its own order so reruns match, and tolerance rules check how close engines sit to the reference.</p>
+<p>Why not average the inputs first to save work? Imagine two days. On day one, the input is one and the guess is one too high, so their product is plus one. On day two, the input is three and the guess is one too low, so their product is minus three. Averaging those two products gives minus one, telling the weight to move up. Averaging the misses first gives zero and hides the pattern.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">\nabla_W \left(\frac{1}{B}\sum_{b=1}^{B} L_b\right) = \frac{1}{B}\sum_{b=1}^{B} \nabla_W L_b</div>
+<p>In plain words: taking the gradient of a batch's average loss matches averaging each item's gradient. Both give the exact same answer.</p>
+</details>
+</div>
+<div data-level="expert">
+<ol class="steps">
+<li><strong>Output head.</strong> <span class="tex">\nabla W_{\mathrm{out}} = (\partial L/\partial p)^{\top} \hat h</span>, <span class="tex">\nabla b_{\mathrm{out}} = \sum_b \partial L/\partial p_b</span> = ({{fact:story.train.grad.output_projection.bias.0|f7}}, {{fact:story.train.grad.output_projection.bias.1|f7}}), negative in both outputs because <span class="tex">p_{bo} \lt t_{bo}</span> for every evening and output; then the final RMSNorm backward.</li>
+<li><strong>Split at the residual.</strong> The incoming gradient goes both to the identity path and into the block.</li>
+<li><strong>Down projection.</strong> <span class="tex">\nabla W_{\mathrm{down}} = (\partial L/\partial \delta)^{\top} a</span>; here its first row is ({{fact:story.train.grad.blocks.00000000.down_projection.weight.0.0|f7}}, {{fact:story.train.grad.blocks.00000000.down_projection.weight.0.1|f7}}).</li>
+<li><strong>SwiGLU split.</strong> <span class="tex">\partial a/\partial u = \operatorname{SiLU}(g)</span>, <span class="tex">\partial a/\partial g = u\,(\sigma(g) + g\,\sigma(g)(1 - \sigma(g)))</span>.</li>
+<li><strong>Up and gate projections,</strong> then add the two gradients with respect to <span class="tex">n</span>.</li>
+<li><strong>RMSNorm backward and combine</strong> with the residual path.</li>
+</ol>
+<p>Weight gradients are FP32; on the BF16 route activation gradients are stored in BF16.</p>
+<p>Batch reduction: <span class="tex">\nabla_W \tfrac{1}{B}\sum_b L_b = \tfrac{1}{B}\sum_b \nabla_W L_b</span>, so one backward pass from the mean loss equals per-example passes averaged. Rows stay separate through RMSNorm (per-row statistics) and SwiGLU (elementwise); the sum over <span class="tex">b</span> happens only where parameters collect their gradients: the weight-gradient products and the bias and RMSNorm-gain sums. In floating point the summation order matters, so each route fixes it for repeatability, and TOL-001 judges cross-route differences.</p>
+</div>
+
+<h2 id="update">Nudge every weight: the update</h2>
+<div data-level="simple">
+<p>Last, the optimizer nudges each weight against its blame. On step one, every active weight moves by about the learning rate, {{fact:story.optimizers.adamw32.learning_rate|f2}}. A tiny safety constant ({{fact:story.optimizers.adamw32.optimizer_epsilon|sig1}}) prevents dividing by zero.</p>
+<p>Almost every weight also shrinks slightly toward zero using gentle weight decay ({{fact:story.optimizers.adamw32.weight_decay|f1}}). Only the output bias skips this shrink. Frozen neurons (locked so they stop learning) do not move at all.</p>
+<p>Here the output bias moves from {{fact:story.train.init.output_projection.bias.0|num}} to {{fact:story.train.adamw_step1.output_projection.bias.0|f4}}. The final RMSNorm scale starts at {{fact:story.train.init.final_normalization.normalization_scale.0|num}} with gradient {{fact:story.train.grad.final_normalization.normalization_scale.0|f3}}, and moves to {{fact:story.train.adamw_step1.final_normalization.normalization_scale.0|f3}}.</p>
+<p>This small step on all {{fact:story.parameter_count}} parameters across two made-up evenings shows how the parts work, not real taste. It cannot learn how tiredness and rating mix together here. One step also does not have to improve every score right away.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">w \leftarrow w\,(1 - \eta\lambda) - \eta\,\frac{g}{|g| + \varepsilon}</div>
+<p>In plain words: shrink the old weight a bit for weight decay. Next, divide the push by its own size (plus a tiny safe number). That gives roughly plus one or minus one — just the sign — so step one moves by about the learning rate.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>AdamW first step from zero moments: in real arithmetic <span class="tex">\hat m_1 = g</span> and <span class="tex">\hat v_1 = g^2</span>, so</p>
+<div class="tex-display">w \leftarrow w\,(1 - \eta\lambda) - \eta\,\frac{g}{|g| + \varepsilon} \approx (1 - \eta\lambda)\,w - \eta\,\operatorname{sign}(g)\quad (|g| \gg \varepsilon)</div>
+<p>with <span class="tex">\eta</span> = {{fact:story.optimizers.adamw32.learning_rate|f2}}, <span class="tex">\lambda</span> = {{fact:story.optimizers.adamw32.weight_decay|f1}} and <span class="tex">\varepsilon</span> = {{fact:story.optimizers.adamw32.optimizer_epsilon|pow10}}; <span class="tex">b_{\mathrm{out}}</span> is exempt from decay and frozen cohorts are skipped entirely. Check with the final normalization scale: it starts at {{fact:story.train.init.final_normalization.normalization_scale.0|num}} with a positive gradient, {{fact:story.train.grad.final_normalization.normalization_scale.0|f7}}, so <span class="tex">w' = (1 - \eta\lambda) - \eta</span> = {{fact:story.train.adamw_step1.final_normalization.normalization_scale.0|f7}}, the reference value; <span class="tex">b_{\mathrm{out}}[1]</span> goes from {{fact:story.train.init.output_projection.bias.0|num}} to {{fact:story.train.adamw_step1.output_projection.bias.0|f10}}, binary32 <span class="tex">\eta</span>. See <a href="adamw.html">AdamW</a> for later steps.</p>
+<p>This toy step on {{fact:story.parameter_count}} parameters shows the mechanics only. It cannot learn the interaction in the targets, where the effect of tiredness depends on the rating, and a step need not reduce every output's error.</p>
+</div>

@@ -1,0 +1,1 @@
+{"command":"queue.cancel","data":null,"errors":[{"code":"BENCH_QUEUE_RUNNING","message":"cancel requires a running attempt"}],"schema":"kamerton.benchmark-command-envelope/v1","status":"error"}

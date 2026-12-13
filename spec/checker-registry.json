@@ -1,0 +1,232 @@
+{
+  "checkers": [
+    {
+      "activation_trigger": {
+        "condition": "The architecture_edges checker blocks quality check and check-ci using an explicit per-family known list. New or increased findings and stale entries fail; each fixing change explicitly shrinks the reviewed list. No automatic refresh. C++ remains report-only, with every raw finding retained. Canonical designed-matrix/classification gaps and rust_shared ryu_js ownership remain known findings, not resolved by this ratchet.",
+        "decision_id": "ARCH-001",
+        "pointer": "/normative_value/allowed_dependency_edges/5/may_depend_on",
+        "revision": 1
+      },
+      "checker_id": "architecture_edges",
+      "control_id": "ARCH_EDGE_CONTROL",
+      "mutation_ids": [
+        "ARCH_EDGE_ADAPTER_BOUNDARY",
+        "ARCH_EDGE_ENGINE_IMPORT",
+        "ARCH_EDGE_ENGINE_OPTIM",
+        "ARCH_EDGE_EXCEPTION_SCOPE",
+        "ARCH_EDGE_FORBIDDEN",
+        "ARCH_EDGE_PACKAGE_REFERENCE",
+        "ARCH_EDGE_STANDARD_LIBRARY",
+        "ARCH_EDGE_UNCLASSIFIED",
+        "ARCH_EDGE_UNIT_MISSING"
+      ]
+    },
+    {
+      "checker_id": "coverage_gate",
+      "control_id": "COV001_CONTROL",
+      "mutation_ids": [
+        "COV001_ARCH_ARTIFACT_DESIGNATION_INVALID",
+        "COV001_ARCH_ARTIFACT_SET_DRIFT",
+        "COV001_BRANCH_DATA_MISSING",
+        "COV001_CANONICAL_REFERENCE_BELOW",
+        "COV001_COMMAND_FAILED",
+        "COV001_COMPONENT_MASKED",
+        "COV001_CPP_BRANCH_DATA_MISSING",
+        "COV001_CPP_BRANCH_MISS",
+        "COV001_CPP_ENV_PATH_HOST_SUBSTITUTION",
+        "COV001_CPP_ENV_SEMANTIC_OVERRIDE_INJECTION",
+        "COV001_CPP_MISSING_SOURCE_REPORT",
+        "COV001_CPP_NONDETERMINISTIC_PATH",
+        "COV001_CPP_POST_BIND_MUTATION",
+        "COV001_CPP_STALE_RAW",
+        "COV001_CPP_UNBOUND_EXCLUSION",
+        "COV001_DOTNET_BRANCH_DATA_MISSING",
+        "COV001_DOTNET_BUILD_NONDETERMINISTIC",
+        "COV001_DOTNET_BUILD_SKIPPED",
+        "COV001_DOTNET_COVERLET_SEQUENCE",
+        "COV001_DOTNET_ENV_PATH_HOST_SUBSTITUTION",
+        "COV001_DOTNET_ENV_PROPS_INJECTION",
+        "COV001_DOTNET_ENV_SDK_REDIRECT",
+        "COV001_DOTNET_ENV_SEMANTIC_OVERRIDE_INJECTION",
+        "COV001_DOTNET_ENV_TEST_FILTER",
+        "COV001_DOTNET_MISSING_SOURCE_REPORT",
+        "COV001_DOTNET_NONDETERMINISTIC_PATH",
+        "COV001_DOTNET_POST_BIND_MUTATION",
+        "COV001_DOTNET_RESTORE_DRIFT",
+        "COV001_DOTNET_STALE_RAW",
+        "COV001_DOTNET_TOOL_CACHE_MISSING",
+        "COV001_DOTNET_TOOL_VERSION",
+        "COV001_DOTNET_UNBOUND_EXCLUSION",
+        "COV001_DUPLICATE_OWNER",
+        "COV001_EMPTY_DENOMINATOR",
+        "COV001_ENGINE_MASKED",
+        "COV001_ENGINE_REPORT_MISSING",
+        "COV001_INVALID_INPUT",
+        "COV001_JULIA_BRANCH_DATA_PRESENT",
+        "COV001_JULIA_LINE_DATA_MISSING",
+        "COV001_JULIA_MISSING_SOURCE_REPORT",
+        "COV001_JULIA_NONDETERMINISTIC_PATH",
+        "COV001_JULIA_UNBOUND_EXCLUSION",
+        "COV001_MISSING_SOURCE_REPORT",
+        "COV001_ROUNDING",
+        "COV001_RUST_BRANCH_DATA_MISSING",
+        "COV001_RUST_BRANCH_MISS",
+        "COV001_RUST_ENV_PATH_HOST_SUBSTITUTION",
+        "COV001_RUST_ENV_SEMANTIC_OVERRIDE_INJECTION",
+        "COV001_RUST_MISSING_SOURCE_REPORT",
+        "COV001_RUST_NONDETERMINISTIC_PATH",
+        "COV001_RUST_POST_BIND_MUTATION",
+        "COV001_RUST_STALE_RAW",
+        "COV001_RUST_UNBOUND_EXCLUSION",
+        "COV001_SOURCE_PRAGMA",
+        "COV001_STALE_INTEGRITY_RECEIPT",
+        "COV001_TAMPERED_CONFIGURATION",
+        "COV001_TAMPERED_DECISION",
+        "COV001_TAMPERED_RAW",
+        "COV001_TOOL_VERSION",
+        "COV001_UNBOUND_EXCLUSION",
+        "COV001_UNCLASSIFIED_SOURCE",
+        "COV001_ZERO_ENGINE_AFTER_ADMISSION"
+      ]
+    },
+    {
+      "checker_id": "decision_contracts",
+      "control_id": "DECISION_CONTRACT_CONTROL",
+      "mutation_ids": [
+        "ARC001_DOTNET_PACKAGE_PATH_DENOMINATOR"
+      ]
+    },
+    {
+      "checker_id": "dependency_inventory",
+      "control_id": "DEPENDENCY_INVENTORY_CONTROL",
+      "mutation_ids": [
+        "DEP003_PYLOCK_HEADER",
+        "DEP007_ARTIFACT_DRIFT",
+        "DEP008_FLOATING_ACTION",
+        "DEP009_DOCUMENT_DRIFT",
+        "DEP010_EVIDENCE_BYTES",
+        "DEP010_EVIDENCE_DRIFT",
+        "DEP010_EVIDENCE_ESCAPE",
+        "DEP010_EVIDENCE_MISSING",
+        "DEP010_EXTRA_DISTRIBUTION",
+        "DEP010_RETAINED_EVIDENCE"
+      ]
+    },
+    {
+      "checker_id": "duplication",
+      "control_id": "DUPLICATION_CONTROL",
+      "mutation_ids": [
+        "DUPLICATION_COPIED_CODE",
+        "DUPLICATION_DEBT_BEFORE_PUSH",
+        "DUPLICATION_EXCEPTION_EDITED",
+        "DUPLICATION_EXCEPTION_NEW_PACKAGE"
+      ]
+    },
+    {
+      "checker_id": "manual_core",
+      "control_id": "MCORE_CONTROL",
+      "mutation_ids": [
+        "MCORE_OPTIMIZER_DEVICE_HOST_IMPORT",
+        "MCORE_OPTIMIZER_DEVICE_POLICY_LEAK",
+        "MCORE_OPTIMIZER_DEVICE_PROGRAM_CYCLE",
+        "MCORE_OPTIMIZER_DEVICE_SCOPE",
+        "MCORE_PYTHON_JAX_BYPASS",
+        "MCORE_RUST_BURN_BYPASS",
+        "MCORE_TRITON_SUBSTITUTION"
+      ]
+    },
+    {
+      "checker_id": "quality_gate_registry",
+      "control_id": "QUALITY_GATE_REGISTRY_CONTROL",
+      "mutation_ids": [
+        "QUALITY_GATE_COMMAND_SHAPE",
+        "QUALITY_GATE_DRIFT",
+        "QUALITY_GATE_MISSING"
+      ]
+    },
+    {
+      "checker_id": "reference_answers",
+      "control_id": "REF_ANSWER_CONTROL",
+      "mutation_ids": [
+        "REF_ANSWER_DIRECTORY",
+        "REF_ANSWER_DUPLICATE",
+        "REF_ANSWER_FOLDER_DIGEST",
+        "REF_ANSWER_FORMAT",
+        "REF_ANSWER_IDENTITY",
+        "REF_ANSWER_MISSING",
+        "REF_ANSWER_PLAN_INVALID"
+      ]
+    },
+    {
+      "checker_id": "shell_tripwire",
+      "control_id": "SHELL_TRIPWIRE_CONTROL",
+      "mutation_ids": [
+        "SHELL_EXECUTABLE_SOURCE",
+        "SHELL_PYTHON_FORBIDDEN",
+        "SHELL_WORKFLOW_ACTION"
+      ]
+    },
+    {
+      "checker_id": "smoke_harness",
+      "control_id": "SMOKE_CONTROL",
+      "mutation_ids": [
+        "SMOKE_ARGV_LITERAL",
+        "SMOKE_CHILD_EXIT",
+        "SMOKE_CHILD_LAUNCH",
+        "SMOKE_CHILD_TIMEOUT",
+        "SMOKE_COMPARISON_NONEMPTY",
+        "SMOKE_DIAGNOSTIC_FIELDS",
+        "SMOKE_DIAGNOSTIC_PUBLISHABLE",
+        "SMOKE_ENVELOPE_FIELDS",
+        "SMOKE_ENVELOPE_JSON",
+        "SMOKE_ENVIRONMENT_IDENTITY",
+        "SMOKE_FILE_BYTE_COUNT",
+        "SMOKE_FILE_PATH",
+        "SMOKE_FILE_RECORDS",
+        "SMOKE_FILE_REGULAR",
+        "SMOKE_FILE_SET",
+        "SMOKE_FILE_SHA256",
+        "SMOKE_INVOCATION_IDENTITY",
+        "SMOKE_OUTPUT_BOUND",
+        "SMOKE_OUTPUT_COMPLETE",
+        "SMOKE_OUTPUT_IDENTITY",
+        "SMOKE_PUBLISHABLE_FALSE",
+        "SMOKE_TIMEOUT_BOUND",
+        "SMOKE_WORKING_DIRECTORY"
+      ]
+    },
+    {
+      "checker_id": "source_audit",
+      "control_id": "SOURCE_AUDIT_CONTROL",
+      "mutation_ids": [
+        "SOURCE_CLASS_SIZE",
+        "SOURCE_COMPLEXITY",
+        "SOURCE_FUNCTION_SIZE",
+        "SOURCE_LINE_WIDTH",
+        "SOURCE_MODULE_SIZE",
+        "SOURCE_PACKAGE_GETATTR",
+        "SOURCE_SINGLE_CHARACTER_IDENTIFIER",
+        "SOURCE_SUPPRESSION_FORBIDDEN"
+      ]
+    },
+    {
+      "checker_id": "source_ownership",
+      "control_id": "SOURCE_OWNERSHIP_CONTROL",
+      "mutation_ids": [
+        "OWN104_MISSING_ROOT",
+        "OWN105_UNCLASSIFIED_SOURCE"
+      ]
+    },
+    {
+      "checker_id": "test_contract",
+      "control_id": "TEST_CONTRACT_CONTROL",
+      "mutation_ids": [
+        "TEST_DUPLICATION",
+        "TEST_GIVEN_WHEN_THEN",
+        "TEST_NAME",
+        "TEST_PARAMETER_IDS",
+        "TEST_TOLERANCE_REASON"
+      ]
+    }
+  ]
+}

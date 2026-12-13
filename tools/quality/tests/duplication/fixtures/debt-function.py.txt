@@ -1,0 +1,13 @@
+def histogram_labels(samples, edges, names):
+    counts = {name: 0 for name in names}
+    position = 0
+    while position < len(samples):
+        sample = samples[position]
+        slot = 0
+        while slot < len(edges) and sample >= edges[slot]:
+            slot += 1
+        label = names[min(slot, len(names) - 1)]
+        counts[label] = counts[label] + 1
+        position += 1
+    ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return [f"{label}:{count}" for label, count in ordered if count]

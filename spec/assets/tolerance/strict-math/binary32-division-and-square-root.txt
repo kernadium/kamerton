@@ -1,0 +1,13 @@
+Binary32 division and square root in the canonical strict-math route are correctly rounded: each
+result is the binary32 value nearest to the exact result, ties to even.
+
+How, for every input the route admits (finite operands, a nonzero divisor, a nonnegative
+square-root operand): mpmath 1.3.0 computes the quotient or the square root correctly rounded to
+256 bits, and the reference rounds that value once to binary32, nearest even, with exact integer
+arithmetic. Rounding a correctly rounded 256-bit result to binary32 gives the correctly rounded
+binary32 result, because 256 is at least 2 x 24 + 2. A zero dividend and a zero square-root
+operand are answered exactly, without mpmath. The reference also computes the result at 512 bits
+and refuses when the two binary32 results differ.
+
+The construction and its refusal paths are tested in
+canonical-reference/tests/engine/test_strict_math_evidence.py.

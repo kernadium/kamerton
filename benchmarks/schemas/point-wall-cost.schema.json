@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "kamerton.point-wall-cost/v1"
+    },
+    "scope": {
+      "const": "point_preflight_through_immutable_result_adoption_excluding_cost_receipt"
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "result_identity": {
+          "type": "string",
+          "minLength": 1
+        },
+        "raw_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "report_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "result_identity",
+        "raw_sha256",
+        "report_sha256"
+      ]
+    },
+    "started_ns": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "completed_ns": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "phases": {
+      "type": "array",
+      "minItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "initialization",
+              "fitness",
+              "ready",
+              "collection",
+              "finish"
+            ]
+          },
+          "started_ns": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "completed_ns": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "category",
+          "started_ns",
+          "completed_ns"
+        ]
+      }
+    },
+    "sample_intervals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sample_id": {
+            "type": "string",
+            "pattern": "^sample-[0-9a-f]{64}$"
+          },
+          "exchange": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "enum": [
+              "scored",
+              "calibration",
+              "pilot",
+              "memory",
+              "warmup",
+              "ready",
+              "finish"
+            ]
+          },
+          "started_ns": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "completed_ns": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "sample_id",
+          "exchange",
+          "category",
+          "started_ns",
+          "completed_ns"
+        ]
+      }
+    },
+    "breakdown": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "observed"
+            },
+            "total_ns": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "scored_work_ns": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "design_unscored_ns": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "calibration": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "pilot": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "memory": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "warmup": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "calibration",
+                "pilot",
+                "memory",
+                "warmup"
+              ]
+            },
+            "overhead_phases_ns": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "initialization": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "fitness": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "ready": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "finish": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "unattributed": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "initialization",
+                "fitness",
+                "ready",
+                "finish",
+                "unattributed"
+              ]
+            },
+            "overhead_ns": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "overhead_fraction_outside_design": {
+              "type": "string",
+              "pattern": "^(?:0(?:\\.[0-9]+)?|1(?:\\.0+)?)$"
+            },
+            "target": {
+              "const": "0.10"
+            },
+            "target_status": {
+              "enum": [
+                "met",
+                "analysis_required"
+              ]
+            },
+            "target_is_eligibility_gate": {
+              "const": false
+            }
+          },
+          "required": [
+            "status",
+            "total_ns",
+            "scored_work_ns",
+            "design_unscored_ns",
+            "overhead_phases_ns",
+            "overhead_ns",
+            "overhead_fraction_outside_design",
+            "target",
+            "target_status",
+            "target_is_eligibility_gate"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "not_measured"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "status",
+            "reason"
+          ]
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "scope",
+    "binding",
+    "started_ns",
+    "completed_ns",
+    "phases",
+    "sample_intervals",
+    "breakdown"
+  ]
+}

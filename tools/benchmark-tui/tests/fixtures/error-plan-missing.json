@@ -1,0 +1,1 @@
+{"command":"plan","data":null,"errors":[{"code":"BENCH_PLAN_PATH","message":"plan path escapes or is unavailable"}],"schema":"kamerton.benchmark-command-envelope/v1","status":"error"}

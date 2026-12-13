@@ -1,0 +1,14 @@
+{
+  "schema": "kamerton.benchmark-training-profile/v1",
+  "network_profile": "benchmarks/profiles/network-1-batch1.json",
+  "optimizer_recipe_id": "scen001_optimizer_recipe_v1",
+  "optimizer_configuration": {
+    "optimizer_variant": "hybrid_blockwise_adamw8bit",
+    "learning_rate": 0.01,
+    "beta_one": 0.9,
+    "beta_two": 0.999,
+    "optimizer_epsilon": 1e-08,
+    "weight_decay": 0.1,
+    "variant_payload": {}
+  }
+}

@@ -1,0 +1,19 @@
+[package]
+name = "kamerton-contracts"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+rust-version.workspace = true
+
+[features]
+test-support = []
+
+[dependencies]
+ryu-js.workspace = true
+kamerton-cryptography = { path = "../cryptography" }
+
+[dev-dependencies]
+rstest.workspace = true
+
+[lints]
+workspace = true

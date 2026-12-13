@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kernadium.dev/kamerton/schemas/v1/campaign-report.schema.json",
+  "title": "Kamerton benchmark campaign report family",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/orchestrationOnly"
+    },
+    {
+      "$ref": "#/$defs/refusedPublication"
+    }
+  ],
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "decisions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "MEAS-001",
+        "SCEN-001"
+      ],
+      "properties": {
+        "MEAS-001": {
+          "$ref": "#/$defs/sha256"
+        },
+        "SCEN-001": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cell_id",
+        "job_id",
+        "orchestration_status",
+        "plan_id",
+        "plan_sha256"
+      ],
+      "properties": {
+        "cell_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "job_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "orchestration_status": {
+          "const": "completed"
+        },
+        "plan_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "plan_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "orchestrationOnly": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "benchmark_fitness_claim",
+        "campaign_id",
+        "cells",
+        "decision_digests",
+        "declared_cell_ids",
+        "job_id",
+        "measurement_claim",
+        "orchestration_only",
+        "plan_id",
+        "plan_sha256",
+        "publication_eligible",
+        "real_phase_cell_status",
+        "report_kind",
+        "run_mode",
+        "schema",
+        "state_directory_id"
+      ],
+      "properties": {
+        "benchmark_fitness_claim": {
+          "const": "none"
+        },
+        "campaign_id": {
+          "type": "string",
+          "pattern": "^campaign-[0-9a-f]{64}$"
+        },
+        "cells": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4096,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/cell"
+          }
+        },
+        "decision_digests": {
+          "$ref": "#/$defs/decisions"
+        },
+        "declared_cell_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4096,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/identifier"
+          }
+        },
+        "job_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "measurement_claim": {
+          "const": "none"
+        },
+        "orchestration_only": {
+          "const": true
+        },
+        "plan_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "plan_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "publication_eligible": {
+          "const": false
+        },
+        "real_phase_cell_status": {
+          "const": "awaiting_admitted_engine_benchmark_verb"
+        },
+        "report_kind": {
+          "const": "benchmark"
+        },
+        "run_mode": {
+          "const": "development"
+        },
+        "schema": {
+          "const": "kamerton.benchmark-campaign-report/v1"
+        },
+        "state_directory_id": {
+          "type": "string",
+          "pattern": "^state-[0-9a-f]{64}$"
+        }
+      }
+    },
+    "refusedPublication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cells",
+        "measurement_claim",
+        "orchestration_only",
+        "publication_eligible",
+        "refusal_code",
+        "report_kind",
+        "run_mode",
+        "schema"
+      ],
+      "properties": {
+        "cells": {
+          "type": "array",
+          "maxItems": 0
+        },
+        "measurement_claim": {
+          "const": "none"
+        },
+        "orchestration_only": {
+          "const": true
+        },
+        "publication_eligible": {
+          "const": false
+        },
+        "refusal_code": {
+          "const": "real_benchmark_phase_not_admitted"
+        },
+        "report_kind": {
+          "const": "benchmark"
+        },
+        "run_mode": {
+          "const": "development"
+        },
+        "schema": {
+          "const": "kamerton.benchmark-campaign-report/v1"
+        }
+      }
+    }
+  }
+}

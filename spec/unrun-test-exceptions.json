@@ -1,0 +1,46 @@
+{
+  "schema": "unrun-test-exceptions-v1",
+  "exceptions": [
+    {
+      "path": "src/cpp/kokkos/tests/runner/selftest/private_selftest_identity_probe.cpp",
+      "reason": "Explicit host-only replay probe for retained Kokkos device output; CMake builds it as a standalone tool rather than a registered CTest."
+    },
+    {
+      "path": "src/dotnet/Kamerton.TestSupport/Coverage/TestProgram.cs",
+      "reason": "The xUnit entry point that src/dotnet/TestCoverage.targets compiles into every .NET test project; it holds no tests."
+    },
+    {
+      "path": "src/julia/Kamerton/test/quality_coverage_tests.jl",
+      "reason": "Run by the Julia quality gate (quality.jl includes it), not by the test gate."
+    },
+    {
+      "path": "src/julia/Kamerton/test/quality_typecheck_census_tests.jl",
+      "reason": "Run by the Julia quality gate (quality.jl includes it), not by the test gate."
+    },
+    {
+      "path": "src/julia/Kamerton/test/quality_typecheck_tests.jl",
+      "reason": "Run by the Julia quality gate (quality.jl includes it), not by the test gate."
+    },
+    {
+      "path": "src/julia/Kamerton/test/reactant/ordinary/ordinary_trajectory_child_test_support.jl",
+      "reason": "The ordinary ROCm trajectory starts this child script in a separate process during release coverage of reactant/rocm_runtests.jl; it has no standalone test cases."
+    },
+    {
+      "path": "src/mojo/tests/max_gpu/compiled/max_gpu_compiled_object_controls.mojo",
+      "reason": "Built and executed by the registered Mojo Release build gate (build-max-current-object-decode-control), not the test gate.",
+      "build_target": "build-max-current-object-decode-control"
+    },
+    {
+      "path": "tools/quality/tests/fixtures/coverage/cpp-branch-miss/probe.cpp",
+      "reason": "Synthetic branch-miss fixture compiled by Python C++ coverage tests, not a registered CTest."
+    },
+    {
+      "path": "tools/quality/tests/fixtures/coverage/rust-branch-miss/src/lib.rs",
+      "reason": "Synthetic branch-miss fixture crate compiled by Python Rust coverage tests, not a registered workspace test crate."
+    },
+    {
+      "path": "tools/test-harness/probes/hardware_limits/rocm/tests/help_failure_fixture.cmake",
+      "reason": "Helper fixture script invoked by help_failure_control.cmake, not a standalone CTest entry."
+    }
+  ]
+}

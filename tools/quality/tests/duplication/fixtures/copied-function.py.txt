@@ -1,0 +1,15 @@
+def clipped_mean(values, lower, upper, weights):
+    total = 0.0
+    weight_sum = 0.0
+    for index, value in enumerate(values):
+        weight = weights[index % len(weights)]
+        if value < lower:
+            value = lower
+        elif value > upper:
+            value = upper
+        total += value * weight
+        weight_sum += weight
+    if weight_sum == 0:
+        return 0.0
+    total = max(total, 0.0)
+    return total / weight_sum

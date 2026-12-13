@@ -1,0 +1,134 @@
+/* Guided track HUD: the "you are here" network map and the compact colour legend (Expert: the symbol
+   legend). Colours come from the player's role tokens (--xp-act, --xp-w, ...), so both themes work.
+   The panel is kept small (map, one where line, at most three colour keys on one line) and scales with the
+   player (cqi), so it takes the same share of the frame at every width: Guided cameras keep the top right
+   of the frame clear for it. */
+.xg-hud, .xg-recap { --c: var(--xp-act); }
+.xg-hud {
+  position: absolute; top: clamp(8px, 1.15cqi, 12px); right: clamp(8px, 1.35cqi, 14px); z-index: 2;
+  display: grid; gap: clamp(2px, 0.4cqi, 4px); justify-items: end;
+  max-width: min(34%, 260px); padding: 0.52em 0.78em 0.6em; border-radius: 1.05em;
+  background: color-mix(in oklch, var(--xp-screen) 80%, transparent);
+  border: 1px solid var(--xp-hair);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  font: 600 clamp(8.5px, 1.1cqi, 11.5px)/1.25 var(--font-sans, system-ui); color: var(--xp-muted);
+  pointer-events: none; transition: opacity 180ms var(--ease-out, ease-out);
+}
+.xg-hud[hidden] { display: none; }
+:is(.xg-hud, .xg-recap)[data-tone="grad"] { --c: var(--xp-grad); }
+:is(.xg-hud, .xg-recap)[data-tone="opt"] { --c: var(--xp-opt); }
+:is(.xg-hud, .xg-recap)[data-tone="loss"] { --c: var(--xp-loss); }
+:is(.xg-hud, .xg-recap)[data-tone="w"] { --c: var(--xp-w); }
+:is(.xg-hud, .xg-recap)[data-tone="gate"] { --c: var(--xp-gate); }
+/* Out of the way of the player's start/end cover (or big play button) and its badge. */
+.xp.has-cover :is(.xg-hud, .xg-recap),
+.xp:has(.xp-cover:not([hidden])) :is(.xg-hud, .xg-recap),
+.xp-screen:has(> .xp-big:not([hidden])) :is(.xg-hud, .xg-recap) { opacity: 0; }
+.xp.has-cover :is(.xg-hud, .xg-recap, .xg-bridge),
+.xp:has(.xp-cover:not([hidden])) :is(.xg-hud, .xg-recap, .xg-bridge) { pointer-events: none; }
+.xp-screen:has(.xp-badge:not([hidden])) .xg-hud { top: 46px; }
+/* Expert: the player's symbol key lists the symbols; the scenes give each symbol a hover label. The panel
+   shows there only at the end of a chapter, holding the bridge to the plain-words version alone. */
+.xg-hud[data-track="expert"]:not([data-bridge]) { display: none; }
+.xg-hud[data-track="expert"] > :not(.xg-bridge) { display: none; }
+
+/* The bridge: the last step of every chapter links the same ideas in the other track (a quiet button). */
+.xg-bridge {
+  display: inline-flex; align-items: center; gap: 0.45em; margin-top: 0.15em; padding: 0.42em 0.72em 0.44em; border-radius: 999px;
+  font: 620 1em/1.15 var(--font-sans, system-ui); color: var(--xp-ink); white-space: nowrap; cursor: pointer; pointer-events: auto;
+  background: color-mix(in oklch, var(--accent, #8b5cf6) 14%, transparent);
+  border: 1px solid color-mix(in oklch, var(--accent, #8b5cf6) 45%, transparent);
+  transition: background 150ms var(--ease-out, ease-out), border-color 150ms var(--ease-out, ease-out);
+}
+.xg-bridge[hidden] { display: none; }
+.xg-bridge:hover { background: color-mix(in oklch, var(--accent, #8b5cf6) 24%, transparent); border-color: color-mix(in oklch, var(--accent, #8b5cf6) 70%, transparent); }
+.xg-bridge:focus-visible { outline: 2px solid var(--ring, #8b5cf6); outline-offset: 2px; }
+.xg-bridge-a { color: color-mix(in oklch, var(--accent, #8b5cf6) 70%, var(--xp-ink)); transition: transform 150ms var(--ease-out, ease-out); }
+.xg-bridge:hover .xg-bridge-a { transform: translateX(2px); }
+.xg-hud[data-track="expert"] { padding: 0.32em; background: color-mix(in oklch, var(--xp-screen) 70%, transparent); }
+/* At a chapter's end the bridge takes the colour key's place, so the panel keeps its size. */
+.xg-hud[data-bridge] > .xg-legend { display: none; }
+.xg-hud[data-track="expert"] .xg-bridge { margin: 0; }
+
+.xg-map { display: grid; gap: 3px; justify-items: end; }
+.xg-map-svg { display: block; width: clamp(64px, 13.5cqi, 160px); height: auto; overflow: visible; }
+.xg-node rect { fill: color-mix(in oklch, var(--xp-ink) 6%, transparent); stroke: color-mix(in oklch, var(--xp-ink) 38%, transparent); stroke-width: 1.2; transition: fill 200ms, stroke 200ms; }
+.xg-node[data-on] rect { fill: var(--c); stroke: var(--c); filter: drop-shadow(0 0 3px color-mix(in oklch, var(--c) 70%, transparent)); }
+.xg-link { stroke: color-mix(in oklch, var(--xp-ink) 34%, transparent); stroke-width: 1.2; fill: none; }
+.xg-where { display: flex; align-items: baseline; gap: 0.5em; text-align: right; }
+.xg-where:empty { display: none; }
+.xg-here { font-size: 0.83em; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--xp-subtle); white-space: nowrap; }
+.xg-what { color: var(--xp-ink); font-weight: 620; }
+
+.xg-legend { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 0.25em 0.8em; margin: 0; padding: 0; list-style: none; }
+.xg-legend:empty { display: none; }
+.xg-key { display: inline-flex; align-items: center; gap: 0.42em; white-space: nowrap; color: var(--xp-ink); font-weight: 560; }
+.xg-key var { font-style: italic; font-weight: 650; margin-right: 1px; }
+.xg-dot { width: 0.7em; height: 0.7em; border-radius: 0.22em; background: var(--k); flex: none; }
+.xg-t-act { --k: var(--xp-act); }
+.xg-t-w { --k: var(--xp-w); }
+.xg-t-gate { --k: var(--xp-gate); }
+.xg-t-grad { --k: var(--xp-grad); }
+.xg-t-opt { --k: var(--xp-opt); }
+.xg-t-loss { --k: var(--xp-loss); }
+/* "So far": the chapter recap, a card in the middle of the stage (above the subtitles) while the scene
+   steps back; the narration says the same words. */
+.xg-recap {
+  position: absolute; z-index: 2; left: 50%; top: 44%; transform: translate(-50%, -50%);
+  width: max-content; max-width: min(66%, 30em); padding: 0.65em 1.05em 0.75em; border-radius: 14px;
+  font: 600 clamp(12px, 2cqi, 21px)/1.38 var(--font-sans, system-ui); color: var(--xp-ink); text-align: center; text-wrap: balance;
+  background: color-mix(in oklch, var(--c) 12%, var(--xp-screen)); border: 1px solid color-mix(in oklch, var(--c) 50%, transparent);
+  box-shadow: 0 12px 34px -14px color-mix(in oklch, var(--xp-ink) 40%, transparent);
+  pointer-events: none; animation: xg-recap-in 260ms var(--ease-out, ease-out) both;
+}
+.xg-recap[hidden] { display: none; }
+.xg-recap-k { display: block; margin-bottom: 0.3em; font-size: 0.6em; font-weight: 750; letter-spacing: 0.1em; text-transform: uppercase; color: color-mix(in oklch, var(--c) 72%, var(--xp-ink)); }
+.xp-screen > .xp-svg { transition: opacity 260ms var(--ease-out, ease-out); }
+.xp-screen:has(> .xg-recap:not([hidden])) > .xp-svg { opacity: 0.3; }
+.xp-screen:has(> .xg-recap[data-mode="light"]:not([hidden])) > .xp-svg { opacity: 0.68; }
+@keyframes xg-recap-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); } }
+
+/* Narrow players (a 400 px phone): the subtitles sit under the stage there, so the panel takes the stage's
+   bottom right, which Guided frames keep free of labels; one row, where line and map only. */
+@container (max-width: 560px) {
+  .xg-hud, .xp-screen:has(.xp-badge:not([hidden])) .xg-hud { top: auto; bottom: 6px; right: 6px; }
+  .xg-hud { grid-auto-flow: column; align-items: center; gap: 6px; max-width: 76%; padding: 4px 7px; border-radius: 9px; font-size: 10px; }
+  .xg-where { order: -1; white-space: nowrap; }
+  .xg-legend { display: none; }
+  .xg-recap { max-width: 84%; top: 50%; padding: 0.5em 0.8em 0.6em; border-radius: 10px; }
+  .xg-map-svg { width: 72px; }
+  .xg-here { display: none; }
+  /* At the end of a chapter the phone panel holds the bridge alone. */
+  .xg-hud[data-bridge] { grid-auto-flow: row; padding: 3px; }
+  .xg-hud[data-bridge] > :not(.xg-bridge) { display: none; }
+  .xg-bridge { margin: 0; font-size: 11px; padding: 0.45em 0.75em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xg-bridge, .xg-bridge-a { transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xg-hud, .xg-node rect, .xp-screen > .xp-svg { transition: none; }
+  .xg-recap { animation: none; }
+}
+
+/* Recap cards and guided labels inside the scenes. */
+.xg-card-bg { fill: color-mix(in oklch, var(--role, var(--xp-act)) 9%, var(--xp-screen)); stroke: color-mix(in oklch, var(--role, var(--xp-act)) 55%, transparent); stroke-width: 3; }
+.xg-card-k { font-size: 26px; font-weight: 750; letter-spacing: 0.08em; fill: var(--role, var(--xp-act)); }
+.xg-card-t { font-size: 38px; font-weight: 600; letter-spacing: -0.01em; fill: var(--xp-ink); }
+.xg-name { font-size: 34px; font-weight: 600; font-style: normal; fill: var(--xp-ink); letter-spacing: -0.01em; }
+.xg-name-s { font-size: 28px; font-weight: 560; font-style: normal; fill: var(--xp-muted); }
+.xg-formula .t { font-weight: 520; }
+.xg-formula b { font-weight: 640; }
+
+/* Neuron views (kit: node, chip, wire, tag): inputs on the left, units on the right, a weight on every wire. */
+.xk-node-body { fill: color-mix(in oklch, var(--role) calc(var(--xp-tint) + 4%), var(--xp-screen)); stroke: color-mix(in oklch, var(--role) 78%, transparent); stroke-width: 3; }
+.xk-unit .xk-node-body { stroke-width: 4.5; fill: color-mix(in oklch, var(--role) calc(var(--xp-tint) + 1%), var(--xp-screen-2)); }
+.xk-node-ring { fill: none; stroke: var(--role); stroke-width: 4; filter: url(#xp-glow); }
+.xk-node-num .xk-num-t { font-weight: 620; letter-spacing: -0.015em; }
+.xk-chip-body { fill: color-mix(in oklch, var(--role) var(--xp-tint), var(--xp-screen)); stroke: color-mix(in oklch, var(--role) 70%, transparent); stroke-width: 2; }
+.xk-chip-num .xk-num-t { font-weight: 560; }
+.xk-wire-p { fill: none; stroke: color-mix(in oklch, var(--xp-ink) 30%, transparent); stroke-linecap: round; }
+.xk-wire-glow-p { fill: none; stroke: var(--role); stroke-width: 7; stroke-linecap: round; filter: url(#xp-glow); opacity: 0.85; }
+.xk-wire-track { fill: none; stroke: none; }
+.xk-tag-bg { fill: color-mix(in oklch, var(--xp-screen) 88%, transparent); stroke: color-mix(in oklch, var(--xp-ink) 14%, transparent); stroke-width: 1.5; }
+.xk-tag-t { font-weight: 600; fill: var(--xp-ink); letter-spacing: -0.005em; }

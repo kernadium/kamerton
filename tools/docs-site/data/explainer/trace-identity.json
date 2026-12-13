@@ -1,0 +1,35 @@
+{
+ "schema": "kamerton.docs-explainer-trace-identity/v1",
+ "about": "The explainer's trace and its inputs.",
+ "current": {
+  "path": "tools/docs-site/data/explainer/trace.json",
+  "sha256": "7af2163a05142593ab81701a4a9e624e2fb0f36b0034823929ff9d39d7db5090",
+  "bytes": 742012,
+  "generator": "kamerton_quality.docs_site.explainer_trace",
+  "inputs": {
+   "kind": "story",
+   "path": "tools/docs-site/data/story.json",
+   "sha256": "935f393f8904258a4a078e1b9e48a11648030c594a4a40ddf598de040d39826d",
+   "status": "fictional illustrative training examples, not observed real data",
+   "batch_identity": "explainer.film-story"
+  },
+  "reference_sources_sha256": "538851a0ea7fc070bca87c052967a73f4efab054a513c129954828106334c989",
+  "profile": {
+   "path": "benchmarks/profiles/dotnet_educational-tiny-ordinary-train.json",
+   "sha256": "af78f271da978000c383ed58a9931981c39e9e2040dc1f8638383185aee3b7c0"
+  },
+  "seed": "0x0000000000000123"
+ },
+ "learning": {
+  "embedded_in": "tools/docs-site/data/explainer/trace.json",
+  "pointer": "/learning",
+  "sha256": "ee316c36730730a526a429991a1c4fff7009035a464bf357da14b22ecb54154e",
+  "bytes": 151816,
+  "generator": "kamerton_quality.docs_site.explainer_trace.learning",
+  "data_seed": 2026,
+  "order_seed": 7,
+  "evening_count": 400,
+  "steps": 16000,
+  "reference_sources_sha256": "538851a0ea7fc070bca87c052967a73f4efab054a513c129954828106334c989"
+ }
+}

@@ -1,0 +1,61 @@
+<!-- page: {"title": "Number formats", "summary": "Why the network stores numbers in BF16, adds them up in FP32 and keeps its master weights in FP32."} -->
+<h2 id="two-formats">Two formats, two jobs</h2>
+<div data-level="simple">
+<p>Think of writing numbers on sticky notes of two sizes. A computer stores every number as a row of tiny on-off switches called bits. We use two sizes: BF16 (16 bits, keeping 2 to 3 digits) and FP32 (32 bits, keeping about 7 digits).</p>
+<p>Try the number 0.1. FP32 stores 0.100000001, barely off at all. BF16 stores 0.10009766, off by about 0.1%. That is close enough for a passing value, and takes half the space.</p>
+<p>Both formats reach huge 39-digit numbers and tiny fractions with 37 zeros after the decimal point. They share the exact same 8-bit scale (centered at bias 127), and BF16 simply drops the last 16 fraction bits. Counting the hidden leading 1 bit, FP32 keeps 24 precision bits and BF16 keeps 8.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">x = (-1)^{s}\cdot 2^{\,e-127}\cdot\Bigl(1 + \frac{f}{2^{p-1}}\Bigr)</div>
+<p>In plain words: each normal number holds a sign, a power-of-two scale, a hidden leading 1 bit, and short binary digits. FP32 keeps 23 digit bits; BF16 keeps 7.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>Both are IEEE-754-style binary floating-point formats. A finite normal value with sign bit <i>s</i>, biased exponent field <i>e</i> and fraction field <i>f</i> of <i>p</i> − 1 bits is</p>
+<div class="tex-display">x = (-1)^{s}\cdot 2^{\,e-127}\cdot\Bigl(1 + \frac{f}{2^{p-1}}\Bigr)</div>
+<ul>
+<li><strong>FP32 (binary32):</strong> 1 sign, 8 exponent, 23 fraction bits; precision <i>p</i> = 24; unit roundoff <span class="tex">u = 2^{-24} \approx 5.96\times10^{-8}</span>.</li>
+<li><strong>BF16 (bfloat16):</strong> 1 sign, 8 exponent, 7 fraction bits; <i>p</i> = 8; <span class="tex">u = 2^{-8} = 0.390625\%</span>. Its bit pattern is exactly the upper 16 bits of the FP32 pattern, so conversion is a 16-bit shift plus a rounding decision.</li>
+</ul>
+<p>Same exponent field, same bias 127: BF16 keeps FP32's range (largest finite value <span class="tex">(2-2^{-7})\cdot 2^{127}\approx 3.39\times10^{38}</span>) and gives up precision. Example from the generator: 0.1 is FP32 <code>0x3DCCCCCD</code> and BF16 <code>0x3DCD</code> = 0.10009765625, a relative error of 2⁻¹⁰, well inside the bound <span class="tex">u = 2^{-8}</span>.</p>
+</div>
+
+<figure class="figure">
+<div class="figure-stage" data-figure="gpu-bits"></div>
+<figcaption><strong>BF16 and FP32 bit explorer.</strong> Type any number to round it to FP32 and then BF16 (ties to even). See which bits survive, both BF16 neighbours, and the rounding error.</figcaption>
+<noscript><p>Static description: 0.1 is FP32 0x3DCCCCCD (sign 0, exponent 01111011, fraction 10011001100110011001101). BF16 keeps the top 16 bits, 0x3DCC, and rounds up to 0x3DCD because the dropped bits 0xCCCD are more than half of 0x10000. The BF16 value is 0.10009765625.</p></noscript>
+</figure>
+
+<h2 id="who-uses-what">Which numbers use which format</h2>
+<div data-level="simple">
+<p>Our simple rule is: <strong>store small, add big</strong>.</p>
+<p>Saved activations and working weights sit in BF16 because there are lots of them and each feeds the next layer once. Running sums, the loss, weight gradients, master weights, and optimizer state stay in FP32. RMSNorm size stats stay in FP32 or wider so tiny updates are never lost.</p>
+<p>We refuse FP16 for training and runs. Its small 5-bit scale caps at 65,504. Below about 0.000061 (1 over 16,384), it loses normal digits and drops tiny pushes.</p>
+</div>
+<div data-level="expert">
+<ol class="steps">
+<li><strong>Storage.</strong> On the BF16 route, activations and activation gradients get one round-to-nearest-even BF16 store per logical graph output. Declared exceptions keep their own store type: the RMS statistics FP32 or binary64 (binary64 in the reference), the scalar loss FP32 and every parameter gradient FP32.</li>
+<li><strong>Accumulation.</strong> FP32 or wider for every reduction: matrix-multiply sums, RMS statistics, the loss.</li>
+<li><strong>Training state.</strong> FP32 master weights, weight gradients, logical optimizer state and optimizer arithmetic. The 8-bit optimizer variant stores large matrices' moments as codes.</li>
+<li><strong>FP16 is refused</strong> as an execution type: with 5 exponent bits its largest finite value is 65,504 and its smallest normal 2⁻¹⁴, so gradients and squared moments under- or overflow where BF16 and FP32 do not.</li>
+</ol>
+</div>
+<aside class="callout" data-kind="tip"><p><span data-level="simple">Half the bits saves memory only when values are packed tightly. Mojo packs BF16 at two bytes per value on the GPU, but uses eight-byte slots on the CPU — four times the BF16 size. On the CPU, BF16 controls rounding, not memory size.</span><span data-level="expert">Packed BF16 halves the bytes per element; whether memory and traffic shrink depends on the layout. The Mojo engine stores BF16 tensors as packed 2-byte values in its GPU buffers, while its host-side tensors keep every element, BF16 included, in an 8-byte UInt64 slot, four times the BF16 payload.</span></p></aside>
+
+<h2 id="tiny-numbers">Tiny numbers: subnormals and flush-to-zero</h2>
+<div data-level="simple">
+<p>Below the smallest normal tick (37 zeros after the dot), both types use tiny subnormal steps. They drop a few digits so small numbers fade smoothly to zero.</p>
+<p>Try typing a tiny fraction with 39 zeros after the dot in the explorer above. FP32 keeps it cleanly, while BF16 drops down to its single smallest tick. Some chips skip that landing and snap tiny numbers straight to zero. That shortcut is called flush-to-zero.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">x = (-1)^s\,2^{-126}\,(0.f)_2</div>
+<p>In plain words: when all scale bits are zero, the type drops its hidden leading 1 bit. Its tiny values then step evenly down to zero.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>With exponent field 0 the value is <span class="tex">(-1)^s\,2^{-126}\,(0.f)_2</span>. The smallest positive BF16 subnormal is <span class="tex">2^{-133}\approx 9.18\times10^{-41}</span> (FP32: <span class="tex">2^{-149}</span>). Flush-to-zero (FTZ) replaces subnormal results with ±0; denormals-are-zero (DAZ) does the same to inputs.</p>
+</div>
+<aside class="callout" data-kind="warning"><p>Measured on our <code>gfx1151</code> GPU and x86-64 CPU only. On the GPU, our JAX route (seen on JAX 0.12.1, ROCm 10.2.0) turns tiny BF16 matrix inputs and results into zero. Our Triton {{fact:tool.triton}} (PyTorch {{fact:tool.pytorch}}, ROCm {{fact:tool.rocm}}) and IREE {{fact:tool.iree}} (ROCm {{fact:tool.rocm}}) routes do the same, while normal values stay intact. On the same GPU, Julia Reactant kept those tiny products (seen on Julia 1.13.3 with Reactant 0.2.290); that route widens BF16 inputs to FP32 first. Routes not named below were not tested for this. See <a href="matrix-cores.html">Matrix cores versus SIMD</a> and <code>NUMERICS-001</code>.</p></aside>
+
+<h2 id="stored-state">Stored state in Kamerton</h2>
+<!-- include:numerics -->

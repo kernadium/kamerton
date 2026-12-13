@@ -1,0 +1,1 @@
+"""Fair-comparison reporting tests."""

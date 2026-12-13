@@ -1,0 +1,1758 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kernadium.dev/kamerton/schemas/v1/training-report.schema.json",
+  "title": "Kamerton Training Timing Report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "label",
+    "measurement_basis",
+    "training_plans",
+    "rows"
+  ],
+  "properties": {
+    "schema": {
+      "const": "kamerton.training-report/v1"
+    },
+    "label": {
+      "const": "ordinary train session completed work, development diagnostic, not for publication"
+    },
+    "measurement_basis": {
+      "const": "ordinary_train_session_completed_work_v1"
+    },
+    "training_plans": {
+      "$ref": "#/$defs/fileReference"
+    },
+    "rows": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "$ref": "#/$defs/trainingReportRow"
+      }
+    },
+    "comparison_rows": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4096,
+      "items": {
+        "$ref": "#/$defs/comparisonTrainingReportRow"
+      }
+    }
+  },
+  "$defs": {
+    "routeStoppedReason": {
+      "const": "not run: the route ended after a second stop at the step safety limit"
+    },
+    "forwardSkippedReason": {
+      "const": "not attempted at this size"
+    },
+    "forwardEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "forward_summary",
+        "forward_route_id",
+        "forward_plan_id",
+        "forward_profile_id",
+        "forward_result_bundle",
+        "forward_report_sha256",
+        "forward_pass_median_ns",
+        "forward_pass_limit_seconds",
+        "answer_check_outcome",
+        "forward_source_commit",
+        "forward_machine_identity"
+      ],
+      "properties": {
+        "forward_summary": {
+          "$ref": "#/$defs/fileReference"
+        },
+        "forward_route_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "forward_plan_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "forward_profile_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "forward_result_bundle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "forward_report_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "forward_pass_median_ns": {
+          "$ref": "#/$defs/decimalText"
+        },
+        "forward_pass_limit_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "answer_check_outcome": {
+          "const": "within_tolerance"
+        },
+        "forward_source_commit": {
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "forward_machine_identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema",
+            "cpu_model_names",
+            "logical_cpu_count",
+            "physical_core_count",
+            "thread_siblings",
+            "gpu"
+          ],
+          "properties": {
+            "schema": {
+              "const": "kamerton.machine-identity/v1"
+            },
+            "cpu_model_names": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "logical_cpu_count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "physical_core_count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "thread_siblings": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "gpu": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "forwardComparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "forward_profile_id"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "within_limit",
+            "unavailable"
+          ]
+        },
+        "reason_code": {
+          "enum": [
+            "no_forward_summary_provided",
+            "matching_forward_point_missing",
+            "matching_forward_point_failed",
+            "matching_forward_answer_check_not_passed",
+            "matching_forward_run_identity_mismatch"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "forward_profile_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "forward_pass_median_ns": {
+          "$ref": "#/$defs/decimalText"
+        },
+        "forward_pass_limit_seconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "decimalText": {
+      "type": "string",
+      "pattern": "^-?[0-9]+(?:\\.[0-9]+)?$"
+    },
+    "fileReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "byte_count",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "byte_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "versionComponent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "frameworkVersions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "source",
+        "runtime",
+        "runtime_version",
+        "components",
+        "reason"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "recorded",
+            "not_recorded"
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "runtime": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "runtime_version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "components": {
+          "type": "array",
+          "maxItems": 4096,
+          "items": {
+            "$ref": "#/$defs/versionComponent"
+          }
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "recorded"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "null"
+              }
+            },
+            "anyOf": [
+              {
+                "properties": {
+                  "runtime_version": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "components": {
+                    "minItems": 1
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "properties": {
+              "source": {
+                "type": "null"
+              },
+              "runtime": {
+                "type": "null"
+              },
+              "runtime_version": {
+                "type": "null"
+              },
+              "components": {
+                "maxItems": 0
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "threadEnvironmentEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "value"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "string"
+        }
+      }
+    },
+    "reportedThreads": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mechanism",
+        "threads"
+      ],
+      "properties": {
+        "mechanism": {
+          "type": "string",
+          "minLength": 1
+        },
+        "threads": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "configuredThreadControls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "environment",
+        "argv",
+        "engine_reported_threads"
+      ],
+      "properties": {
+        "environment": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/threadEnvironmentEntry"
+          }
+        },
+        "argv": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "engine_reported_threads": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/reportedThreads"
+            }
+          ]
+        }
+      }
+    },
+    "computeThreads": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "machine_physical_core_count",
+        "machine_logical_cpu_count",
+        "allocated_cpu_set",
+        "allocated_cpu_count",
+        "allocated_physical_core_count",
+        "all_physical_cores_allocated",
+        "configured_thread_controls",
+        "observed_engine_thread_use",
+        "reason"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "recorded",
+            "not_recorded"
+          ]
+        },
+        "machine_physical_core_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "machine_logical_cpu_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "allocated_cpu_set": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "allocated_cpu_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "allocated_physical_core_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "all_physical_cores_allocated": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "configured_thread_controls": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/configuredThreadControls"
+            }
+          ]
+        },
+        "observed_engine_thread_use": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "https://kernadium.dev/kamerton/schemas/v1/command-envelope.schema.json#/$defs/engineThreadUse"
+            }
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "recorded"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "machine_physical_core_count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "allocated_cpu_set": {
+                "type": "string",
+                "minLength": 1
+              },
+              "allocated_cpu_count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "configured_thread_controls": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "reason": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "externalMainMemory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "process_high_water",
+        "reason"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "observed",
+            "not_recorded"
+          ]
+        },
+        "process_high_water": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "https://kernadium.dev/kamerton/schemas/v1/command-envelope.schema.json#/$defs/externalSteadyMainMemory"
+            },
+            {
+              "$ref": "https://kernadium.dev/kamerton/schemas/v1/command-envelope.schema.json#/$defs/externalMemoryReading"
+            },
+            {
+              "$ref": "https://kernadium.dev/kamerton/schemas/v1/command-envelope.schema.json#/$defs/externalMemoryUnavailable"
+            }
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "observed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "process_high_water": {
+                "not": {
+                  "type": "null"
+                },
+                "properties": {
+                  "status": {
+                    "const": "observed"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              },
+              "reason": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "not": {
+              "properties": {
+                "process_high_water": {
+                  "not": {
+                    "type": "null"
+                  },
+                  "properties": {
+                    "status": {
+                      "const": "observed"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "externalGpuMemory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "graphics_memory",
+        "reason"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "observed",
+            "not_applicable",
+            "not_recorded"
+          ]
+        },
+        "graphics_memory": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "https://kernadium.dev/kamerton/schemas/v1/command-envelope.schema.json#/$defs/externalProcessGraphicsMemory"
+            },
+            {
+              "$ref": "https://kernadium.dev/kamerton/schemas/v1/command-envelope.schema.json#/$defs/externalGraphicsMemory"
+            },
+            {
+              "$ref": "https://kernadium.dev/kamerton/schemas/v1/command-envelope.schema.json#/$defs/externalMemoryUnavailable"
+            }
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "observed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "graphics_memory": {
+                "not": {
+                  "type": "null"
+                },
+                "properties": {
+                  "status": {
+                    "const": "observed"
+                  },
+                  "scope": {
+                    "const": "per_process_drm_fdinfo_sampled_held_memory_including_runtime_pool"
+                  }
+                },
+                "required": [
+                  "status",
+                  "scope"
+                ]
+              },
+              "reason": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_applicable"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "graphics_memory": {
+                "type": "null"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_recorded"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "externalMemory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "measurement_origin",
+        "figures_summed",
+        "main_memory",
+        "gpu_memory"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "memory_observations",
+            "external_memory",
+            null
+          ]
+        },
+        "measurement_origin": {
+          "const": "external_harness_os_and_driver"
+        },
+        "figures_summed": {
+          "const": false
+        },
+        "main_memory": {
+          "$ref": "#/$defs/externalMainMemory"
+        },
+        "gpu_memory": {
+          "$ref": "#/$defs/externalGpuMemory"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "main_memory": {
+                "properties": {
+                  "status": {
+                    "const": "not_recorded"
+                  },
+                  "process_high_water": {
+                    "type": "null"
+                  }
+                }
+              },
+              "gpu_memory": {
+                "properties": {
+                  "graphics_memory": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "anyOf": [
+              {
+                "properties": {
+                  "main_memory": {
+                    "properties": {
+                      "process_high_water": {
+                        "not": {
+                          "type": "null"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "gpu_memory": {
+                    "properties": {
+                      "graphics_memory": {
+                        "not": {
+                          "type": "null"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "unusedFrameworkFeature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "feature",
+        "reason"
+      ],
+      "properties": {
+        "feature": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "designReasons": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engine_id",
+        "backward_mode",
+        "backward_reason",
+        "source_files",
+        "unused_framework_features"
+      ],
+      "properties": {
+        "engine_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "backward_mode": {
+          "enum": [
+            "framework_autodiff",
+            "handwritten_backward"
+          ]
+        },
+        "backward_reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_files": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "unused_framework_features": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/unusedFrameworkFeature"
+          }
+        }
+      }
+    },
+    "fairComparisonContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "framework_versions",
+        "compute_threads",
+        "external_memory",
+        "design_reasons"
+      ],
+      "properties": {
+        "framework_versions": {
+          "$ref": "#/$defs/frameworkVersions"
+        },
+        "compute_threads": {
+          "$ref": "#/$defs/computeThreads"
+        },
+        "external_memory": {
+          "$ref": "#/$defs/externalMemory"
+        },
+        "design_reasons": {
+          "$ref": "#/$defs/designReasons"
+        }
+      }
+    },
+    "comparisonFairComparisonContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "framework_versions",
+        "compute_threads",
+        "external_memory",
+        "design_reasons"
+      ],
+      "properties": {
+        "framework_versions": {
+          "$ref": "#/$defs/frameworkVersions"
+        },
+        "compute_threads": {
+          "$ref": "#/$defs/computeThreads"
+        },
+        "external_memory": {
+          "$ref": "#/$defs/externalMemory"
+        },
+        "design_reasons": {
+          "type": "null"
+        }
+      }
+    },
+    "phaseTimes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reason"
+      ],
+      "properties": {
+        "status": {
+          "const": "not_reported"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "stepTimesSpread": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "minimum_ns",
+        "maximum_ns",
+        "range_over_median",
+        "within_precision_rule"
+      ],
+      "properties": {
+        "minimum_ns": {
+          "$ref": "#/$defs/decimalText"
+        },
+        "maximum_ns": {
+          "$ref": "#/$defs/decimalText"
+        },
+        "range_over_median": {
+          "$ref": "#/$defs/decimalText"
+        },
+        "within_precision_rule": {
+          "type": "boolean"
+        }
+      }
+    },
+    "trainingInputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "distinct_example_count",
+        "batch_count",
+        "input_byte_count"
+      ],
+      "properties": {
+        "distinct_example_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "batch_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2045
+        },
+        "input_byte_count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "stepTimes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "compile_and_warmup_separated",
+        "step_estimate_basis",
+        "median_step_ns",
+        "spread",
+        "step_estimates_ns",
+        "warmup",
+        "step_counts",
+        "training_inputs",
+        "load_to_ready_ns",
+        "finish_duration_ns",
+        "outcome",
+        "qualification",
+        "qualification_reason",
+        "timing_scope",
+        "training_speed_scope"
+      ],
+      "properties": {
+        "label": {
+          "const": "ordinary train session completed work, development diagnostic, not for publication"
+        },
+        "compile_and_warmup_separated": {
+          "const": true
+        },
+        "step_estimate_basis": {
+          "const": "ordinary_train_session_completed_work_v1"
+        },
+        "median_step_ns": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/decimalText"
+            }
+          ]
+        },
+        "spread": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/stepTimesSpread"
+            }
+          ]
+        },
+        "step_estimates_ns": {
+          "type": "array",
+          "maxItems": 9,
+          "items": {
+            "$ref": "#/$defs/decimalText"
+          }
+        },
+        "warmup": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "round_work_count",
+            "round_count",
+            "stable",
+            "stable_sessions",
+            "total_sessions",
+            "slowdown_flagged"
+          ],
+          "properties": {
+            "round_work_count": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "round_count": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 4096
+            },
+            "stable": {
+              "type": "boolean"
+            },
+            "stable_sessions": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16
+            },
+            "total_sessions": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16
+            },
+            "slowdown_flagged": {
+              "type": "boolean"
+            }
+          }
+        },
+        "step_counts": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "W",
+                "R_warm",
+                "N",
+                "L"
+              ],
+              "properties": {
+                "W": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "R_warm": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4096
+                },
+                "N": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "L": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                }
+              }
+            }
+          ]
+        },
+        "training_inputs": {
+          "$ref": "#/$defs/trainingInputs"
+        },
+        "load_to_ready_ns": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/durationSpread"
+            }
+          ]
+        },
+        "finish_duration_ns": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/finishDurationSummary"
+            }
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "scored",
+            "scored_unqualified",
+            "scored_outside_plan_limits",
+            "unmeasurable_within_plan_limits"
+          ]
+        },
+        "qualification": {
+          "enum": [
+            "qualified",
+            "unqualified"
+          ]
+        },
+        "qualification_reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timing_scope": {
+          "const": "ordinary_session_completed_work_batch_external_ack"
+        },
+        "training_speed_scope": {
+          "const": "warmed_ordinary_session_completed_work_diagnostic"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "median_step_ns": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spread": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "step_estimates_ns": {
+                "minItems": 1
+              },
+              "step_counts": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "median_step_ns": {
+                "not": {
+                  "type": "null"
+                }
+              },
+              "outcome": {
+                "enum": [
+                  "scored",
+                  "scored_unqualified"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spread": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "spread": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "unmeasurable_within_plan_limits"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "median_step_ns": {
+                "type": "null"
+              },
+              "spread": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "qualification": {
+                "const": "qualified"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "outcome": {
+                "const": "scored"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "trainingReportRowStatusRules": {
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "measured",
+                  "no_estimate"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "label",
+              "step_times"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "label"
+                  ]
+                },
+                {
+                  "required": [
+                    "step_times"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "measured"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "null"
+              },
+              "step_times": {
+                "properties": {
+                  "median_step_ns": {
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "step_times": {
+                "properties": {
+                  "median_step_ns": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "const": "no_result"
+              },
+              "outcome": {
+                "const": "unmeasurable_within_plan_limits"
+              },
+              "reason": {
+                "$ref": "#/$defs/routeStoppedReason"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_attempted_at_this_size"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "forward_evidence"
+            ],
+            "properties": {
+              "reason": {
+                "$ref": "#/$defs/forwardSkippedReason"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "$ref": "#/$defs/routeStoppedReason"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "outcome"
+            ],
+            "properties": {
+              "status": {
+                "const": "no_result"
+              },
+              "outcome": {
+                "const": "unmeasurable_within_plan_limits"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "trainingReportRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "route_id",
+        "name",
+        "device",
+        "network",
+        "batch_size",
+        "optimizer",
+        "point_id",
+        "plan_id",
+        "status",
+        "reason",
+        "fair_comparison",
+        "phase_times"
+      ],
+      "properties": {
+        "route_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "execution_mode": {
+          "enum": [
+            "compiled",
+            "eager"
+          ]
+        },
+        "device": {
+          "enum": [
+            "CPU",
+            "GPU"
+          ]
+        },
+        "network": {
+          "type": "string",
+          "minLength": 1
+        },
+        "batch_size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "optimizer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "point_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "plan_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "measured",
+            "no_estimate",
+            "no_result",
+            "not_admitted",
+            "not_attempted_at_this_size",
+            "not_selected"
+          ]
+        },
+        "outcome": {
+          "const": "unmeasurable_within_plan_limits"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "forward_evidence": {
+          "$ref": "#/$defs/forwardEvidence"
+        },
+        "forward_comparison": {
+          "$ref": "#/$defs/forwardComparison"
+        },
+        "label": {
+          "const": "ordinary train session completed work, development diagnostic, not for publication"
+        },
+        "step_times": {
+          "$ref": "#/$defs/stepTimes"
+        },
+        "fair_comparison": {
+          "$ref": "#/$defs/fairComparisonContext"
+        },
+        "phase_times": {
+          "$ref": "#/$defs/phaseTimes"
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/trainingReportRowStatusRules"
+        }
+      ]
+    },
+    "comparisonTrainingReportRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "route_id",
+        "name",
+        "device",
+        "ranked",
+        "result_class",
+        "training_proof_scope",
+        "network",
+        "batch_size",
+        "optimizer",
+        "point_id",
+        "plan_id",
+        "status",
+        "reason",
+        "fair_comparison",
+        "phase_times"
+      ],
+      "properties": {
+        "route_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "execution_mode": {
+          "enum": [
+            "eager",
+            "compiled"
+          ]
+        },
+        "device": {
+          "enum": [
+            "CPU",
+            "GPU"
+          ]
+        },
+        "ranked": {
+          "const": false
+        },
+        "result_class": {
+          "const": "unranked_comparison"
+        },
+        "training_proof_scope": {
+          "const": "trained weights, not complete optimizer state"
+        },
+        "network": {
+          "type": "string",
+          "minLength": 1
+        },
+        "batch_size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "optimizer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "point_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "plan_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "measured",
+            "no_estimate",
+            "no_result",
+            "not_admitted",
+            "not_attempted_at_this_size",
+            "not_selected"
+          ]
+        },
+        "outcome": {
+          "const": "unmeasurable_within_plan_limits"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "forward_evidence": {
+          "$ref": "#/$defs/forwardEvidence"
+        },
+        "forward_comparison": {
+          "$ref": "#/$defs/forwardComparison"
+        },
+        "label": {
+          "const": "ordinary train session completed work, development diagnostic, not for publication"
+        },
+        "step_times": {
+          "$ref": "#/$defs/stepTimes"
+        },
+        "fair_comparison": {
+          "$ref": "#/$defs/comparisonFairComparisonContext"
+        },
+        "phase_times": {
+          "$ref": "#/$defs/phaseTimes"
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/$defs/trainingReportRowStatusRules"
+        }
+      ]
+    },
+    "durationSpread": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "median_ns",
+        "minimum_ns",
+        "maximum_ns",
+        "session_count"
+      ],
+      "properties": {
+        "median_ns": {
+          "$ref": "#/$defs/decimalText"
+        },
+        "minimum_ns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maximum_ns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "session_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        }
+      }
+    },
+    "finishDurationSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "median_ns",
+        "minimum_ns",
+        "maximum_ns",
+        "session_count",
+        "reference_duration_ns",
+        "finish_growth_ratio"
+      ],
+      "properties": {
+        "median_ns": {
+          "$ref": "#/$defs/decimalText"
+        },
+        "minimum_ns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maximum_ns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "session_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "reference_duration_ns": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "finish_growth_ratio": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/decimalText"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

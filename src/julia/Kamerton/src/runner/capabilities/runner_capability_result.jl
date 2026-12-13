@@ -1,0 +1,5 @@
+include("runner_capability_reference_authentication.jl")
+include("runner_capability_predicate_authentication.jl")
+include("runner_capability_device_authentication.jl")
+include("../training/runner_training_state_residency.jl")
+include("runner_capability_result_admission.jl")

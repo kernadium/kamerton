@@ -1,0 +1,914 @@
+{
+  "boundary": {
+    "gpu": {
+      "applicable": null,
+      "busy_percent": {
+        "source": null,
+        "status": null,
+        "value": null
+      },
+      "clock": {
+        "source": null,
+        "status": null,
+        "value": null
+      },
+      "competing_accelerator_processes": {
+        "excluded_own_process_ids": [],
+        "process_ids": [],
+        "scope": null,
+        "source": null,
+        "status": null,
+        "value": null
+      },
+      "edge_millicelsius": {
+        "source": null,
+        "status": null,
+        "value": null
+      },
+      "resolved_device_identity": null
+    },
+    "host": {
+      "competing_client_names": [],
+      "cpu_clocks": [
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        }
+      ],
+      "cpu_governors": [
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        },
+        {
+          "source": null,
+          "status": null,
+          "value": null
+        }
+      ],
+      "load": {
+        "basis": null,
+        "load_average_1m_milli": null,
+        "status": null
+      },
+      "mains": {
+        "status": null,
+        "supplies": [
+          {
+            "source": null,
+            "status": null,
+            "value": null
+          }
+        ]
+      },
+      "memory": {
+        "estimated_memory_bytes": null,
+        "expectation_status": null,
+        "mem_available_bytes": null,
+        "status": null
+      },
+      "power_profile": {
+        "source": null,
+        "status": null,
+        "value": null
+      },
+      "temperature": {
+        "maximum_millicelsius": null,
+        "sensors": [
+          {
+            "source": null,
+            "status": null,
+            "value": null
+          }
+        ],
+        "source": null,
+        "status": null
+      }
+    },
+    "lock": {
+      "device": null,
+      "inode": null,
+      "link_count": null,
+      "path_device": null,
+      "path_inode": null,
+      "valid": null
+    },
+    "policy_selection": null,
+    "publication_eligible": null,
+    "schema": null
+  },
+  "provenance": {
+    "calibrations": 4,
+    "description": "TEST_ONLY scalar-erased shapes from failed network2; not numerical evidence or an executable request",
+    "pairs_per_set": 8,
+    "source_commit": "0000000000000000000000000000000000000000",
+    "source_raw_nodes": 115131,
+    "source_raw_sha256": "0c45f5e0e4b33c0a35c9c8f63dfc22be06ac058200289d40cfd5e6a9fb75421c",
+    "source_report_nodes": 111024,
+    "warmup_per_arm": 3
+  },
+  "sample": {
+    "arm": null,
+    "artifact_files": [
+      {
+        "byte_count": null,
+        "path": null,
+        "sha256": null
+      },
+      {
+        "byte_count": null,
+        "path": null,
+        "sha256": null
+      },
+      {
+        "byte_count": null,
+        "path": null,
+        "sha256": null
+      },
+      {
+        "byte_count": null,
+        "path": null,
+        "sha256": null
+      },
+      {
+        "byte_count": null,
+        "path": null,
+        "sha256": null
+      },
+      {
+        "byte_count": null,
+        "path": null,
+        "sha256": null
+      },
+      {
+        "byte_count": null,
+        "path": null,
+        "sha256": null
+      },
+      {
+        "byte_count": null,
+        "path": null,
+        "sha256": null
+      },
+      {
+        "byte_count": null,
+        "path": null,
+        "sha256": null
+      },
+      {
+        "byte_count": null,
+        "path": null,
+        "sha256": null
+      }
+    ],
+    "duration_ns": null,
+    "environment_diagnostics": {
+      "interpretation": null,
+      "mains_online_throughout": null,
+      "poll_count": null,
+      "profile_assessable": null,
+      "profile_values": [
+        null
+      ],
+      "sensor_inventory_complete": null,
+      "sensors": [
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null
+          ]
+        },
+        {
+          "complete": null,
+          "sample_count": null,
+          "source": null,
+          "values": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      ]
+    },
+    "ordinal": null,
+    "pair_index": null,
+    "request_id": null,
+    "sample_id": null,
+    "sample_output_loss": {
+      "aggregation": null,
+      "evaluator": null,
+      "final_ordinal": null,
+      "forward_count": null,
+      "output": {
+        "byte_count": null,
+        "contract_id": null,
+        "media_type": null,
+        "name": null,
+        "path": null,
+        "sha256": null
+      },
+      "publication_eligible": null,
+      "retained_output_path": null,
+      "retained_target_path": null,
+      "schema": null,
+      "status": null,
+      "target": {
+        "byte_count": null,
+        "path": null,
+        "sha256": null
+      },
+      "timing_scope": null,
+      "value": null
+    },
+    "step_count": null,
+    "timing_scope": null,
+    "utilization": {
+      "byte_count": null,
+      "path": null,
+      "sha256": null
+    }
+  }
+}

@@ -1,0 +1,33 @@
+name = "Kamerton"
+uuid = "74d842d5-42a7-4f1e-9ed8-6827a64f8740"
+authors = ["Krzysztof Rajda"]
+# Unpublished in-tree package; the project version lives in the root VERSION file.
+version = "0.1.0"
+
+[deps]
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
+
+[weakdeps]
+Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+EnzymeCore = "f151be2c-9106-41f4-ab19-57ee4f262869"
+Reactant = "3c362404-f566-11ee-1572-e11a4b42c853"
+
+[extensions]
+KamertonEnzymeExt = ["Enzyme", "EnzymeCore"]
+KamertonReactantExt = "Reactant"
+
+[compat]
+julia = "=1.13.4"
+LinearAlgebra = "=1.13.0"
+SHA = "=1.0.0"
+Test = "=1.11.0"
+Enzyme = "=0.13.220"
+EnzymeCore = "=0.8.29"
+Reactant = "=0.2.312"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]

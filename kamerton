@@ -1,0 +1,14 @@
+#!/bin/sh
+# Generated from the component registry. Do not edit.
+set -eu
+if ! command -v python3 >/dev/null 2>&1; then
+    for argument in "$@"; do
+        if [ "$argument" = "--json" ]; then
+            echo '{"schema": "kamerton.build-command/v1", "command": "bootstrap", "status": "failed", "exit_code": 3, "data": {}, "errors": [{"message": "Install Python 3.11+; then run doctor."}]}'
+            exit 3
+        fi
+    done
+    echo 'Python 3.11+ is required to inspect this checkout; install Python, then run doctor.' >&2
+    exit 3
+fi
+exec python3 "$(dirname "$0")/tools/quality/src/kamerton_build/entry.py" "$@"

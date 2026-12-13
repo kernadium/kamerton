@@ -1,0 +1,1 @@
+"""JAX configuration test concern."""

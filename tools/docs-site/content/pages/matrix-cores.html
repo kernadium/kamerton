@@ -1,0 +1,44 @@
+<!-- page: {"title": "Matrix cores versus SIMD", "summary": "One matrix instruction does the work of many vector instructions on one tile; what our BF16 products use, and what was measured about how the matrix instructions round."} -->
+<h2 id="two-kinds">Two kinds of instruction</h2>
+<div data-level="simple">
+<p>Think of painting a wall one brush stroke at a time versus rolling a whole square stamp in one press. A GPU has two ways to multiply tables of numbers.</p>
+<p>The older way is SIMD. One step tells {{fact:gpu.teach.wave_width_narrow}} workers to each do one multiply-and-add on their own slot. The newer way is a matrix core. One single command multiplies two whole {{fact:gpu.teach.matrix_tile}}-by-{{fact:gpu.teach.matrix_tile}} grids (tiles) of BF16 numbers and adds them into FP32 sums.</p>
+<p>One output tile needs {{fact:gpu.tile.multiply_adds|int}} multiply-and-add steps in all. Doing {{fact:gpu.teach.wave_width_narrow}} at a time takes {{fact:gpu.tile.vector_instructions}} SIMD steps. The matrix core does the entire tile in one single step. Step counts are not real stopwatch time, because chips run each step at different speeds.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">D = A B + C \quad ({{fact:gpu.teach.matrix_tile}} \times {{fact:gpu.teach.matrix_tile}} \text{ tile})</div>
+<p>In plain words: multiply BF16 grid A by BF16 grid B and add into FP32 grid C. One matrix-core step runs across a whole wave of GPU threads.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>On RDNA-family GPUs, <code>v_wmma_f32_16x16x16_bf16</code> computes <span class="tex">D = A B + C</span> for one wave with BF16 tiles <span class="tex">A</span> and <span class="tex">B</span> and FP32 tiles <span class="tex">C</span> and <span class="tex">D</span>, each {{fact:gpu.teach.matrix_tile}} × {{fact:gpu.teach.matrix_tile}}: {{fact:gpu.tile.multiply_adds|int}} multiply-adds per instruction. The equivalent vector code on a {{fact:gpu.teach.wave_width_narrow}}-lane wave needs {{fact:gpu.tile.vector_instructions}} FP32 multiply-add instructions, plus conversions from BF16. Instruction counts are not time: throughput per instruction differs and depends on the chip.</p>
+</div>
+
+<figure class="figure">
+<div class="figure-stage" data-figure="gpu-matrix"></div>
+<figcaption><strong>Matrix cores versus SIMD on one tile.</strong> Play or step: the vector path fills a few rows of outputs at a time; the matrix path fills the whole tile with its first instruction. Counts ignore loads and say nothing about speed.</figcaption>
+<noscript><p>Static description: one output tile of {{fact:gpu.teach.matrix_tile}} × {{fact:gpu.teach.matrix_tile}} values needs {{fact:gpu.tile.multiply_adds|int}} multiply-adds. A {{fact:gpu.teach.wave_width_narrow}}-lane vector path updates {{fact:gpu.teach.wave_width_narrow}} outputs per instruction and needs {{fact:gpu.tile.vector_instructions}} instructions. One v_wmma_f32_16x16x16_bf16 instruction updates all {{fact:gpu.tile.outputs}} outputs.</p></noscript>
+</figure>
+
+<h2 id="our-routes">Which of our matrix products use which</h2>
+<ol class="steps">
+<li><strong>Widened FP32 products (C++ Kokkos): math library, no BF16 matrix cores.</strong> Inputs widen to FP32 in a reused buffer and run via <code>KokkosBlas::gemm</code>. The up step in conformance case 1 sums {{fact:gpu.matmul_multiply_adds}} pairs per output (see <a href="gpu-basics.html#matrix-multiply">How our kernels use the GPU</a>).</li>
+<li><strong>BF16 products (C++ HIP): the vendor library.</strong> Every matrix product runs through hipBLASLt, with FP32 sums and one BF16 store per forward output or one FP32 store per weight gradient. When hipBLASLt has no method for a narrow shape, the engine refuses it by name instead of falling back. The library chooses its own kernels, and each product records the kernel that ran.</li>
+</ol>
+<figure class="codeblock" data-lang="cpp" data-engine="cpp_hip" data-engine-label="C++ HIP" data-file="src/cpp/hip/source/backend/hip_device/hip_device_executor.hpp" data-anchor="/** BF16 operands: hipBLASLt only, fp32 accumulation and one bf16 store." data-count="9"><figcaption><span class="code-symbol">matrix_multiplication (BF16 overload)</span></figcaption><pre><code></code></pre></figure>
+<div data-level="simple">
+<p>We do not hand-write raw chip commands ourselves. The chip maker's math library picks its own GPU kernels, and our engine never claims matrix-core use as a built-in feature. The test below covers only our AMD Radeon test chip and says nothing about other chips, libraries, or sizes.</p>
+</div>
+<div data-level="expert">
+<p>The engine does not report matrix-unit use as one of its own capabilities. The finding below concerns the gfx1151 matrix instructions themselves; it says nothing about other chips, libraries or shapes.</p>
+</div>
+
+<h2 id="how-they-round">Measured: how the matrix instructions round</h2>
+<div data-level="simple">
+<p>On our AMD Radeon test chip (codename gfx1151), BF16 matrix commands do not round after every single multiply and add. Instead, they sum two pairs per chained mini-step and round once per step.</p>
+<p>A known cancellation test matches AMD's published model. However, one test prediction for pairs split across steps disagrees with the real chip; the cause is not known. Because of this, the chip can differ in its last tiny bits, and our NUMERICS-001 rule discloses it openly instead of hiding it.</p>
+</div>
+<div data-level="expert">
+<p>On gfx1151, BF16 WMMA with FP32 accumulation follows AMD's published RDNA3 model: chained steps, each a dot product of two pairs rounded once to FP32 (nearest, ties to even), not IEEE operations one value at a time. A known cancellation case matches the model; one prediction for operand pairs split across steps does not match the chip; the cause is not known. The disclosure lives in <code>spec/decisions/NUMERICS-001.json</code> (<code>hardware_characteristic_disclosure</code>).</p>
+</div>
+<p><a href="findings.html#the-gfx1151-matrix-instructions-do-not-round-like-a-multiply-followed-by-an-add">The finding, with where to check it</a> is on the findings page.</p>

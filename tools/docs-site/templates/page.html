@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" data-layout="$layout">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; media-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>$title · Kamerton docs</title>
+<meta name="description" content="$summary">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0d1017" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="kamerton-search" content="$search_script">
+<link rel="icon" href="assets/icons/logo.svg" type="image/svg+xml">
+<script src="$init_script"></script>
+<link rel="stylesheet" href="$stylesheet">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <button class="icon-btn menu-btn" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false" data-drawer-toggle>$icon_menu</button>
+    <a class="brand" href="index.html" aria-label="Kamerton docs home">
+      <span class="brand-mark" aria-hidden="true">$logo</span>
+      <span class="brand-name">Kamerton</span>
+      <span class="brand-tag">Docs</span>
+    </a>
+    <button class="search-btn" type="button" data-search-open aria-haspopup="dialog" aria-label="Search docs" aria-keyshortcuts="Control+K Meta+K /">
+      $icon_search<span class="search-btn-label">Search docs</span><span class="search-btn-keys"><kbd class="kbd" data-mod-key>⌘</kbd><kbd class="kbd">K</kbd></span>
+    </button>
+    <div class="header-actions">
+      $code_switch
+      <div class="level-switch" role="radiogroup" aria-label="Reading level" data-level-switch>
+        <span class="level-thumb" aria-hidden="true"></span>
+        <button type="button" role="radio" data-level-choice="simple" aria-checked="true">Guided</button>
+        <button type="button" role="radio" data-level-choice="expert" aria-checked="false">Expert</button>
+      </div>
+      <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label="Toggle colour theme">$icon_sun$icon_moon</button>
+    </div>
+  </div>
+</header>
+<div class="preview-banner" role="note">
+  <p><strong>Preview</strong> — results are preliminary, and interfaces may change. <a href="limitations.html">What this means</a></p>
+</div>
+<div class="drawer-scrim" data-drawer-close hidden></div>
+<div class="shell">
+  <nav class="sidebar" id="sidebar" aria-label="Documentation">
+    <div class="sidebar-inner">
+$sidebar
+    </div>
+  </nav>
+  <main id="main" class="main" tabindex="-1">
+$main
+  </main>
+  $toc
+</div>
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-brand"><span class="brand-mark" aria-hidden="true">$logo_footer</span><span>Kamerton</span></div>
+    <p class="footer-credits">Fonts: Inter and JetBrains Mono, SIL Open Font License 1.1. Figures: D3, ISC licence. Animations: Anime.js, MIT licence. Formulas: Temml, MIT licence. Code highlighting at build time: Shiki, MIT licence. Narration voice: Kokoro-82M (af_heart), Apache-2.0. <a href="LICENSE">Licence</a> · <a href="NOTICE">Notices</a></p>
+    <p class="footer-meta">Public guide: <a href="https://kamerton.kernadium.dev/">kamerton.kernadium.dev</a>. Published by Kernadium. A local build does not establish a benchmark result or release.</p>
+  </div>
+</footer>
+<dialog class="search-dialog" aria-label="Search documentation" data-search-dialog>
+  <div class="search-panel">
+    <div class="search-field">$icon_search<input type="search" placeholder="Search pages, sections and terms…" aria-label="Search" autocomplete="off" spellcheck="false" data-search-input><kbd class="kbd">Esc</kbd></div>
+    <ul class="search-results" role="listbox" aria-label="Results" data-search-results></ul>
+    <div class="search-foot"><span><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> to move</span><span><kbd class="kbd">↵</kbd> to open</span><span class="search-engine" data-search-engine></span></div>
+  </div>
+</dialog>
+<div class="term-pop" role="tooltip" id="term-pop" hidden></div>
+$scripts
+</body>
+</html>

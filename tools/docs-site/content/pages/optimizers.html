@@ -1,0 +1,53 @@
+<!-- page: {"title": "Muon and the optimizer family", "summary": "Gradient descent, momentum, AdamW and Muon: four ways to turn the same gradients into steps, with the exact update formulas and the reference implementation's own runs."} -->
+<h2 id="idea">The idea</h2>
+<div data-level="simple">
+<p>Think of four hikers reading the exact same map of a valley. They all see which way goes downhill, but each one picks a different stride.</p>
+<p>During training, the backward pass gives every weight a gradient showing which way makes the error climb. The optimizer steps against that slope to bring the error down. Here we show four rules side by side: gradient descent, momentum, AdamW, and Muon.</p>
+<p>Every engine runs AdamW in both 32-bit and hybrid blockwise 8-bit form. Muon is optional, offered as a 32-bit hybrid form (<code>{{fact:story.muon.variants.0}}</code>) and an 8-bit compressed hybrid form (<code>{{fact:story.muon.variants.1}}</code>). The reference program and {{fact:kp.muon_engine_list}} include both. Nothing here is a tuned speed race.</p>
+</div>
+<div data-level="expert">
+<p>Four update rules on the same gradients: gradient descent, gradient descent with momentum (Muon's own momentum recurrence, as a control), AdamW and Muon, in FP32, operation by operation. AdamW32 and the hybrid blockwise 8-bit AdamW are the optimizers every engine implements (OPT-STATE-001). The Muon variants, {{fact:story.muon.variants.0}} and {{fact:story.muon.variants.1}}, are optional and chosen per engine; the reference implementation and {{fact:kp.muon_engine_list}} implement both. Nothing on this page is a benchmark result or a tuned comparison.</p>
+</div>
+
+<h2 id="four-rules">Four ways to take a step</h2>
+<div data-level="simple">
+<ul>
+<li><strong>Gradient descent</strong> steps opposite the gradient by a step-size knob called the learning rate times the gradient. Steep ground gives big steps, and flat ground gives tiny ones.</li>
+<li><strong>Momentum</strong> keeps a running blend of past pushes (momentum {{fact:story.optimizers.muon_hybrid32.momentum|sig2}} here means half old momentum and half new push). Like a rolling ball, it glides smoothly over small bumps.</li>
+<li><strong>AdamW</strong> tracks both past direction (factor {{fact:story.optimizers.adamw32.beta_one|sig2}}) and typical push size (factor {{fact:story.optimizers.adamw32.beta_two|sig2}}), plus safety constant {{fact:story.optimizers.adamw32.optimizer_epsilon|sig1}}. Every weight moves by about the learning rate, and weight decay pulls weights gently toward zero. See <a href="adamw.html">AdamW</a>.</li>
+<li><strong>Muon</strong> treats a whole block weight table as one unit. First it scales the push table by its overall size (its Frobenius norm). Then it runs {{fact:story.muon.iterations|count_word}} quick polish rounds (with fixed constants about {{fact:story.muon.coefficients.0|sig5}}, {{fact:story.muon.coefficients.1|sig5}}, and {{fact:story.muon.coefficients.2|sig5}}) so no single loud direction drowns out quieter ones. Single-list weights like scales and biases keep AdamW.</li>
+</ul>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">X \leftarrow aX + (b\,XX^\top + c\,(XX^\top)^2)X</div>
+<p>In plain words: each polish round multiplies the push table by its flipped copy (rows swapped with columns). Then it blends three parts with those fixed numbers to balance every direction.</p>
+</details>
+</div>
+<div data-level="expert">
+<p><span class="tex">R</span> rounds to FP32 (nearest, ties to even); η is the learning rate, λ the decay, <span class="tex">f = R(1 - R(\eta\lambda))</span>.</p>
+<ul>
+<li><strong>Gradient descent:</strong> <span class="tex">w \leftarrow R(R(w f) - R(\eta g))</span>.</li>
+<li><strong>Momentum (Muon’s recurrence, the control):</strong> <span class="tex">i = R(R(1-\beta) g)</span>, <span class="tex">m \leftarrow R(R(\beta m) + i)</span>, <span class="tex">d = R(i + R(\beta m))</span>, <span class="tex">w \leftarrow R(R(w f) - R(\eta d))</span>; in the reference runs below, β = {{fact:story.optimizers.muon_hybrid32.momentum|sig2}}.</li>
+<li><strong>AdamW:</strong> <span class="tex">m \leftarrow R(R(\beta_1 m) + R(R(1-\beta_1) g))</span>, <span class="tex">v \leftarrow R(R(\beta_2 v) + R(R(1-\beta_2) R(g^2)))</span>, bias corrections <span class="tex">c_i = R(1 - p_i)</span> with <span class="tex">p_i \leftarrow R(p_i \beta_i)</span>, <span class="tex">a = R(R(m/c_1) / R(R(\sqrt{R(v/c_2)}) + \epsilon))</span>, <span class="tex">w \leftarrow R(R(w f) - R(\eta a))</span>; in the reference runs below, β₁ = {{fact:story.optimizers.adamw32.beta_one|sig2}}, β₂ = {{fact:story.optimizers.adamw32.beta_two|sig2}}, ε = <span class="tex">{{fact:story.optimizers.adamw32.optimizer_epsilon|sig1}}</span>.</li>
+<li><strong>Muon:</strong> the momentum <span class="tex">d</span> above for every weight of an eligible block matrix, normalized by its Frobenius norm, then {{fact:story.muon.iterations|count_word}} Newton–Schulz iterations <span class="tex">A = XX^\top</span>, <span class="tex">B = AA</span>, <span class="tex">X \leftarrow aX + (bA + cB)X</span>, each product and sum rounded to FP32 in order, with a ≈ {{fact:story.muon.coefficients.0|sig5}}, b ≈ {{fact:story.muon.coefficients.1|sig5}}, c ≈ {{fact:story.muon.coefficients.2|sig5}}. Parameters that are not eligible block matrices keep the AdamW update.</li>
+</ul>
+</div>
+
+<h2 id="watch-them">Watch them learn</h2>
+<div data-level="simple">
+<p>The tools below replay real runs from our reference program on the tiny film network. They cover FP32 and BF16 modes across two learning rates and one or two rows. Pick an optimizer and step through the weights, the batch, and the error. Nothing here is tuned; each run shows its chosen learning rate clearly.</p>
+</div>
+<div data-level="expert">
+<p>Each run is a recorded canonical transaction sequence (<code>apply_step</code> with all cohorts active) for every Muon and AdamW variant of the reference implementation, in FP32 and BF16 mode, at two learning rates and with one or two rows. The browser only displays recorded stores; it carries no second optimizer implementation.</p>
+</div>
+<section class="lab" data-lab="op-walk" data-family="trace"><h3 id="op-walk">Follow the weight updates</h3><div class="lab-controls" data-lab-controls></div><div class="lab-output" data-lab-output aria-live="polite">Loading the recorded reference runs…</div></section>
+<section class="lab" data-lab="op-batch" data-family="trace"><h3 id="op-batch">Inspect a batch and its prediction</h3><div class="lab-controls" data-lab-controls></div><div class="lab-output" data-lab-output aria-live="polite">Loading the recorded reference runs…</div></section>
+<section class="lab" data-lab="op-family" data-family="trace"><h3 id="op-family">Compare the optimizer variants</h3><div class="lab-controls" data-lab-controls></div><div class="lab-output" data-lab-output aria-live="polite">Loading the recorded reference runs…</div></section>
+
+<h2 id="muon-in-kamerton">Muon in Kamerton</h2>
+<p>In both Kamerton variants, Muon updates the up, gate and down weight matrices in each block. AdamW updates the input and output projections, the scale vectors and the optional output bias.</p>
+<p>Keller Jordan and colleagues describe <a href="https://github.com/KellerJordan/Muon">Muon</a> for a network’s hidden layers. Our 8-bit version stores Muon’s momentum in blocks. It is an experiment. These examples do not show that it runs faster or learns better.</p>
+<!-- include:optimizers -->
+
+<h2 id="sources">Where the numbers come from</h2>
+<p>Every number on this page is read at build time from our saved reference runs and engine list. The players show those saved steps rather than running an optimizer in your browser.</p>

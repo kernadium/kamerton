@@ -1,0 +1,59 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Version>0.1.0</Version>
+    <PackageProjectUrl>https://kamerton.kernadium.dev/</PackageProjectUrl>
+    <Authors>Krzysztof Rajda</Authors>
+    <Company>Kernadium</Company>
+    <!-- C# 15 without preview memory-safety features; use the pinned SDK. -->
+    <LangVersion>15.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <CheckForOverflowUnderflow>true</CheckForOverflowUnderflow>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CodeAnalysisTreatWarningsAsErrors>$(TreatWarningsAsErrors)</CodeAnalysisTreatWarningsAsErrors>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Deterministic>true</Deterministic>
+    <!-- Git provenance remains bound by the existing source and run manifests. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DebugType>portable</DebugType>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode>true</RestoreLockedMode>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)build/dotnet/bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)build/dotnet/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>$(BaseIntermediateOutputPath)</MSBuildProjectExtensionsPath>
+    <PathMap>$(MSBuildThisFileDirectory)=./</PathMap>
+  </PropertyGroup>
+  <Target Name="CompileNativeApiConsumer" AfterTargets="CoreCompile"
+          Condition="'$(DesignTimeBuild)' != 'true' and ('$(NativeApiConsumerSource)' != '' or '$(NativeApiConsumerAssemblyName)' != '')">
+    <!-- Compile the same example under a non-friend identity on every ordinary build.
+         No Inputs/Outputs: current sources and references are always rechecked.
+         The example is analyzed with its test assembly; this second compilation checks accessibility. -->
+    <Error Condition="'$(NativeApiConsumerSource)' == '' or '$(NativeApiConsumerAssemblyName)' == ''"
+           Text="Native API consumer compilation requires both source and non-friend assembly name." />
+    <Csc Sources="$(MSBuildProjectDirectory)/$(NativeApiConsumerSource)"
+         References="@(ReferencePathWithRefAssemblies)"
+         OutputAssembly="$(IntermediateOutputPath)$(NativeApiConsumerAssemblyName).dll"
+         TargetType="Library"
+         NoConfig="true"
+         NoStandardLib="true"
+         LangVersion="$(LangVersion)"
+         Nullable="$(Nullable)"
+         DefineConstants="$(DefineConstants)"
+         CheckForOverflowUnderflow="$(CheckForOverflowUnderflow)"
+         Deterministic="$(Deterministic)"
+         Optimize="$(Optimize)"
+         TreatWarningsAsErrors="$(TreatWarningsAsErrors)"
+         WarningLevel="$(WarningLevel)"
+         PathMap="$(PathMap)"
+         ToolExe="$(CscToolExe)"
+         ToolPath="$(CscToolPath)"
+         UseSharedCompilation="$(UseSharedCompilation)" />
+    <ItemGroup>
+      <FileWrites Include="$(IntermediateOutputPath)$(NativeApiConsumerAssemblyName).dll" />
+    </ItemGroup>
+  </Target>
+</Project>

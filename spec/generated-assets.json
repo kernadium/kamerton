@@ -1,0 +1,72 @@
+{
+  "artifacts": [
+    {
+      "generator": "make -C canonical-reference docs-examples-check",
+      "inputs": [
+        "canonical-reference/src/kamerton_canonical/**/*.py",
+        "tools/quality/src/kamerton_quality/docs_site/reference_examples.py",
+        "tools/quality/src/kamerton_quality/docs_site/muon_examples.py"
+      ],
+      "path": "tools/docs-site/data/reference-examples.json",
+      "purpose": "Tiny fictional teaching traces and browser arithmetic controls; not engine answers, dataset training or learning qualification."
+    },
+    {
+      "generator": "make -C canonical-reference muon-kat-check",
+      "inputs": [
+        "canonical-reference/src/kamerton_canonical/**/*.py",
+        "spec/optimizer-codebooks/*"
+      ],
+      "path": "spec/assets/muon-step-kat.json",
+      "purpose": "Exact direct-optimizer transactions for independent educational implementation checks; not engine qualification or replacement common conformance answers."
+    },
+    {
+      "generator": "python -m kamerton_build.generate --write",
+      "inputs": [
+        "tools/quality/src/kamerton_build/**/*.py",
+        "canonical-reference/tests/fixtures/strict_math/strict-math-kats.json"
+      ],
+      "path": "src/julia/Kamerton/src/fixtures/strict-math-kats.json",
+      "purpose": "Reproduce the Julia copy of independent known answers, not the original MPFR derivation."
+    },
+    {
+      "generator": "python -m kamerton_canonical.runner.suite.suite_cli",
+      "inputs": [
+        "canonical-reference/src/kamerton_canonical/**/*.py",
+        "spec/decisions/*.json",
+        "spec/assets/consumed-versions.json"
+      ],
+      "path": "docs/evidence/goldens/v1/objects/sha256/*/*",
+      "purpose": "Current stored answer payloads and their runtime manifests."
+    },
+    {
+      "generator": "python -m kamerton_canonical.runner.suite.suite_cli --selftest-material",
+      "inputs": [
+        "canonical-reference/src/kamerton_canonical/**/*.py",
+        "spec/decisions/*.json",
+        "spec/assets/consumed-versions.json",
+        "spec/canonical-reference-status.json",
+        "docs/evidence/goldens/v1/objects/sha256/*/*",
+        "spec/assets/conversion-kat/scalar-conversion-kat.v1.json",
+        "canonical-reference/tests/fixtures/strict_math/strict-math-kats.json"
+      ],
+      "path": "tests/conformance/selftest-fixtures/objects/sha256/*/*",
+      "purpose": "Current inventory and binary answers; manifest.json is the byte-identical stable full-inventory entrypoint."
+    },
+    {
+      "generator": "python -m witnesses.tolerance_calibration.tolerance_compact_projection",
+      "inputs": [
+        "canonical-reference/witnesses/**/*.py",
+        "canonical-reference/src/kamerton_canonical/**/*.py",
+        "--full-input: original admitted full numerical result",
+        "spec/assets/tolerance/calibration.json:full_numerical_inputs",
+        "spec/decisions/TOL-001.json",
+        "spec/canonical-reference-status.json"
+      ],
+      "known_exception": "The original admitted 4.5 GB numerical result is retained internally, not distributed in a clean checkout. This is the one disclosed regeneration exception: run the projection check where that input is available; else record not_run, never a fabricated regeneration PASS.",
+      "path": "docs/evidence/goldens/tolerance-calibration/objects/sha256/*/*",
+      "purpose": "Copy the original H1 stores into current compact TensorPack representations; not a new numerical derivation or admission."
+    }
+  ],
+  "regeneration_trigger": "A change to a listed input or any source under its generator package requires the named generator's regenerate-and-compare check. Use suite_cli --check for the stored-answer regeneration check; ordinary build verification compares all copied products. Do not replace these checks with a fingerprint.",
+  "schema": "kamerton.generated-assets/v1"
+}

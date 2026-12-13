@@ -1,0 +1,91 @@
+{
+  "architecture": {
+    "family": null,
+    "target": null
+  },
+  "id": "radeon-ai-pro-r9700",
+  "instructions": {
+    "bf16": {
+      "matrix": {
+        "status": "unknown"
+      }
+    },
+    "fp8_e4m3fn": {
+      "matrix": {
+        "status": "unknown"
+      }
+    }
+  },
+  "kind": "gpu",
+  "measurements": {},
+  "memory": {
+    "advertised_bytes": {
+      "kind": "published",
+      "source": "S1",
+      "value": 34359738368
+    },
+    "bandwidth_bytes_per_second": {
+      "measured": [],
+      "published": {
+        "kind": "not_published",
+        "note": "AMD product page bandwidth specification not yet retrieved and verified",
+        "value": null
+      }
+    },
+    "note": "GDDR6 on a 256-bit bus; ROCm lists 32 GiB of VRAM",
+    "technology": "GDDR6",
+    "topology": "discrete_vram",
+    "usable_bytes": {
+      "basis": "as_sold",
+      "kind": "published",
+      "source": "S1",
+      "value": 34359738368
+    }
+  },
+  "name": "AMD Radeon AI PRO R9700",
+  "peaks_mops_per_second": {
+    "bf16": {
+      "matrix": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "unspecified",
+          "measured": [],
+          "published": {
+            "kind": "not_published",
+            "note": "AMD product page BF16 matrix peak not yet retrieved and verified",
+            "value": null
+          },
+          "sparsity": "dense"
+        }
+      ]
+    },
+    "fp32": {
+      "vector": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "unspecified",
+          "measured": [],
+          "published": {
+            "kind": "not_published",
+            "note": "AMD product page FP32 vector peak not yet retrieved and verified",
+            "value": null
+          },
+          "sparsity": "dense"
+        }
+      ]
+    }
+  },
+  "schema": "kamerton.hardware-device/v1",
+  "short": "R9700",
+  "sources": {
+    "S1": {
+      "location": "Radeon AI PRO R9700 row: VRAM 32 GiB",
+      "retrieved": "2026-11-04",
+      "title": "AMD GPU specifications, ROCm 10.1.0 documentation",
+      "url": "https://rocm.docs.amd.com/en/latest/reference/gpu-arch-specs.html",
+      "version": "ROCm 10.1.0"
+    }
+  },
+  "tag": "Workstation card",
+  "vendor": "AMD"
+}

@@ -1,0 +1,1 @@
+{"command":"queue.remove","data":null,"errors":[{"code":"BENCH_RUNNER_ACTIVE","message":"shared execution resource is locked"}],"schema":"kamerton.benchmark-command-envelope/v1","status":"error"}

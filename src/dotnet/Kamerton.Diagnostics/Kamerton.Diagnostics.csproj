@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Kamerton.Contracts/Kamerton.Contracts.csproj" />
+    <ProjectReference Include="../Kamerton.SnapshotArtifacts/Kamerton.SnapshotArtifacts.csproj" />
+    <ProjectReference Include="../Kamerton.TensorPack/Kamerton.TensorPack.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kamerton.Educational" />
+    <InternalsVisibleTo Include="Kamerton.Educational.Tests" />
+    <InternalsVisibleTo Include="Kamerton.Optimized" />
+    <InternalsVisibleTo Include="Kamerton.Optimized.Tests" />
+    <InternalsVisibleTo Include="Kamerton.RunnerSupport" />
+  </ItemGroup>
+</Project>

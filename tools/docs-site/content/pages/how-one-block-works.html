@@ -1,0 +1,79 @@
+<!-- page: {"title": "How one block works", "summary": "A block evens out a copy of the running values, works out a correction with gated hidden neurons, and adds it to the original values, which took a shortcut."} -->
+<h2 id="overview">The block in one picture</h2>
+<div data-level="simple">
+<p>Picture a road that splits in two and joins back up ahead. Our network is a stack of blocks like this. On the straight shortcut road, the running numbers stay untouched.</p>
+<p>On the side road, the block evens out a copy of the list. Then {{fact:story.model.intermediate_width}} hidden neurons compute a small correction. Where the two roads meet, the block adds that correction to the shortcut list.</p>
+<p>Each step saves its answer once in BF16 or FP32. Inside each step, running sums stay in FP32 or wider. The figure below follows evening 1 of our <strong>made-up film story</strong> (a batch of {{fact:story.rows}} evenings run together, with {{fact:story.model.model_width}} numbers in each running list).</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">n = \frac{h \odot s}{\sqrt{\operatorname{mean}(h^2) + \varepsilon}},\quad u = n W_{\mathrm{up}}^{\top},\quad g = n W_{\mathrm{gate}}^{\top},\quad a = u \odot g \odot \sigma(g),\quad h' = h + a W_{\mathrm{down}}^{\top}</div>
+<p>In plain words: scale the list with RMSNorm, then find an up score and a gate score. Mix them with SwiGLU, project back to the working width, and add that tweak to the shortcut.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>Pre-RMSNorm residual SwiGLU block with no trunk biases:</p>
+<div class="tex-display">n = \frac{h \odot s}{\sqrt{\operatorname{mean}(h^2) + \varepsilon}},\quad u = n W_{\mathrm{up}}^{\top},\quad g = n W_{\mathrm{gate}}^{\top},\quad a = u \odot g \odot \sigma(g),\quad h' = h + a W_{\mathrm{down}}^{\top}</div>
+<p>Shapes: <span class="tex">h, n \in \mathbb{R}^{B \times D}</span>; <span class="tex">W_{\mathrm{up}}, W_{\mathrm{gate}} \in \mathbb{R}^{F \times D}</span>; <span class="tex">W_{\mathrm{down}} \in \mathbb{R}^{D \times F}</span>; <span class="tex">u, g, a \in \mathbb{R}^{B \times F}</span>. Each logical output is stored once in the execution format (BF16 or FP32), with sums accumulated in FP32 or wider.</p>
+<p>The figure and the numbers below follow batch row 1 in FP32 mode: the first of the film story's two fictional, illustrative evenings.</p>
+</div>
+<figure class="figure">
+<div class="figure-stage" data-figure="nn-block"></div>
+<figcaption><strong>One block, step by step.</strong> Real FP32 values from our reference run for the film story. Switch between the two evenings, and hover or focus a node for full digits.</figcaption>
+<noscript><p>Evening 1, FP32: running values h = [{{fact:story.forward.fp32.residual_stream.0.0|f3}}, {{fact:story.forward.fp32.residual_stream.0.1|f3}}]; RMSNorm multiplies them by {{fact:story.forward.fp32.inverse_root_mean_square.0|f3}} to give n = [{{fact:story.forward.fp32.normalized.0.0|f3}}, {{fact:story.forward.fp32.normalized.0.1|f3}}]; up values u = [{{fact:story.forward.fp32.up_projection.0.0|f3}}, {{fact:story.forward.fp32.up_projection.0.1|f3}}] and gate values g = [{{fact:story.forward.fp32.gate_projection.0.0|f3}}, {{fact:story.forward.fp32.gate_projection.0.1|f3}}]; gate multipliers SiLU(g) = [{{fact:story.forward.fp32.silu_gate.0.0|f3}}, {{fact:story.forward.fp32.silu_gate.0.1|f3}}]; neuron outputs a = u × SiLU(g) = [{{fact:story.forward.fp32.gated_activation.0.0|f3}}, {{fact:story.forward.fp32.gated_activation.0.1|f3}}]; the down weights recombine them into the correction δ = [{{fact:story.forward.fp32.block_delta.0.0|f3}}, {{fact:story.forward.fp32.block_delta.0.1|f3}}]; next running values h′ = h + δ = [{{fact:story.forward.fp32.next_residual_stream.0.0|f3}}, {{fact:story.forward.fp32.next_residual_stream.0.1|f3}}].</p></noscript>
+</figure>
+
+<h2 id="rmsnorm">Even out: RMSNorm</h2>
+<div data-level="simple">
+<p>Think of an audio leveler that keeps quiet voices and loud voices at the same volume. RMSNorm scales a row of numbers so its typical size stays near one.</p>
+<p>For evening 1, the running values start small: [{{fact:story.forward.fp32.residual_stream.0.0|f4}}, {{fact:story.forward.fp32.residual_stream.0.1|f4}}]. RMSNorm multiplies both by {{fact:story.forward.fp32.inverse_root_mean_square.0|f3}}. That lifts them to [{{fact:story.forward.fp32.normalized.0.0|f3}}, {{fact:story.forward.fp32.normalized.0.1|f3}}].</p>
+<p>The signs stay the same; only the overall size changes. The block saves that scale multiplier (the inverse RMS) in its scratchpad for the backward pass. Each slot also has a learned volume knob that starts at {{fact:story.train.init.blocks.00000000.normalization_scale.0|num}}. The shortcut road skips RMSNorm and keeps the original values intact.</p>
+</div>
+<div data-level="expert">
+<p>Evening 1: <span class="tex">h</span> = ({{fact:story.forward.fp32.residual_stream.0.0|f7}}, {{fact:story.forward.fp32.residual_stream.0.1|f7}}) and the inverse RMS <span class="tex">(\operatorname{mean}(h^2) + \varepsilon)^{-1/2}</span> = {{fact:story.forward.fp32.inverse_root_mean_square.0|f7}}, a statistic kept in the activation cache for the backward pass, stored in binary64 by the reference and in FP32 or binary64 by an engine, as its route declares. <span class="tex">n</span> = ({{fact:story.forward.fp32.normalized.0.0|f7}}, {{fact:story.forward.fp32.normalized.0.1|f7}}) is stored once; the gain <span class="tex">s</span> starts at {{fact:story.train.init.blocks.00000000.normalization_scale.0|num}}. Normalisation feeds only the branch: the residual path carries the unnormalised <span class="tex">h</span>.</p>
+</div>
+
+<h2 id="projections">Weigh: up and gate projections</h2>
+<div data-level="simple">
+<p>Next come the {{fact:story.model.intermediate_width}} gated hidden neurons. Each neuron has two sets of incoming weights: an <em>up</em> row and a <em>gate</em> row. Think of them as two scorecards reading the same numbers.</p>
+<p>Each row multiplies the evened-out inputs by its weights and adds the products. For evening 1, neuron one multiplies the evened-out values ({{fact:story.forward.fp32.normalized.0.0|f3}} and {{fact:story.forward.fp32.normalized.0.1|f3}}) by its weights ({{fact:story.train.init.blocks.00000000.up_projection.weight.0.0|f2}} and {{fact:story.train.init.blocks.00000000.up_projection.weight.0.1|f2}}) to get an up score of {{fact:story.forward.fp32.up_projection.0.0|f2}}. The second neuron gets {{fact:story.forward.fp32.up_projection.0.1|f2}}.</p>
+<p>Their gate rows do the same job with different weights. They produce gate scores of {{fact:story.forward.fp32.gate_projection.0.0|f3}} and {{fact:story.forward.fp32.gate_projection.0.1|f3}}. Together, one neuron's up row, gate row, and outgoing down column form one update cohort for the optimizer.</p>
+</div>
+<div data-level="expert">
+<p><span class="tex">u_j = \sum_d n_d W_{\mathrm{up}}[j, d]</span>: for the tiny batch, <span class="tex">u = n W_{\mathrm{up}}^{\top}</span> is a [{{fact:story.rows}} × {{fact:story.model.model_width}}]·[{{fact:story.model.model_width}} × {{fact:story.model.intermediate_width}}] product. Neuron view: gated hidden neuron <span class="tex">j</span> owns row <span class="tex">j</span> of <span class="tex">W_{\mathrm{up}}</span> (its up row), row <span class="tex">j</span> of <span class="tex">W_{\mathrm{gate}}</span> (its gate row) and column <span class="tex">j</span> of <span class="tex">W_{\mathrm{down}}</span> (its outgoing weights); that triple is also the optimizer's update cohort. Each row is a linear unit: a dot product with no bias. Evening 1: <span class="tex">u_1</span> = ({{fact:story.forward.fp32.normalized.0.0|f7}})({{fact:story.train.init.blocks.00000000.up_projection.weight.0.0|f7}}) + ({{fact:story.forward.fp32.normalized.0.1|f7}})({{fact:story.train.init.blocks.00000000.up_projection.weight.0.1|f7}}) = {{fact:story.forward.fp32.up_projection.0.0|f7}}; <span class="tex">u</span> = ({{fact:story.forward.fp32.up_projection.0.0|f7}}, {{fact:story.forward.fp32.up_projection.0.1|f7}}) and <span class="tex">g</span> = ({{fact:story.forward.fp32.gate_projection.0.0|f7}}, {{fact:story.forward.fp32.gate_projection.0.1|f7}}).</p>
+</div>
+
+<h2 id="swiglu">Gate: SwiGLU</h2>
+<div data-level="simple">
+<p>Picture a dimmer switch that controls how much signal passes through. Each neuron turns its gate score into a multiplier using a smooth curve called SiLU. Big positive gates pass straight through; strong negative gates shrink close to zero.</p>
+<p>A negative gate score gives a small negative multiplier, which can flip a sign. A big positive gate score can give a multiplier larger than one. The neuron's final output is its up score times that multiplier.</p>
+<p>For evening 1, neuron one has gate {{fact:story.forward.fp32.gate_projection.0.0|f3}} and multiplier {{fact:story.forward.fp32.silu_gate.0.0|f3}}. Multiplying its up score {{fact:story.forward.fp32.up_projection.0.0|f2}} gives {{fact:story.forward.fp32.gated_activation.0.0|f3}}. Neuron two has gate {{fact:story.forward.fp32.gate_projection.0.1|f3}} and multiplier {{fact:story.forward.fp32.silu_gate.0.1|f3}}, turning {{fact:story.forward.fp32.up_projection.0.1|f2}} into {{fact:story.forward.fp32.gated_activation.0.1|f3}}.</p>
+<p>Because both rows read the same inputs, one clue can boost or mute another clue. SwiGLU runs the gate curve and multiply as one combined step, rounded and stored once as its final output.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">a = u \odot \operatorname{SiLU}(g) = u \odot g \odot \sigma(g)</div>
+<p>In plain words: take each gate number times its smooth S-curve value. Then multiply by the up score and save the answer once.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>In the forward contract, SwiGLU is one compound operation whose output <span class="tex">a = u \odot g \odot \sigma(g)</span> is rounded and stored once rather than rounding <span class="tex">\operatorname{SiLU}(g) = g\,\sigma(g)</span> separately. SiLU has the sign of <span class="tex">g</span>, a single negative minimum and no upper bound, so the multiplier <span class="tex">\operatorname{SiLU}(g)</span> can be negative or exceed one. Evening 1: <span class="tex">\operatorname{SiLU}(g)</span> = ({{fact:story.forward.fp32.silu_gate.0.0|f7}}, {{fact:story.forward.fp32.silu_gate.0.1|f7}}) (binary64, not stored) and <span class="tex">a</span> = ({{fact:story.forward.fp32.gated_activation.0.0|f7}}, {{fact:story.forward.fp32.gated_activation.0.1|f7}}). The product of two linear projections of the same input is what lets one feature modulate another. The reference computes <span class="tex">a</span> in binary64 from the stored operands and rounds once:</p>
+</div>
+<figure class="codeblock" data-lang="python" data-file="canonical-reference/src/kamerton_canonical/kernels/swiglu.py" data-anchor="def swiglu_forward(" data-count="43"><figcaption><span class="code-symbol">swiglu_forward</span></figcaption><pre><code></code></pre></figure>
+
+<!-- engine-code:swiglu_forward -->
+
+<h2 id="write-back">Recombine and add</h2>
+<div data-level="simple">
+<p>Now each hidden neuron sends its output back along its outgoing down weights. For evening 1, those weighted signals combine into a small correction list: [{{fact:story.forward.fp32.block_delta.0.0|f3}}, {{fact:story.forward.fp32.block_delta.0.1|f3}}].</p>
+<p>Where the two roads meet, the block adds that correction to the untouched shortcut values. The new running list becomes [{{fact:story.forward.fp32.next_residual_stream.0.0|f3}}, {{fact:story.forward.fp32.next_residual_stream.0.1|f3}}]. Because the original values survive, each block can learn a gentle adjustment.</p>
+<p>During learning, gradients flow backward both along the straight shortcut and through the block. Those two pieces add together, so the block's share can boost, weaken, or even cancel the shortcut signal. The shortcut promises a direct path, not a guaranteed size.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">\delta = a W_{\mathrm{down}}^{\top},\qquad h' = h + \delta</div>
+<p>In plain words: combine the gated outputs using the down weights to make a tweak. Then add that tweak to the shortcut list.</p>
+</details>
+</div>
+<div data-level="expert">
+<p><span class="tex">\delta = a W_{\mathrm{down}}^{\top}</span> recombines the gated outputs linearly: column <span class="tex">j</span> of <span class="tex">W_{\mathrm{down}}</span> holds hidden neuron <span class="tex">j</span>'s outgoing weights. Then <span class="tex">h' = h + \delta</span>, one store each. Evening 1: <span class="tex">\delta</span> = ({{fact:story.forward.fp32.block_delta.0.0|f7}}, {{fact:story.forward.fp32.block_delta.0.1|f7}}) and <span class="tex">h'</span> = ({{fact:story.forward.fp32.next_residual_stream.0.0|f7}}, {{fact:story.forward.fp32.next_residual_stream.0.1|f7}}). The identity path means <span class="tex">\partial h'/\partial h = I + \partial \delta/\partial h</span>: the gradient arriving at <span class="tex">h'</span> reaches earlier blocks through a direct identity term, plus the block's own term. The two terms add, so <span class="tex">\partial \delta/\partial h</span> can reinforce, weaken or even cancel the identity contribution; the identity guarantees a direct path, not a bound on the size of the combined gradient.</p>
+</div>
+
+<aside class="callout" data-kind="tip"><p>Pick an engine once and every code block on this page, and on every other page, follows your choice. Each engine also has its own page with its strengths, weaknesses and a map of where every concept lives.</p></aside>

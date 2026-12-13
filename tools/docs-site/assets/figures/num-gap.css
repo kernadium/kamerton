@@ -1,0 +1,12 @@
+/* The gap at the top (num-gap.js): the shared exact-beside-readable table from kit.css, grouped per type. */
+@import url("kit.css");
+.nf-gap-lead { font-size: 14.5px; line-height: 1.55; color: var(--fg); max-width: 78ch; }
+.nf-gap-tbl { width: 100%; }
+.nf-gap-tbl th[scope="rowgroup"] { vertical-align: top; font-size: 13.5px; font-weight: 650; color: var(--fg); white-space: nowrap; padding-right: 14px; }
+.nf-gap-tbl th[scope="rowgroup"] small { display: block; font-size: 11px; font-weight: 500; color: var(--fg-subtle); }
+.nf-gap-tbl tr.is-first > * { border-top: 1px solid var(--border); }
+.nf-gap-tbl tbody tr:first-child > * { border-top: 0; }
+.nf-gap-what { font-size: 12.5px; color: var(--fg-muted); white-space: nowrap; }
+.nf-gap-tbl tr.is-gap td { font-weight: 650; color: var(--fg); }
+.nf-gap-tbl tr.is-gap .k-n-exact { color: var(--accent); }
+.nf-gap-wrap { max-width: 100%; }

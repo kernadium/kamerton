@@ -1,0 +1,6 @@
+include("runner_capability_identity.jl")
+include("runner_capability_host_assessment.jl")
+include("runner_capability_reference_composition.jl")
+include("runner_capability_report_composition.jl")
+include("runner_capability_report_publication.jl")
+include("runner_capability_execution.jl")

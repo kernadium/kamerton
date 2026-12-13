@@ -1,0 +1,76 @@
+[tool.pytest.ini_options]
+addopts = "--strict-config --strict-markers -ra -m \"not rust_toolchain\""
+filterwarnings = ["error"]
+# Tests use two grammars: test_should_* functions, and When* context classes
+# with should_* methods. Without these patterns pytest silently skips the second grammar.
+python_classes = ["Test*", "When*"]
+python_functions = ["test_*", "should_*"]
+testpaths = ["tools/quality/tests", "tools/test-harness/tests", "tools/benchmark-tui/tests"]
+markers = [
+  "coverage_bound_dotnet_educational_train: the single real ordinary-train integration case consumes the forced coverage Release build receipt",
+  "rust_toolchain: the test needs the Rust family's prepared fixture tools and runs in the Rust family's row",
+  "timing: timing-sensitive or process-reaping test that runs exclusively without overlapping work",
+]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "truthy-bool", "deprecated"]
+explicit_package_bases = true
+mypy_path = ["canonical-reference/src", "canonical-reference", "tools/quality/src", "tools/test-harness/src", "tools/benchmark-tui/src"]
+
+[[tool.mypy.overrides]]
+# Reason: the pinned jsonschema wheel has no py.typed marker or maintained bundled stubs.
+# Owner: quality-tools maintainers; local consumers keep their explicit typed boundary checks.
+module = "jsonschema"
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.per-file-target-version]
+# Reason: the build front door promises doctor and list on Python 3.11 or newer
+# (entry.MINIMUM_INSPECTION_PYTHON), and its command line imports these modules before any
+# project environment exists, so they must parse on 3.11; the formatter and linter then keep
+# and require 3.11 syntax there. Owner: quality-tools maintainers.
+"tools/quality/src/kamerton_build/**" = "py311"
+# The Mojo launcher virtualenv runs Python 3.14 alongside the rest of the Python workspace,
+# so kamerton_smoke uses the default target-version = "py314" above.
+
+[tool.ruff.lint]
+select = [
+    "A",     # Builtin names stay visible so local names cannot silently shadow language operations.
+    "ANN",   # Explicit types make API assumptions reviewable and statically checkable.
+    "ARG",   # Unused arguments often reveal a missing check or an unfinished implementation.
+    "B",     # Common Python traps must fail before they become runtime defects.
+    "C4",    # Direct comprehensions avoid unnecessary intermediate containers and obscure loops.
+    "C90",   # Bounded control-flow complexity keeps individual functions reviewable.
+    "E",     # Consistent Python syntax and layout reduce incidental reading effort.
+    "F",     # Undefined names and dead imports usually indicate broken or incomplete code.
+    "I",     # Deterministic import grouping makes dependencies easy to inspect.
+    "N",     # Native naming conventions make an identifier's role predictable.
+    "PERF",  # Detectable unnecessary work should not hide in ordinary Python paths.
+    "PGH004", # Require explicit rule codes on noqa comments; forbid blanket noqa suppressions.
+    "PIE",   # Redundant constructs distract from the behavior a reader needs to understand.
+    "PL",    # Established static checks catch suspicious control flow and API use.
+    "PTH",   # Consistent path objects make filesystem operations explicit and composable.
+    "RET503", # Require explicit return values on every exit path of value-returning functions.
+    "RET504", # Avoid redundant single-use variable bindings immediately before return statements.
+    "RUF",   # Ruff-specific correctness checks cover hazards outside the traditional families.
+    "SIM",   # Simple control flow exposes behavior without redundant branches.
+    "UP",    # Current supported Python idioms avoid unnecessary legacy compatibility code.
+    "W",     # Suspicious whitespace and syntax must not make code visually misleading.
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+# Reason: run_job's public keyword-only orchestration context is explicit, not an argument bag.
+# Owner: benchmark-harness maintainers; this does not exempt its callees or new execution APIs.
+"tools/test-harness/src/kamerton_benchmark/results/execution.py" = ["PLR0913", "PLR0917"]
+# Reason: the crash/resume/replay integration story keeps its ordered failure observations together.
+# Owner: benchmark-harness test maintainers; ordinary unit tests retain the statement limit.
+"tools/test-harness/tests/core/test_benchmark_vertical_slice.py" = ["PLR0915"]

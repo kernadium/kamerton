@@ -1,0 +1,12 @@
+from package_alpha.module_beta import first_alpha, second_beta
+from package_beta.module_gamma import first_beta, second_gamma
+from package_gamma.module_delta import first_gamma, second_delta
+from package_delta.module_epsilon import first_delta, second_epsilon
+from package_epsilon.module_zeta import first_epsilon, second_zeta
+from package_zeta.module_eta import first_zeta, second_eta
+from package_eta.module_theta import first_eta, second_theta
+from package_theta.module_iota import first_theta, second_iota
+from package_iota.module_kappa import first_iota, second_kappa
+from package_kappa.module_mu import first_kappa, second_mu
+from package_mu.module_nu import first_mu, second_nu
+from package_nu.module_alpha import first_nu, second_alpha

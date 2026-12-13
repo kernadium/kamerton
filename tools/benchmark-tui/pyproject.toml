@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kamerton-benchmark-tui"
+version = "0.1.0"
+description = "Terminal front end for the Kamerton benchmark harness's machine interface"
+requires-python = ">=3.14"
+dependencies = ["textual==8.2.8"]
+
+[project.urls]
+Documentation = "https://kamerton.kernadium.dev/"
+
+[project.scripts]
+kamerton-benchmark-tui = "kamerton_benchmark_tui.launcher:entrypoint"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["kamerton_benchmark_tui*"]
+
+[tool.setuptools.package-data]
+"kamerton_benchmark_tui.textual_frontend" = ["benchmark.tcss"]

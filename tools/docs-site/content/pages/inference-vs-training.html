@@ -1,0 +1,44 @@
+<!-- page: {"title": "Inference versus training", "summary": "Training must remember the forward pass for the way back; prediction forgets each block's numbers as soon as the next block has them."} -->
+<h2 id="what-differs">What each mode keeps</h2>
+<div data-level="simple">
+<p>Think of solving a maths puzzle. If you only need the final answer, you can wipe your scratchpad after each line. That is prediction (inference).</p>
+<p>If a teacher will grade every step to help you learn, you must keep all your scratch work. That is training. Training holds FP32 master weights, every gradient, and extra optimizer memory. It also keeps a one-use scratchpad tied to one weight version and one batch.</p>
+</div>
+<div data-level="expert">
+<p>Training keeps an activation cache per block, bound to one parameter generation and one batch identity, and consumed exactly once by the backward pass. Prediction is a weights-only resident forward: no cache, no gradients and no optimizer state.</p>
+</div>
+<table>
+<thead><tr><th></th><th>Training step</th><th>Prediction</th></tr></thead>
+<tbody>
+<tr><td>Weights</td><td>FP32 master weights, updated every step</td><td>The same weights, loaded once and kept resident</td></tr>
+<tr><td>Activations</td><td>Every block's cache, until the backward pass consumes it</td><td>One block's output at a time</td></tr>
+<tr><td>Gradients</td><td>One per weight (FP32)</td><td>None</td></tr>
+<tr><td>Optimizer state</td><td>Two moments per weight (or 8-bit codes for large matrices)</td><td>None</td></tr>
+</tbody>
+</table>
+
+<h2 id="the-cache">The activation cache</h2>
+<div data-level="simple">
+<p>During training, each block saves its scratch work in an activation cache. It keeps the incoming list, the scaled copy, the filter scores (up, gate, and gated), the outgoing list, and the RMSNorm scale. It also keeps the raw input, final scaled list, and final output. The backward pass recomputes SiLU from the saved gate scores instead of saving it.</p>
+<p>In our tiny network (working width {{fact:story.model.model_width}}, hidden-neuron count {{fact:story.model.intermediate_width}}, {{fact:story.rows}} rows), that is {{fact:story.cache_numbers_per_block}} values plus {{fact:story.rows}} size numbers, or {{fact:story.cache_total}} saved entries in all. In big models, this cache grows fast with batch size, width, and block count.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">\text{values per block} = B\,(3D + 3F) + B</div>
+<p>In plain words: for each row in the batch, save three working-width lists and three hidden-width lists. Also save one RMSNorm size number per block.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>Per block: residual <span class="tex">h</span>, normalized <span class="tex">n</span>, <span class="tex">u</span>, <span class="tex">g</span>, <span class="tex">a</span> and <span class="tex">h'</span>, plus the inverse RMS per row, stored in binary64 by the reference and in FP32 or binary64 by an engine:</p>
+<div class="tex-display">\text{values per block} = B\,(3D + 3F) + B</div>
+<p>Tiny network: {{fact:story.cache_numbers_per_block}} tensor values plus {{fact:story.rows}} statistics, giving <span class="tex">{{fact:story.rows}}\,(3 \cdot {{fact:story.model.model_width}} + 3 \cdot {{fact:story.model.intermediate_width}}) + {{fact:story.rows}} = {{fact:story.cache_total}}</span>. The cache also records the input, the final normalization and the output. SiLU of the gate is not cached: the backward pass recomputes <span class="tex">\sigma(g)</span> from the stored <span class="tex">g</span>.</p>
+</div>
+
+<h2 id="same-numbers">Same forward, same numbers</h2>
+<div data-level="simple">
+<p>Prediction runs the exact same maths as the forward half of training. Saving the scratchpad changes zero digits.</p>
+<p>Take evening 1 of our <strong>made-up film story's</strong> two evenings. Prediction and training give the exact same scores: [{{fact:story.forward.fp32.output.0.0|f3}}, {{fact:story.forward.fp32.output.0.1|f3}}] in FP32, and [{{fact:story.forward.bf16.output.0.0|f3}}, {{fact:story.forward.bf16.output.0.1|f3}}] in BF16.</p>
+</div>
+<div data-level="expert">
+<p>Retaining the cache changes no value: in the reference, the output with and without <code>retain_activation_cache</code> is bitwise identical in both FP32 and BF16 mode. For batch row 1, the first of the film story's two fictional, illustrative evenings, FP32 <span class="tex">p[1]</span> = ({{fact:story.forward.fp32.output.0.0|f7}}, {{fact:story.forward.fp32.output.0.1|f7}}) and BF16 <span class="tex">p[1]</span> = ({{fact:story.forward.bf16.output.0.0|f8}}, {{fact:story.forward.bf16.output.0.1|f7}}), exact BF16 values.</p>
+</div>
+<aside class="callout" data-kind="tip"><p>By design, an engine loads its weights once, then either trains or predicts many batches. Only training needs the cache, the gradients and the optimizer state. Each engine page lists whether it includes a resident prediction route. For the full breakdown of what backward keeps and why, see <a href="what-backward-keeps.html">What the backward pass keeps</a>, <a href="why-not-rebuild-backwards.html">Why activations cannot be rebuilt backwards</a> and <a href="activation-checkpointing.html">Activation checkpointing (not implemented)</a>.</p></aside>

@@ -1,0 +1,97 @@
+<!-- page: {"title": "The machine's limits", "summary": "In the roofline model, a machine has an arithmetic rate per number format and a memory-bandwidth slope; results are placed against vendor-published theoretical figures (with cited sources) and output-checked measured references on the real chip."} -->
+<h2 id="roofline">Two limits make the roofline</h2>
+<div data-level="simple">
+<p>Picture a busy kitchen with two speed caps. One cap is how fast the cooks can chop food. The other is how fast helpers bring bowls from the shelf.</p>
+<p>A computer chip has the exact same two limits. Its maths units have a top speed (the flat top of the roofline). Its memory has a top delivery rate, called memory bandwidth (the sloped side of the roofline).</p>
+<p>Which limit bites first depends on how much maths a task does for every byte of data it moves. Tasks with little maths per byte wait on memory (memory-bound) and sit under the slope. Tasks with lots of maths per byte keep the cooks busy (compute-bound) and sit under the flat top.</p>
+<p>Where slope and flat top meet is called the ridge. Together they form the roofline. We measure both reference rates with small, answer-checked test programs (probes) on the real chip.</p>
+<p>A measured reference is a guide for matching work, not a hard limit. A clever GPU kernel can beat a probe speed. Cache wait times, instruction mix, or launch overhead can also slow code down.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">P(I) = \min\big(\pi_f,\; \beta \cdot I\big),\qquad I^{*} = \frac{\pi_f}{\beta}</div>
+<p>In plain words: your top speed is the smaller of the chip's maths limit and its memory rate times maths per byte. The ridge point is where those two match.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>In the roofline model the attainable performance at arithmetic intensity <span class="tex">I</span> (operations per byte of memory traffic) is estimated as</p>
+<div class="tex-display">P(I) = \min\big(\pi_f,\; \beta \cdot I\big)</div>
+<p>with <span class="tex">\pi_f</span> a measured arithmetic reference rate for number format <span class="tex">f</span> (the measured peak: the median rate of output-checked GEMM probes on that device and provider) and <span class="tex">\beta</span> a measured memory-copy reference rate (the memory bandwidth as a program-level copy rate, not a DRAM counter). The ridge point <span class="tex">I^{*} = \pi_f / \beta</span> separates memory-bound work (<span class="tex">I &lt; I^{*}</span>) from compute-bound work (<span class="tex">I &gt; I^{*}</span>). The model combines these two measured reference rates into a measured reference for the matched mechanism and memory boundary; it is not a proof of the machine's absolute maximum or of all remaining optimization headroom. A different kernel or shape can exceed a measured reference rate, and bottlenecks outside this two-limit model, such as cache latency, instruction mix or launch overhead, can account for part of a workload's distance below its measured reference.</p>
+</div>
+<figure class="figure">
+<div class="figure-stage" data-figure="spec-hw-roofline"></div>
+<figcaption><strong>A roofline, drawn without numbers.</strong> Slide the task from few to many maths steps per byte to see which limit bites. Switch number types, and compare brochure peaks with measured references. Both axes use log scales.</figcaption>
+<noscript><p>Schematic, no values, both axes on a log scale: a sloped line rises from the left (the memory limit) and turns flat at the ridge (the arithmetic limit). A lower flat line is the FP32 limit, a higher one the BF16 limit with matrix units. Work to the left of the ridge is held back by memory, work to the right by arithmetic. An advertised peak, if shown, lies above the measured reference.</p></noscript>
+</figure>
+<aside class="callout" data-kind="illustrative"><p><strong>Schematic, not a measurement.</strong> The figure shows the shapes of the roofline only: its axes have no values, and the heights and order of its lines are not this machine's.</p></aside>
+
+<h2 id="formats">One measured reference per number format</h2>
+<div data-level="simple">
+<p>The flat top of the roofline is not one single line. Chips often run smaller formats like BF16 faster than FP32, especially on matrix cores. How much faster must always be measured, never guessed.</p>
+<p>We measure probe runs per chip, maths library, and format triple. For each task, the model uses the fastest selected probe run on that chip with the same input type (FP32 or BF16). It does not match the sum type, output type, or the engine's own library.</p>
+</div>
+<div data-level="expert">
+<p>Probe reports record device, provider and format triple (operand, accumulation and output format: for example FP32/FP32/FP32 and BF16/FP32/FP32 matrix multiplies), while a task's compute measured reference uses the fastest selected probe run on that device matching the task's operand format—it does not match accumulation format, output format, or the engine route's own library. Narrower operands and matrix instructions often reach higher rates; whether and by how much is measured, not assumed.</p>
+</div>
+
+<h2 id="measured">Theoretical figures and measured references</h2>
+<div data-level="simple">
+<p>Think of a car's poster top speed versus its real road speed. Chip makers publish peak figures from unit count, maths per clock, and top clock speed. They also publish memory bus width and transfer rate.</p>
+<p>Real programs hit heat limits, power caps, real memory speeds, and library cost. Each task can show up to two guides. One is a <strong>theoretical figure</strong> from cited vendor specs. The other is a checked <strong>measured reference</strong> from probes on the real box.</p>
+<p>If the maker gives no maths peak for that number type, we leave that part blank. There is one exception: the probes may show that data moves from main memory and sets the pace. Then we can use the maker's stated memory rate.</p>
+<p>That rate does not apply to work that fits in cache. A forward pass that fits in cache needs both a stated maths peak and a full probe check that shows maths sets the pace.</p>
+<p>A measured reference is not a hard cap. A tuned engine can beat it, and shares are never capped. When two or more engines beat the measured reference at a point, the label goes on the reference and on the shares computed from it. The engines keep their times and places, and the reference is measured again.</p>
+</div>
+<div data-level="expert">
+<p><!-- machine-references-rule --></p>
+<p>Theoretical figures cite their vendor source (URL, title, and retrieval or Internet Archive capture date). A published FP16 peak is FP16 context, not a substitute for a BF16 peak. Without a vendor peak for the task's number format, the theoretical part is blank except when cited off-chip bandwidth applies and a complete measured reference establishes an off-chip memory bound. For a cache-resident forward task, a theoretical compute figure appears only when the vendor publishes a compute peak for that format and a complete measured reference establishes a compute bound. Off-chip memory bandwidth does not model cache transfers.</p>
+</div>
+
+<h2 id="probes">How the measured-reference probes work</h2>
+<div data-level="simple">
+<p>This repository has CPU and AMD GPU measured-reference probes. Kept results on the test box run these probes and publish their measured references beside each result. Any unmeasured cell stays marked clearly. Here is how they work:</p>
+<ul>
+<li><strong>Matrix probes:</strong> time big FP32 and BF16 matrix maths on CPU and GPU. They use standard libraries with no quiet swap.</li>
+<li><strong>Memory probes:</strong> time copying big blocks of memory on CPU and GPU. CPU blocks are over four times the cache size so data comes from main memory.</li>
+<li><strong>Answer checks:</strong> check every output, warm-ups too, against a known right answer. A fast bug can never set a measured reference.</li>
+<li><strong>Clean stats:</strong> repeat each run, save every timing, and take the middle score (median) checked by a separate script.</li>
+<li><strong>Size matching:</strong> measure a ladder of sizes and pick the nearest one, never stretching more than twice past either end.</li>
+<li><strong>Locked context:</strong> log the chip, driver, libraries, and power mode. Refuse old scores if any setting changes.</li>
+<li><strong>Honest gaps:</strong> print "not measured" when a library lacks a step. Our test CPU library has FP32 matrix maths and no BF16.</li>
+</ul>
+<p>A fast matrix score does not prove which hardware unit ran inside the library.</p>
+</div>
+<div data-level="expert">
+<p>The repository implements CPU and AMD ROCm hardware-limit probes under <code>tools/test-harness/probes/hardware_limits/</code>; no other device classes are implemented. Kept results on the test machine run these probes and publish their measured references alongside each result, leaving any unmeasured cell explicitly marked. As built:</p>
+<ul>
+<li>GEMM probes: CPU OpenBLAS <code>cblas_sgemm</code> (FP32/FP32/FP32) and <code>cblas_sbgemm</code> (BF16/FP32/FP32) under OpenMP; GPU rocBLAS <code>gemm_ex</code> (FP32/FP32/FP32, BF16/FP32/FP32 and BF16/FP32/BF16) with the exact requested types and no fallback;</li>
+<li>copy probes: a CPU OpenMP disjoint copy whose working set is at least four times the aggregate last-level cache, and a GPU same-device disjoint copy; both give a program-level read-plus-write rate, not a bus or DRAM counter;</li>
+<li>every warm-up and measured sample poisons and then checks the complete output against an independently derived analytic answer;</li>
+<li>repeated synchronized samples with raw durations retained; an independent verifier reproduces the rates and the median exactly;</li>
+<li>square size ladders with the nearest logarithmic working-set match and no extrapolation beyond a factor of two past either end;</li>
+<li>each result is bound to its context (device, build, runtime, libraries, power policies); a changed or unknown policy refuses reuse;</li>
+<li>refusal instead of substitution: the installed OpenBLAS exports <code>cblas_sgemm</code> and omits <code>cblas_sbgemm</code>, so no direct BF16-operand CPU measured reference can be observed with it.</li>
+</ul>
+<p>The probes name no executed matrix-core instruction, so a GEMM measured reference does not prove matrix-unit use.</p>
+</div>
+
+<h2 id="use">How measured references are used</h2>
+<div data-level="simple">
+<p>For a forward pass, the model picks the larger of two times: maths time and data-move time. Each row prints that time as a share of the real run time. It shows the measured-reference share. It adds the theoretical share only when cited vendor specs apply. On a box with no posted maths peak, the theoretical share shows only next to a full off-chip memory-bound measured reference.</p>
+<p>For an AdamW32 training step, the model adds two phases in order: the forward and backward graph, then the optimizer pass. We never fake matrix maths scores for steps like square roots, sums, or 8-bit optimizer codes. Unmodeled optimizers leave the machine-reference cell "not measured".</p>
+<p>Any point with at least {{fact:machine_limits.compute_point_intensity_floor}} maths steps per byte prints its reached speed in TFLOPS (matrix work only). On the registered networks, that covers forward batches {{fact:machine_limits.compute_forward_batches}} and training batch {{fact:machine_limits.compute_training_batches}}. It prints that speed even when a reference is "not measured".</p>
+</div>
+<div data-level="expert">
+<p>For a forward pass, each row reports reference time as a share of observed duration, where reference time is the larger of matrix-multiply work divided by the operand-format matrix rate and moved bytes divided by memory rate—using cited vendor memory bandwidth (and published compute peak, when available) on the theoretical side and probe-measured matrix and memory-copy rates on the measured side. When no theoretical figure applies (such as an unpublished format, a cache-resident working set without a compute bound, or a machine with no published compute peak outside a complete off-chip memory-bound measured reference), the theoretical part is left empty. RMSNorm, SiLU, residual additions and loss work are omitted from the work count, making forward matrix work a lower bound.</p>
+<p>For an AdamW32 training step, the model adds two serial phases: graph forward plus backward (matrix work and graph traffic) followed by the AdamW32 optimizer memory pass. Exponentials, square roots, reductions and the 8-bit optimizer codec are never converted into invented GEMM-equivalent operations; unmodeled optimizer variants leave the machine-reference cell "not measured".</p>
+<p>Every compute point—defined by a matrix-work arithmetic intensity of at least {{fact:machine_limits.compute_point_intensity_floor}} operations per byte, which selects forward batches {{fact:machine_limits.compute_forward_batches}} and training batch {{fact:machine_limits.compute_training_batches}} on the registered networks—also prints its reached matrix-work rate in TFLOPS regardless of whether either reference is available.</p>
+</div>
+
+<h2 id="batch">Where the network sits under the roofline</h2>
+<div data-level="simple">
+<p>Think of fetching a cookbook from a shelf. If you cook one meal from it, walking to the shelf takes most of the time. If you cook a hundred meals, cooking takes most of the time.</p>
+<p>Small batches work the same way: each weight is fetched from memory for just a few rows, so memory limits speed. Bigger batches reuse each weight across many rows, pushing work toward the arithmetic limit. We always measure which limit wins on each engine and chip.</p>
+</div>
+<div data-level="expert">
+<p>For a dense layer the operations grow with batch × weights while the weight traffic does not, so arithmetic intensity rises with the batch until activation traffic dominates. Whether a run is memory-bound or compute-bound is measured per engine and machine, never inferred from the batch size.</p>
+</div>
+<p>Next: <a href="comparing-machines.html">comparing machines</a>.</p>

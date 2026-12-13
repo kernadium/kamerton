@@ -1,0 +1,4 @@
+// Closes the generic Kamerton.Diagnostics completed-reset types over the shared parameter descriptor.
+global using CompletedResetQ8ReplayRequest = Kamerton.Diagnostics.CompletedReset.CompletedResetQ8ReplayRequest<Kamerton.Contracts.Configuration.ParameterShapeDescriptor>;
+global using CompletedResetValidationContext = Kamerton.Diagnostics.CompletedReset.CompletedResetValidationContext<Kamerton.Contracts.Configuration.ParameterShapeDescriptor>;
+global using CompletedResetValidationRequest = Kamerton.Diagnostics.CompletedReset.CompletedResetValidationRequest<Kamerton.Contracts.Configuration.ParameterShapeDescriptor>;

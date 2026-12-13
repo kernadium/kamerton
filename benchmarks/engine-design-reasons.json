@@ -1,0 +1,241 @@
+{
+  "engines": [
+    {
+      "backward_mode": "handwritten_backward",
+      "backward_reason": "C++ and ROCm HIP provide no automatic differentiation; forward, loss, backward, and optimizer formulas are project-owned, calling hipBLASLt GEMM in src/cpp/hip/source/backend/hip_device/hip_device_executor.cpp alongside custom HIP kernels in src/cpp/hip/source/backend/dense/dense_forward_kernel.hip, src/cpp/hip/source/backend/dense/dense_backward_kernel.hip, src/cpp/hip/source/optimizer/device_program/adamw32_program.hpp, and src/cpp/hip/source/optimizer/device_program/hybrid_q8_program.hpp.",
+      "engine_id": "cpp_hip",
+      "source_files": [
+        "src/cpp/hip/source/backend/dense/dense_backward_kernel.hip",
+        "src/cpp/hip/source/backend/dense/dense_forward_kernel.hip",
+        "src/cpp/hip/source/backend/hip_device/hip_device_executor.cpp",
+        "src/cpp/hip/source/optimizer/device_program/adamw32_program.hpp",
+        "src/cpp/hip/source/optimizer/device_program/hybrid_q8_program.hpp"
+      ],
+      "unused_framework_features": [
+        {
+          "feature": "prewritten_nn_layers_and_optimizers",
+          "reason": "The we_own_the_maths ownership rule keeps forward, loss, backward, and optimizer formulas in project C++ and HIP sources such as src/cpp/hip/source/backend/dense/dense_backward_kernel.hip rather than framework layers or optimizers."
+        }
+      ]
+    },
+    {
+      "backward_mode": "handwritten_backward",
+      "backward_reason": "C++ and Kokkos provide no automatic differentiation; forward, loss, backward, and optimizer formulas are project-owned, calling widened FP32 KokkosBlas::gemm through a reusable session workspace in src/cpp/kokkos/source/backend/matrix_multiplication.cpp alongside explicit Kokkos::RangePolicy kernels in src/cpp/kokkos/source/backend/dense/dense_forward.cpp, src/cpp/kokkos/source/backend/dense/dense_backward.cpp, and src/cpp/kokkos/source/backend/optimizer_device/optimizer_device_apply.cpp.",
+      "engine_id": "cpp_kokkos",
+      "source_files": [
+        "src/cpp/kokkos/source/backend/dense/dense_backward.cpp",
+        "src/cpp/kokkos/source/backend/dense/dense_forward.cpp",
+        "src/cpp/kokkos/source/backend/matrix_multiplication.cpp",
+        "src/cpp/kokkos/source/backend/optimizer_device/optimizer_device_apply.cpp"
+      ],
+      "unused_framework_features": [
+        {
+          "feature": "prewritten_nn_layers_and_optimizers",
+          "reason": "The we_own_the_maths ownership rule keeps forward, loss, backward, and optimizer formulas in project Kokkos sources such as src/cpp/kokkos/source/backend/dense/dense_backward.cpp rather than framework layers or optimizers."
+        }
+      ]
+    },
+    {
+      "backward_mode": "handwritten_backward",
+      "backward_reason": ".NET provides no automatic differentiation; explicit scalar forward, backward, loss, and optimizer formulas are written in src/dotnet/Kamerton.Educational/Engine/Graph/GraphForward.cs and src/dotnet/Kamerton.Educational/Engine/Graph/GraphBackward.cs for teaching clarity.",
+      "engine_id": "dotnet_educational",
+      "source_files": [
+        "src/dotnet/Kamerton.Educational/Engine/BackwardPass.cs",
+        "src/dotnet/Kamerton.Educational/Engine/Graph/GraphBackward.cs",
+        "src/dotnet/Kamerton.Educational/Engine/Graph/GraphForward.cs"
+      ],
+      "unused_framework_features": [
+        {
+          "feature": "simd_vector_intrinsics",
+          "reason": "Scalar loops in src/dotnet/Kamerton.Educational/Engine/BackwardPass.cs keep the educational engine self-contained for teaching while dotnet_optimized covers managed Vector512 and Vector<T> SIMD kernels."
+        }
+      ]
+    },
+    {
+      "backward_mode": "handwritten_backward",
+      "backward_reason": ".NET provides no automatic differentiation; forward, loss, backward, and optimizer formulas are project-owned in managed .NET using System.Numerics.Tensors.TensorPrimitives for exact float element-wise loops in src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdExecution.cs, src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdRmsNormExecution.cs, src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdSoftmaxExecution.cs, and src/dotnet/Kamerton.Optimized/Optimizer/Q8/OptimizerQ8MomentCodec.cs, alongside Vector512 and Vector<T> SIMD intrinsics in src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdFloatVector.cs, src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdMatrixTiledExecution.cs, and src/dotnet/Kamerton.Optimized/Engine/Graph/OptimizedGraphEngine.Backward.cs with a project-owned worker pool in src/dotnet/Kamerton.Optimized/Kernels/ParallelRowExecution.cs.",
+      "engine_id": "dotnet_optimized",
+      "source_files": [
+        "src/dotnet/Kamerton.Optimized/Engine/Graph/OptimizedGraphEngine.Backward.cs",
+        "src/dotnet/Kamerton.Optimized/Kernels/ParallelRowExecution.cs",
+        "src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdBFloat16Store.cs",
+        "src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdExecution.cs",
+        "src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdFloatVector.cs",
+        "src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdMatrixExecution.cs",
+        "src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdMatrixTiledExecution.cs",
+        "src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdRmsNormExecution.cs",
+        "src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdSoftmaxExecution.cs",
+        "src/dotnet/Kamerton.Optimized/Optimizer/Q8/OptimizerQ8MomentCodec.cs"
+      ],
+      "unused_framework_features": [
+        {
+          "feature": "native_blas_runtime_dependency",
+          "reason": "Implementing tiled matrix kernels in pure managed .NET SIMD in src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdMatrixTiledExecution.cs avoids requiring an external native BLAS library."
+        },
+        {
+          "feature": "tensor_primitives_for_bf16_and_matmul",
+          "reason": "System.Numerics.Tensors.TensorPrimitives handles exact float element-wise loops in src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdExecution.cs, src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdRmsNormExecution.cs, src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdSoftmaxExecution.cs, and src/dotnet/Kamerton.Optimized/Optimizer/Q8/OptimizerQ8MomentCodec.cs, whereas BF16 rounding and exact-accumulation tiled matrix multiplication in src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdBFloat16Store.cs and src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdMatrixExecution.cs use Vector512 and Vector<T> intrinsics directly."
+        }
+      ]
+    },
+    {
+      "backward_mode": "framework_autodiff",
+      "backward_reason": "All three routes differentiate the same forward computation in src/julia/Kamerton/src/compute/engine/compute_forward.jl. The OpenBLAS CPU route uses Enzyme with the rules in src/julia/Kamerton/ext/compute/enzyme_cpu_rules.jl. For Reactant on CPU and ROCm, src/julia/Kamerton/ext/KamertonReactantExt.jl loads the backend in src/julia/Kamerton/ext/compute/reactant_compute_backend.jl, which runs Enzyme-MLIR before inlining.",
+      "engine_id": "julia",
+      "source_files": [
+        "src/julia/Kamerton/ext/KamertonReactantExt.jl",
+        "src/julia/Kamerton/ext/compute/enzyme_cpu_rules.jl",
+        "src/julia/Kamerton/ext/compute/enzyme_graph_backward.jl",
+        "src/julia/Kamerton/ext/compute/reactant_compute_backend.jl",
+        "src/julia/Kamerton/src/compute/engine/compute_forward.jl",
+        "src/julia/Kamerton/src/compute/optimizer/compute_optimizer.jl"
+      ],
+      "unused_framework_features": [
+        {
+          "feature": "framework_nn_layers_and_optimizers",
+          "reason": "Forward, loss, optimizer, and 8-bit codec formulas remain project-owned in src/julia/Kamerton/src/compute/engine/compute_forward.jl and src/julia/Kamerton/src/compute/optimizer/compute_optimizer.jl rather than Flux, Lux, or Optimisers.jl. The backward pass in src/julia/Kamerton/ext/compute/enzyme_graph_backward.jl differentiates the model with Enzyme."
+        }
+      ]
+    },
+    {
+      "backward_mode": "handwritten_backward",
+      "backward_reason": "Mojo provides no automatic differentiation; forward, loss, backward, and optimizer kernels are handwritten in pure Mojo with device-generic backward execution in src/mojo/kamerton_mojo/engine/model_backward.mojo, single-source loss kernels in src/mojo/kamerton_mojo/kernels/core/loss_kernels.mojo, and MAX GPU optimizer execution in src/mojo/kamerton_mojo/engine/_internal/max_gpu_optimizer_ops.mojo.",
+      "engine_id": "mojo",
+      "source_files": [
+        "src/mojo/kamerton-engine-mojo.mojo",
+        "src/mojo/kamerton_mojo/engine/_internal/max_gpu_optimizer_ops.mojo",
+        "src/mojo/kamerton_mojo/engine/model_backward.mojo",
+        "src/mojo/kamerton_mojo/kernels/core/loss_kernels.mojo"
+      ],
+      "unused_framework_features": [
+        {
+          "feature": "max_graph_api",
+          "reason": "MAX Graph constructs computation graphs only in Python, so adopting it would replace the pure Mojo engine entry point in src/mojo/kamerton-engine-mojo.mojo with a Python frontend."
+        }
+      ]
+    },
+    {
+      "backward_mode": "framework_autodiff",
+      "backward_reason": "IREE compiles deterministic StableHLO MLIR modules exported from kamerton_jax via src/python/jax/src/kamerton_jax/engine/stablehlo_export.py and src/python/iree/src/kamerton_iree/engine/jax_exported/exporter_bridge.py, where jax.grad derives backward gradients over project-owned forward and loss formulas; src/python/iree/src/kamerton_iree/engine/jax_exported/manifest.py, src/python/iree/src/kamerton_iree/engine/jax_exported/dispatch.py, and src/python/iree/src/kamerton_iree/engine/jax_exported/session.py bind and execute the compiled modules through src/python/iree/src/kamerton_iree/_internal/iree_compiler_api.py.",
+      "engine_id": "python_iree",
+      "source_files": [
+        "src/python/iree/src/kamerton_iree/_internal/iree_compiler_api.py",
+        "src/python/iree/src/kamerton_iree/engine/jax_exported/dispatch.py",
+        "src/python/iree/src/kamerton_iree/engine/jax_exported/exporter_bridge.py",
+        "src/python/iree/src/kamerton_iree/engine/jax_exported/manifest.py",
+        "src/python/iree/src/kamerton_iree/engine/jax_exported/session.py",
+        "src/python/jax/src/kamerton_jax/engine/stablehlo_export.py"
+      ],
+      "unused_framework_features": [
+        {
+          "feature": "prewritten_nn_layers_and_optimizers",
+          "reason": "Exported StableHLO modules built in src/python/jax/src/kamerton_jax/engine/stablehlo_export.py and compiled through src/python/iree/src/kamerton_iree/_internal/iree_compiler_api.py keep forward, loss, backward, and optimizer formulas project-owned and independent of framework layers or optimizers."
+        }
+      ]
+    },
+    {
+      "backward_mode": "framework_autodiff",
+      "backward_reason": "Uses JAX reverse-mode automatic differentiation (configuration_id='jax_grad' in src/python/jax/src/kamerton_jax/engine/differentiation/autodiff_configuration.py, selected by benchmarks/plans/python-jax-cpu-forward-session.json, benchmarks/plans/python-jax-gpu-forward-session.json, and src/python/jax/src/kamerton_jax/runner/training/training_step.py) via jax.grad over project-owned forward and loss formulas in src/python/jax/src/kamerton_jax/engine/_differentiable_graph.py and src/python/jax/src/kamerton_jax/engine/training.py, with operator-local BF16 matrix accumulation boundaries in src/python/jax/src/kamerton_jax/engine/_operator_autodiff.py.",
+      "engine_id": "python_jax",
+      "source_files": [
+        "benchmarks/plans/python-jax-cpu-forward-session.json",
+        "benchmarks/plans/python-jax-gpu-forward-session.json",
+        "src/python/jax/src/kamerton_jax/engine/_differentiable_graph.py",
+        "src/python/jax/src/kamerton_jax/engine/_operator_autodiff.py",
+        "src/python/jax/src/kamerton_jax/engine/differentiation/autodiff_configuration.py",
+        "src/python/jax/src/kamerton_jax/engine/training.py",
+        "src/python/jax/src/kamerton_jax/optimizer/device_program/programs.py",
+        "src/python/jax/src/kamerton_jax/runner/training/training_step.py"
+      ],
+      "unused_framework_features": [
+        {
+          "feature": "flax_equinox_haiku_optax",
+          "reason": "Forward, loss, and operator precision-boundary formulas are project-owned on JAX primitives in src/python/jax/src/kamerton_jax/engine/_differentiable_graph.py and src/python/jax/src/kamerton_jax/engine/_operator_autodiff.py, optimizer formulas are project-owned in src/python/jax/src/kamerton_jax/optimizer/device_program/programs.py, and jax.grad derives backward passes under the we_own_the_maths ownership rule."
+        }
+      ]
+    },
+    {
+      "backward_mode": "handwritten_backward",
+      "backward_reason": "Triton is a GPU kernel compiler with no automatic differentiation; forward, loss, backward, and optimizer kernels are handwritten with @triton.jit in src/python/triton/src/kamerton_triton/kernels/_common_triton.py and src/python/triton/src/kamerton_triton/kernels/activation/_activation_triton.py.",
+      "engine_id": "python_triton",
+      "source_files": [
+        "src/python/triton/src/kamerton_triton/_internal/torch_backend.py",
+        "src/python/triton/src/kamerton_triton/kernels/_common_triton.py",
+        "src/python/triton/src/kamerton_triton/kernels/activation/_activation_triton.py"
+      ],
+      "unused_framework_features": [
+        {
+          "feature": "pytorch_autograd_and_nn_ops",
+          "reason": "PyTorch is restricted to GPU buffer allocation and stream custody in src/python/triton/src/kamerton_triton/_internal/torch_backend.py so all arithmetic executes in project-owned Triton kernels."
+        }
+      ]
+    },
+    {
+      "backward_mode": "framework_autodiff",
+      "backward_reason": "Uses Burn's Autodiff backend (Autodiff<BurnCpuBackend> and Autodiff<BurnRocmBackend> in src/rust/burn/src/backend.rs, calling loss.backward() in src/rust/burn/src/engine/graph_execution/graph_backward.rs) directly over project-owned burn::tensor forward and loss formulas while keeping optimizer updates project-owned in src/rust/burn/src/backend_adapter/optimizer.rs.",
+      "engine_id": "rust_burn",
+      "source_files": [
+        "src/rust/burn/src/backend.rs",
+        "src/rust/burn/src/backend_adapter/optimizer.rs",
+        "src/rust/burn/src/engine/graph_execution/graph_backward.rs"
+      ],
+      "unused_framework_features": [
+        {
+          "feature": "burn_nn_and_optim",
+          "reason": "Forward, loss, and optimizer formulas are project-owned directly on burn::tensor primitives in src/rust/burn/src/engine/graph_execution/graph_backward.rs and src/rust/burn/src/backend_adapter/optimizer.rs rather than burn::nn layers or burn::optim optimizers."
+        }
+      ]
+    },
+    {
+      "backward_mode": "handwritten_backward",
+      "backward_reason": "CubeCL is a GPU kernel compiler without automatic differentiation; forward, loss, backward, and optimizer kernels are handwritten with #[cube(launch)] kernels on HIP in src/rust/cubecl/src/kernels/dense_forward/kernel.rs, src/rust/cubecl/src/kernels/dense_backward/kernel.rs, and src/rust/cubecl/src/engine/graph/backward.rs.",
+      "engine_id": "rust_cubecl",
+      "source_files": [
+        "src/rust/cubecl/src/backend_adapter/optimizer/step_launch.rs",
+        "src/rust/cubecl/src/engine/graph/backward.rs",
+        "src/rust/cubecl/src/kernels/dense_backward/kernel.rs",
+        "src/rust/cubecl/src/kernels/dense_forward/kernel.rs"
+      ],
+      "unused_framework_features": [
+        {
+          "feature": "prewritten_nn_layers_and_optimizers",
+          "reason": "CubeCL compiles project-owned #[cube] kernels directly over its HIP runtime in src/rust/cubecl/src/kernels/dense_backward/kernel.rs and src/rust/cubecl/src/backend_adapter/optimizer/step_launch.rs."
+        }
+      ]
+    },
+    {
+      "backward_mode": "handwritten_backward",
+      "backward_reason": "Rust provides no automatic differentiation; explicit scalar forward, backward, loss, and optimizer formulas are written in src/rust/educational/src/engine/graph_execution/graph_forward.rs and src/rust/educational/src/engine/graph_execution/graph_backward.rs for teaching clarity.",
+      "engine_id": "rust_educational",
+      "source_files": [
+        "src/rust/educational/src/engine/graph_execution/graph_backward.rs",
+        "src/rust/educational/src/engine/graph_execution/graph_forward.rs"
+      ],
+      "unused_framework_features": [
+        {
+          "feature": "simd_and_blas_crates",
+          "reason": "Scalar loops in src/rust/educational/src/engine/graph_execution/graph_backward.rs keep the educational engine self-contained for teaching while rust_optimized covers pulp SIMD and multi-threaded execution."
+        }
+      ]
+    },
+    {
+      "backward_mode": "handwritten_backward",
+      "backward_reason": "Rust provides no automatic differentiation; forward, loss, backward, and optimizer formulas are project-owned in safe Rust using explicit SIMD via pulp in src/rust/optimized/src/backend_adapter/portable.rs and src/rust/optimized/src/engine/backward.rs with a persistent rayon-core thread pool in src/rust/optimized/src/backend_adapter/persistent_pool.rs.",
+      "engine_id": "rust_optimized",
+      "source_files": [
+        "src/rust/optimized/src/backend_adapter/persistent_pool.rs",
+        "src/rust/optimized/src/backend_adapter/portable.rs",
+        "src/rust/optimized/src/engine/backward.rs",
+        "src/rust/optimized/src/kernels/matrix_product.rs"
+      ],
+      "unused_framework_features": [
+        {
+          "feature": "native_blas_runtime_dependency",
+          "reason": "Project-owned pulp SIMD and tiled matrix multiplication kernels in src/rust/optimized/src/kernels/matrix_product.rs avoid requiring an external native BLAS runtime library."
+        }
+      ]
+    }
+  ],
+  "ownership_rule": "we_own_the_maths",
+  "schema": "kamerton.engine-design-reasons/v1"
+}

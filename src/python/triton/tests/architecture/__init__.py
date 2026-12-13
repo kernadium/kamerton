@@ -1,0 +1,1 @@
+"""Triton architecture test concern."""

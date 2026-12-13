@@ -1,0 +1,1 @@
+{"command":"queue.cancel","data":{"changed":true,"client_request_id":"tui-fixture-cancel-10","job_id":"job-18168ba0bfb9c07b5dc29887","kind":"queue_control","operation":"cancel","resulting_revision":8},"errors":[],"schema":"kamerton.benchmark-command-envelope/v1","status":"success"}

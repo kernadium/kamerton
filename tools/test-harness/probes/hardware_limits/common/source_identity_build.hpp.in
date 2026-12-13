@@ -1,0 +1,6 @@
+#pragma once
+#include <string_view>
+namespace kamerton::hardware_limits::build {
+inline constexpr bool source_committed = @SOURCE_COMMITTED@;
+inline constexpr std::string_view source_json = R"source(@SOURCE_JSON@)source";
+} // namespace kamerton::hardware_limits::build

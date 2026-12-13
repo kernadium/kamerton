@@ -1,0 +1,511 @@
+{
+  "schema": "kamerton.docs-code-examples/v1",
+  "concepts": {
+    "swiglu_forward": {
+      "title": "SwiGLU forward across engines",
+      "summary": "Each engine multiplies the up score by the gate times its sigmoid in FP32 or wider. Then it rounds once when saving the result.",
+      "variants": [
+        {
+          "lang": "python",
+          "engine": "python_iree",
+          "verified_by": {
+            "python_iree": [
+              {
+                "file": "src/python/iree/src/kamerton_iree/engine/jax_exported/exporter_bridge.py",
+                "contains": "kamerton_jax.runner.stablehlo_export"
+              },
+              {
+                "file": "src/python/jax/src/kamerton_jax/engine/stablehlo_export.py",
+                "contains": "from ._differentiable_graph import"
+              },
+              {
+                "file": "src/python/jax/src/kamerton_jax/engine/_differentiable_graph.py",
+                "contains": "from kamerton_jax.kernels.swiglu import _swiglu_product"
+              }
+            ]
+          },
+          "file": "src/python/jax/src/kamerton_jax/kernels/swiglu.py",
+          "anchor": "def _swiglu_product(",
+          "count": 9,
+          "symbol": "_swiglu_product",
+          "note": "IREE builds this JAX SwiGLU step and runs it on the chip."
+        },
+        {
+          "lang": "python",
+          "engine": "python_jax",
+          "file": "src/python/jax/src/kamerton_jax/kernels/swiglu.py",
+          "anchor": "def _swiglu_product(",
+          "count": 9,
+          "symbol": "_swiglu_product",
+          "note": "JAX builds the up-times-SiLU gate math and finite check into one XLA graph."
+        },
+        {
+          "lang": "python",
+          "engine": "python_triton",
+          "file": "src/python/triton/src/kamerton_triton/kernels/activation/_activation_triton.py",
+          "anchor": "def _swiglu_forward_kernel(",
+          "count": 36,
+          "symbol": "_swiglu_forward_kernel",
+          "note": "Triton loads up and gate values in blocks, saves the gated result once, and checks for bad numbers."
+        },
+        {
+          "lang": "csharp",
+          "engine": "dotnet_educational",
+          "file": "src/dotnet/Kamerton.Educational/Kernels/SwiGlu/SwiGluForward.cs",
+          "anchor": "private static TensorView ExecuteTyped<TStorage, TStorageSemantics>(",
+          "count": 25,
+          "symbol": "SwiGluForward.ExecuteTyped",
+          "note": "The educational .NET engine loops over rows and columns step by step with one output store."
+        },
+        {
+          "lang": "csharp",
+          "engine": "dotnet_optimized",
+          "file": "src/dotnet/Kamerton.Optimized/Kernels/SwiGluKernel.cs",
+          "anchor": "internal static void ForwardValues<TStorage>(",
+          "count": 35,
+          "symbol": "SwiGluKernel.ForwardValues",
+          "note": "The fast .NET engine runs SIMD vector math on each chunk, saves it, and finishes leftover values."
+        },
+        {
+          "lang": "rust",
+          "engine": "rust_educational",
+          "file": "src/rust/educational/src/kernels/swiglu/swiglu_forward.rs",
+          "anchor": "for _ in 0..element_count {",
+          "count": 10,
+          "symbol": "swiglu_forward_raw",
+          "note": "The educational Rust engine runs sigmoid, SiLU, and one output store one slot at a time."
+        },
+        {
+          "lang": "rust",
+          "engine": "rust_burn",
+          "file": "src/rust/burn/src/engine/swiglu.rs",
+          "anchor": "fn stored_gated_activation<BackendType: Backend>(",
+          "count": 20,
+          "symbol": "stored_gated_activation",
+          "note": "Rust Burn widens inputs to FP32, computes the gated product, and casts once to storage."
+        },
+        {
+          "lang": "rust",
+          "engine": "rust_cubecl",
+          "file": "src/rust/cubecl/src/kernels/silu_swiglu/kernel.rs",
+          "anchor": "fn swiglu_forward_kernel<Storage: Float>(",
+          "count": 14,
+          "symbol": "swiglu_forward_kernel",
+          "note": "Rust CubeCL runs a GPU kernel that computes the gate product in FP32 before one cast."
+        },
+        {
+          "lang": "cpp",
+          "engine": "cpp_hip",
+          "file": "src/cpp/hip/source/backend/residual_block/residual_block_forward_kernel.hip",
+          "anchor": "device_swiglu_forward_kernel(DeviceComputeReadPointer up_projection,",
+          "count": 22,
+          "symbol": "device_swiglu_forward_kernel",
+          "note": "C++ HIP runs a GPU kernel that computes the gated product in FP32 and rounds once at the output store."
+        },
+        {
+          "lang": "cpp",
+          "engine": "cpp_kokkos",
+          "file": "src/cpp/kokkos/source/backend/swiglu/swiglu_forward.cpp",
+          "anchor": "const DeviceStorage<Element> gated_activation =",
+          "count": 43,
+          "symbol": "device_swiglu_forward",
+          "note": "C++ Kokkos runs a portable checked kernel with FP32 math and one output store."
+        },
+        {
+          "lang": "julia",
+          "engine": "julia",
+          "file": "src/julia/Kamerton/src/compute/engine/compute_forward.jl",
+          "anchor": "function _compute_swiglu_f32(",
+          "count": 23,
+          "symbol": "compute_swiglu",
+          "note": "Julia uses the gate to scale the up projection. It computes the product in FP32, then stores it in the activation type."
+        },
+        {
+          "lang": "mojo",
+          "engine": "mojo",
+          "file": "src/mojo/kamerton_mojo/kernels/common_elementwise.mojo",
+          "anchor": "def _swiglu_value(up: Float32, gate: Float32) -> Float32:",
+          "count": 3,
+          "symbol": "_swiglu_value",
+          "note": "Mojo runs the shared FP32 SwiGLU math before the single output store."
+        }
+      ]
+    },
+    "adamw_update": {
+      "title": "AdamW update across engines",
+      "summary": "Every engine runs the same FP32 AdamW math: update both memories, adjust for neuron age, shrink weights, and step. Engines may fuse or reorder steps within our tolerance rules.",
+      "variants": [
+        {
+          "lang": "python",
+          "engine": "python_iree",
+          "verified_by": {
+            "python_iree": [
+              {
+                "file": "src/python/iree/src/kamerton_iree/engine/jax_exported/exporter_bridge.py",
+                "contains": "kamerton_jax.runner.stablehlo_export"
+              },
+              {
+                "file": "src/python/jax/src/kamerton_jax/runner/stablehlo_export.py",
+                "contains": "from kamerton_jax.optimizer.device_program.programs import"
+              }
+            ]
+          },
+          "file": "src/python/jax/src/kamerton_jax/optimizer/device_program/programs.py",
+          "anchor": "    learning_rate, beta_one, beta_two, optimizer_epsilon, weight_decay = scalars",
+          "count": 16,
+          "symbol": "_adamw_update",
+          "note": "IREE builds this JAX FP32 AdamW step and runs it on the chip."
+        },
+        {
+          "lang": "python",
+          "engine": "python_jax",
+          "file": "src/python/jax/src/kamerton_jax/optimizer/device_program/programs.py",
+          "anchor": "    learning_rate, beta_one, beta_two, optimizer_epsilon, weight_decay = scalars",
+          "count": 16,
+          "symbol": "_adamw_update",
+          "note": "Python JAX runs the FP32 AdamW step inside a compiled XLA graph for live neurons."
+        },
+        {
+          "lang": "python",
+          "engine": "python_triton",
+          "file": "src/python/triton/src/kamerton_triton/optimizer/device_program/programs.py",
+          "anchor": "    active_gradient = tl.where(active, gradient, 0.0)",
+          "count": 18,
+          "symbol": "_update_parameter_kernel",
+          "note": "Python Triton runs the FP32 AdamW step in a GPU kernel and skips frozen neurons."
+        },
+        {
+          "lang": "python",
+          "engine": null,
+          "engines": [],
+          "reference": true,
+          "file": "canonical-reference/src/kamerton_canonical/optimizer/update/update.py",
+          "anchor": "first_correction = _round_tensor(",
+          "count": 56,
+          "symbol": "_update_parameter",
+          "note": "Python reference (not an engine): rounds each FP32 step on its own with no fused math."
+        },
+        {
+          "lang": "csharp",
+          "engine": "dotnet_educational",
+          "file": "src/dotnet/Kamerton.Educational/Optimizer/AdamW/AdamWUpdateLaw.cs",
+          "anchor": "internal AdamWElementUpdate Update(AdamWElement element, BiasCorrection correction, float parameterDecayMultiplier)",
+          "count": 25,
+          "symbol": "AdamWUpdateLaw.Update",
+          "note": "Educational .NET runs each checked FP32 step in plain order from top to bottom."
+        },
+        {
+          "lang": "csharp",
+          "engine": "dotnet_optimized",
+          "file": "src/dotnet/Kamerton.Optimized/Optimizer/AdamWUpdateLaw.cs",
+          "anchor": "// m' = beta1*m + (1-beta1)*g; v' = beta2*v + (1-beta2)*(g*g).",
+          "count": 23,
+          "symbol": "AdamWUpdateLaw.Apply",
+          "note": "Fast .NET precomputes neuron age scales and runs each rounded FP32 update and decay step."
+        },
+        {
+          "lang": "rust",
+          "engine": null,
+          "engines": ["rust_educational", "rust_optimized"],
+          "verified_by": {
+            "rust_educational": [
+              {
+                "file": "src/rust/educational/src/optimizer.rs",
+                "contains": "kamerton_host_optimizer"
+              },
+              {
+                "file": "src/rust/educational/src/runner/optimizer/native_optimizer.rs",
+                "contains": "optimizer::apply_step"
+              }
+            ],
+            "rust_optimized": [
+              {
+                "file": "src/rust/optimized/src/lib.rs",
+                "contains": "pub use kamerton_host_optimizer as optimizer;"
+              },
+              {
+                "file": "src/rust/optimized/src/runner/optimizer_adoption.rs",
+                "contains": "optimizer::apply_step"
+              }
+            ]
+          },
+          "file": "src/rust/host_optimizer/src/adamw_update.rs",
+          "anchor": "// first_hat = first'/(1-first_beta_product); second_hat analogously.",
+          "count": 55,
+          "symbol": "apply_adamw",
+          "note": "Shared by both CPU Rust engines: checks age scale, step size, and weight decay."
+        },
+        {
+          "lang": "rust",
+          "engine": "rust_burn",
+          "file": "src/rust/burn/src/optimizer/device_program.rs",
+          "anchor": "    let gradient_square = gradient.clone().mul(gradient.clone());",
+          "count": 26,
+          "symbol": "apply_adamw",
+          "note": "Rust Burn runs its own tensor AdamW step on CPU or GPU and keeps frozen weights unchanged."
+        },
+        {
+          "lang": "rust",
+          "engine": "rust_cubecl",
+          "file": "src/rust/cubecl/src/optimizer/device_program.rs",
+          "anchor": "        let updated_first = next_first_moment(first, current_gradient, beta_one);",
+          "count": 25,
+          "symbol": "adamw32_step_kernel",
+          "note": "Rust CubeCL runs its own GPU kernel for moments, age correction, weight decay, and checks."
+        },
+        {
+          "lang": "cpp",
+          "engine": "cpp_hip",
+          "file": "src/cpp/hip/source/optimizer/device_program/adamw32_program.hpp",
+          "anchor": "#pragma clang fp contract(off)",
+          "count": 32,
+          "symbol": "reference_update",
+          "note": "C++ HIP turns off contraction here so each FP32 step rounds on its own on the GPU."
+        },
+        {
+          "lang": "cpp",
+          "engine": "cpp_kokkos",
+          "file": "src/cpp/kokkos/source/optimizer/device_program/adamw32_step.hpp",
+          "anchor": "#ifdef __clang__",
+          "count": 34,
+          "symbol": "update_element",
+          "note": "C++ Kokkos runs the FP32 AdamW step in a chip helper with fused math turned off."
+        },
+        {
+          "lang": "julia",
+          "engine": "julia",
+          "file": "src/julia/Kamerton/src/compute/optimizer/compute_optimizer.jl",
+          "anchor": "one_minus_b1 = Float32(1.0f0 - beta_one)",
+          "count": 24,
+          "symbol": "compute_adamw_update",
+          "note": "AdamW updates each active weight and its two running averages in FP32. The mask leaves inactive weights and their averages unchanged."
+        },
+        {
+          "lang": "mojo",
+          "engine": "mojo",
+          "file": "src/mojo/kamerton_mojo/optimizer/adamw32_math.mojo",
+          "anchor": "def _adamw32_moments(",
+          "count": 24,
+          "symbol": "_adamw32_moments",
+          "note": "Mojo computes each Float32 moment update with ordered math helpers and finite checks."
+        }
+      ]
+    },
+    "philox_rounds": {
+      "title": "Philox4x32-10 rounds in every language",
+      "summary": "Each language group shares one ten-round Philox shuffle. Every copy passes the exact same test vectors bit for bit.",
+      "variants": [
+        {
+          "lang": "python",
+          "engine": null,
+          "engines": ["python_iree", "python_jax", "python_triton"],
+          "verified_by": {
+            "python_iree": [
+              {
+                "file": "src/python/iree/src/kamerton_iree/random_number_generation/known_answers.py",
+                "contains": "from kamerton_python_shared.random_known_answer_payloads import"
+              },
+              {
+                "file": "src/python/shared/src/kamerton_python_shared/random_known_answer_payloads.py",
+                "contains": "from kamerton_python_shared.random_number_generation import"
+              },
+              {
+                "file": "src/python/shared/src/kamerton_python_shared/random_number_generation.py",
+                "contains": "from kamerton_canonical.random_number_generation import"
+              }
+            ],
+            "python_jax": [
+              {
+                "file": "src/python/jax/src/kamerton_jax/engine/parameters/initialization.py",
+                "contains": "from kamerton_python_shared.random_number_generation import"
+              },
+              {
+                "file": "src/python/shared/src/kamerton_python_shared/random_number_generation.py",
+                "contains": "from kamerton_canonical.random_number_generation import"
+              }
+            ],
+            "python_triton": [
+              {
+                "file": "src/python/triton/src/kamerton_triton/random_number_generation/philox.py",
+                "contains": "from kamerton_python_shared import random_number_generation"
+              },
+              {
+                "file": "src/python/shared/src/kamerton_python_shared/random_number_generation.py",
+                "contains": "from kamerton_canonical.random_number_generation import"
+              }
+            ]
+          },
+          "file": "canonical-reference/src/kamerton_canonical/random_number_generation/philox.py",
+          "anchor": "def philox4x32_10(",
+          "count": 22,
+          "symbol": "philox4x32_10",
+          "note": "All three Python engines share this reference Philox shuffle through the shared Python helper."
+        },
+        {
+          "lang": "csharp",
+          "engine": null,
+          "engines": ["dotnet_educational", "dotnet_optimized"],
+          "verified_by": {
+            "dotnet_educational": [
+              {
+                "file": "src/dotnet/Kamerton.Educational/Kamerton.Educational.csproj",
+                "contains": "Kamerton.RandomNumberGeneration.csproj"
+              }
+            ],
+            "dotnet_optimized": [
+              {
+                "file": "src/dotnet/Kamerton.Optimized/Kamerton.Optimized.csproj",
+                "contains": "Kamerton.RandomNumberGeneration.csproj"
+              }
+            ]
+          },
+          "file": "src/dotnet/Kamerton.RandomNumberGeneration/Philox4x32.cs",
+          "anchor": "internal static PhiloxWords Generate(PhiloxCounter counter, PhiloxKey key)",
+          "count": 26,
+          "symbol": "Philox4x32.Generate",
+          "note": "Both .NET engines share this helper using 32-bit unsigned whole-number math."
+        },
+        {
+          "lang": "rust",
+          "engine": null,
+          "engines": ["rust_educational", "rust_optimized", "rust_burn", "rust_cubecl"],
+          "verified_by": {
+            "rust_educational": [
+              {
+                "file": "src/rust/educational/Cargo.toml",
+                "contains": "kamerton-determinism"
+              }
+            ],
+            "rust_optimized": [
+              {
+                "file": "src/rust/optimized/Cargo.toml",
+                "contains": "kamerton-determinism"
+              }
+            ],
+            "rust_burn": [
+              {
+                "file": "src/rust/burn/Cargo.toml",
+                "contains": "kamerton-determinism"
+              }
+            ],
+            "rust_cubecl": [
+              {
+                "file": "src/rust/cubecl/Cargo.toml",
+                "contains": "kamerton-determinism"
+              }
+            ]
+          },
+          "file": "src/rust/determinism/src/philox.rs",
+          "anchor": "pub fn philox4x32_10(mut counter: [u32; 4], mut key: [u32; 2]) -> [u32; 4] {",
+          "count": 17,
+          "symbol": "philox4x32_10",
+          "note": "All four Rust engines share this crate with 64-bit products and wrapping adds."
+        },
+        {
+          "lang": "cpp",
+          "engine": null,
+          "engines": ["cpp_hip", "cpp_kokkos"],
+          "verified_by": {
+            "cpp_hip": [
+              {
+                "file": "src/cpp/hip/CMakeLists.txt",
+                "contains": "../determinism"
+              }
+            ],
+            "cpp_kokkos": [
+              {
+                "file": "src/cpp/kokkos/CMakeLists.txt",
+                "contains": "../determinism"
+              }
+            ]
+          },
+          "file": "src/cpp/determinism/source/philox4x32.cpp",
+          "anchor": "PhiloxBlock philox4x32_10(PhiloxBlock counter, std::uint32_t key_low,",
+          "count": 24,
+          "symbol": "philox4x32_10",
+          "note": "Both C++ engines share this helper using exact 64-bit unsigned products."
+        },
+        {
+          "lang": "julia",
+          "engine": "julia",
+          "file": "src/julia/Kamerton/src/random_number_generation.jl",
+          "anchor": "function philox4x32_10(counter::Tuple, key::Tuple)",
+          "count": 24,
+          "symbol": "philox4x32_10",
+          "note": "Julia mixes a counter and a key for ten rounds to generate four repeatable 32-bit random words."
+        },
+        {
+          "lang": "mojo",
+          "engine": "mojo",
+          "file": "src/mojo/kamerton_mojo/random_number_generation/permutation.mojo",
+          "anchor": "def _philox4x32_10(",
+          "count": 28,
+          "symbol": "_philox4x32_10",
+          "note": "Mojo runs ten 32-bit rounds with 64-bit wide products and exact bit shifts."
+        }
+      ]
+    },
+    "bf16_round": {
+      "title": "Round-to-nearest-even BF16 store",
+      "summary": "Each engine rounds results to BF16 once at the store, picking the even neighbour on ties. Bit-level kernels add 32,767 plus the kept bit before dropping the low 16 bits, while the reference rounds straight from 64-bit floats.",
+      "variants": [
+        {
+          "lang": "python",
+          "engine": "python_jax",
+          "file": "src/python/jax/src/kamerton_jax/engine/_graph_numeric_route.py",
+          "anchor": "def _round_bfloat16(source: jax.Array) -> jax.Array:",
+          "count": 8,
+          "symbol": "_round_bfloat16",
+          "note": "Python JAX shrinks each FP32 number to BF16 using XLA's built-in rounding step."
+        },
+        {
+          "lang": "python",
+          "engine": null,
+          "engines": [],
+          "reference": true,
+          "file": "canonical-reference/src/kamerton_canonical/data_type/bfloat16.py",
+          "anchor": "def _encode_bfloat16_bits_from_float64(",
+          "count": 28,
+          "symbol": "bfloat16_bits_from_float64",
+          "note": "Python reference (not an engine): rounds 64-bit floats straight to BF16 bits, skipping FP32."
+        },
+        {
+          "lang": "csharp",
+          "engine": "dotnet_optimized",
+          "file": "src/dotnet/Kamerton.Optimized/Kernels/Simd/SimdBFloat16Store.cs",
+          "anchor": "internal static void StoreWide(Vector512<float> value, Span<ushort> destination)",
+          "count": 17,
+          "symbol": "SimdBFloat16Store.StoreWide",
+          "note": "Fast .NET adds the tie-to-even bias across SIMD lanes and packs the kept 16-bit BF16 words."
+        },
+        {
+          "lang": "rust",
+          "engine": "rust_cubecl",
+          "file": "src/rust/cubecl/src/engine/graph/graph_storage.rs",
+          "anchor": "fn round_to_bfloat16_bits_kernel(source: &Tensor<f32>, destination: &mut Tensor<u16>) {",
+          "count": 9,
+          "symbol": "round_to_bfloat16_bits_kernel",
+          "note": "Rust CubeCL rounds each FP32 bit pattern to 16-bit BF16 bits straight on the GPU."
+        },
+        {
+          "lang": "cpp",
+          "engine": "cpp_hip",
+          "file": "src/cpp/hip/source/backend/device_storage/bf16_storage_device.hpp",
+          "anchor": "store_bf16_round_to_nearest_even(float value) {",
+          "count": 13,
+          "symbol": "store_bf16_round_to_nearest_even",
+          "note": "C++ HIP checks for special values, adds the tie-to-even bias, and shifts right by 16 bits."
+        },
+        {
+          "lang": "cpp",
+          "engine": "cpp_kokkos",
+          "file": "src/cpp/kokkos/source/backend/compute_element.hpp",
+          "anchor": "KOKKOS_INLINE_FUNCTION Element stored_value(float value) noexcept {",
+          "count": 7,
+          "symbol": "stored_value",
+          "note": "C++ Kokkos casts finite floats to 16-bit BF16 using Kokkos half-type casts."
+        }
+      ]
+    }
+  }
+}

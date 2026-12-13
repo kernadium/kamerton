@@ -1,0 +1,5 @@
+/* spec-rng-pipeline: stages after the current step stay readable, just quieter. */
+.sf.nnf .nnf-node.is-later { opacity: 0.66; }
+.sf.nnf .nnf-node.is-active .nnf-body { stroke-width: 2; }
+.sf.nnf .nnf-detail { min-height: 4.8em; }
+@container (max-width: 560px) { .sf.nnf .nnf-title { font-size: 14px; } }

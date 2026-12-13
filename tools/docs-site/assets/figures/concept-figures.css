@@ -1,0 +1,28 @@
+/* Shared layout refinements for the five training-concept interactive explainers (concept-*).
+   All colours come strictly from .sf / --viz-* shell tokens so light and dark themes stay matched. */
+.sf.cf .cf-sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 18px; }
+.sf.cf .cf-slider { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; align-items: center; font-size: 13px; }
+.sf.cf .cf-slider label { font-weight: 600; color: var(--sf-muted); }
+.sf.cf .cf-slider output { font-family: var(--sf-mono); font-size: 13px; font-weight: 600; }
+.sf.cf .cf-slider input[type="range"] { grid-column: 1 / -1; margin: 2px 0 0; }
+.sf.cf .cf-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.sf.cf .cf-box { padding: 12px; border-radius: 12px; border: 1px solid var(--sf-hair); background: var(--sf-wash); min-width: 0; }
+.sf.cf .cf-box-title { font-size: 12.5px; font-weight: 650; color: var(--sf-muted); margin-bottom: 8px; }
+.sf.cf .cf-tag-future { border-style: solid; border-color: color-mix(in oklch, var(--sf-5) 60%, transparent); background: color-mix(in oklch, var(--sf-5) 12%, transparent); color: inherit; }
+.sf.cf .cf-stage-btn { cursor: pointer; }
+.sf.cf .cf-stage-btn rect { transition: stroke-width 150ms ease-out, fill-opacity 150ms ease-out; }
+.sf.cf .cf-stage-btn:focus-visible { outline: none; }
+.sf.cf .cf-stage-btn:focus-visible rect { stroke-width: 2.4; }
+.sf.cf .cf-bits { display: flex; flex-wrap: wrap; gap: 3px; font-family: var(--sf-mono); font-size: 12px; }
+.sf.cf .cf-bit { display: inline-grid; place-items: center; width: 22px; height: 26px; border-radius: 5px; border: 1px solid var(--sf-hair); background: var(--surface, Canvas); color: inherit; font-weight: 600; }
+.sf.cf .cf-bit.is-sign { border-color: color-mix(in oklch, var(--sf-6) 65%, transparent); background: color-mix(in oklch, var(--sf-6) 14%, transparent); }
+.sf.cf .cf-bit.is-exp { border-color: color-mix(in oklch, var(--sf-2) 65%, transparent); background: color-mix(in oklch, var(--sf-2) 14%, transparent); }
+.sf.cf .cf-bit.is-keep { border-color: color-mix(in oklch, var(--sf-4) 65%, transparent); background: color-mix(in oklch, var(--sf-4) 14%, transparent); }
+.sf.cf .cf-bit.is-drop { border-style: dashed; opacity: 0.72; cursor: pointer; }
+.sf.cf .cf-bit.is-drop[aria-pressed="true"] { border-color: var(--sf-5); background: color-mix(in oklch, var(--sf-5) 20%, transparent); opacity: 1; }
+.sf.cf .cf-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sf.cf .cf-bar-track { fill: var(--sf-hair); }
+.sf.cf .cf-arrow { stroke-linecap: round; stroke-linejoin: round; fill: none; }
+@container (max-width: 520px) {
+  .sf.cf .cf-bit { width: 19px; height: 24px; font-size: 11px; }
+}

@@ -1,0 +1,7 @@
+{
+  "example_workgroup_size": {
+    "value": 256,
+    "meaning": "An example workgroup size for the tail-effect illustration. The C++ HIP engine does not fix one: it asks HIP's occupancy calculator (hipOccupancyMaxPotentialBlockSize) on the running device.",
+    "source": "Teaching example; the engine's choice is made at run time."
+  }
+}

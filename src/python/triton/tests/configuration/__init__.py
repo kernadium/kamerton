@@ -1,0 +1,1 @@
+"""Triton configuration test concern."""

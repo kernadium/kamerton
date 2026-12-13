@@ -1,0 +1,6 @@
+include("../snapshot/runner_snapshot_authority.jl")
+include("../snapshot/runner_consumed_versions.jl")
+include("../snapshot/runner_snapshot_runtime_artifacts.jl")
+include("../snapshot/runner_snapshot_producer_identity.jl")
+include("../snapshot/runner_snapshot_payload_inventory.jl")
+include("../snapshot/runner_snapshot_records.jl")

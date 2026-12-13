@@ -1,0 +1,35 @@
+[package]
+name = "kamerton-educational"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+build = "../runner_support/build_support/rustc_identity.rs"
+rust-version.workspace = true
+
+[[bin]]
+name = "kamerton-engine-rust_educational"
+path = "src/main.rs"
+
+[dependencies]
+kamerton-configuration = { path = "../configuration" }
+kamerton-contracts = { path = "../contracts" }
+kamerton-cryptography = { path = "../cryptography" }
+kamerton-determinism = { path = "../determinism" }
+kamerton-diagnostics = { path = "../diagnostics" }
+kamerton-dtypes = { path = "../dtypes" }
+kamerton-host-optimizer = { path = "../host_optimizer" }
+kamerton-host-parameters = { path = "../host_parameters" }
+kamerton-host-runner = { path = "../host_runner" }
+kamerton-runner-support = { path = "../runner_support" }
+kamerton-tensorpack = { path = "../tensorpack" }
+
+[dev-dependencies]
+rstest.workspace = true
+kamerton-host-optimizer = { path = "../host_optimizer", features = ["test-support"] }
+kamerton-host-parameters = { path = "../host_parameters", features = ["test-support"] }
+kamerton-configuration = { path = "../configuration", features = ["test-support"] }
+kamerton-host-runner = { path = "../host_runner", features = ["test-support"] }
+kamerton-runner-support = { path = "../runner_support", features = ["test-support"] }
+
+[lints]
+workspace = true

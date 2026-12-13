@@ -1,0 +1,33 @@
+<!-- page: {"title": "Watch: inference", "summary": "The narrated film of one forward pass through the network, step by step, with the reference implementation's own numbers."} -->
+<h2 id="film">The forward pass in motion</h2>
+<div data-level="simple">
+<p>Watch one full pass through our tiny network, step by step. Every number comes straight from the reference run on our two made-up film evenings.</p>
+<p>You can switch between Guided and Expert inside the player. Press Space to play or pause, use the arrow keys to step, and turn captions on or off at any time.</p>
+</div>
+<div data-level="expert">
+<p>One complete FP32 forward pass of the tiny network on the film story's two fictional evenings, animated directly from the reference run: input projection, pre-norm residual SwiGLU block, final RMSNorm, and output head.</p>
+<p>Use the player controls or the page reading-level switch to move between the Guided and Expert narration tracks. Keyboard shortcuts: Space plays or pauses, arrow keys step, Home and End jump to the ends, M mutes, and C toggles captions.</p>
+</div>
+
+<figure class="figure">
+<div class="figure-stage" data-figure="explainer-inference"></div>
+<noscript><p>Enable JavaScript to play the animated film. You can read the same numbers in <a href="network-at-a-glance.html">The network at a glance</a> and <a href="how-one-block-works.html">How one block works</a>.</p></noscript>
+</figure>
+
+<h2 id="transcript">Transcript</h2>
+<div data-level="simple">
+<p>Every step of the film appears below once the player loads. Click any step number or sentence to jump right to that moment.</p>
+</div>
+<div data-level="expert">
+<p>The live step-by-step transcript for the active narration track populates below when the player mounts. Select any step number or sentence to seek directly to that position.</p>
+</div>
+<div id="xp-transcript-inference" class="xp-transcript">
+<noscript><p>The interactive transcript needs JavaScript. For the written walkthrough, see <a href="network-at-a-glance.html">The network at a glance</a> and <a href="how-one-block-works.html">How one block works</a>.</p></noscript>
+</div>
+
+<h2 id="read-next">Read next</h2>
+<div class="cards">
+<a class="card" href="network-at-a-glance.html"><span class="card-kicker">Network</span><h3>The network at a glance</h3><p>The same forward pass written out in text with the same numbers.</p></a>
+<a class="card" href="how-one-block-works.html"><span class="card-kicker">Block</span><h3>How one block works</h3><p>RMSNorm, up and gate projections, SwiGLU, and the residual add.</p></a>
+<a class="card" href="watch-training.html"><span class="card-kicker">Film</span><h3>Watch: training</h3><p>Now watch loss, backward blame, the optimizer update, and learning.</p></a>
+</div>

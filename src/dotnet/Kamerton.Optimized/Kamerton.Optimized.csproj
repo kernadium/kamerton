@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <SnapshotProducerMetadataOwner>true</SnapshotProducerMetadataOwner>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- Keep explicit checked admission/allocation boundaries; do not check every hot-loop integer operation. -->
+    <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource
+      Include="../../../tests/conformance/selftest-fixtures/manifest.json"
+      LogicalName="Kamerton.Optimized.Selftest.Inventory"
+    />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Numerics.Tensors" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Kamerton.OptimizerSupport/Kamerton.OptimizerSupport.csproj" />
+    <ProjectReference Include="../Kamerton.Contracts/Kamerton.Contracts.csproj" />
+    <ProjectReference Include="../Kamerton.Diagnostics/Kamerton.Diagnostics.csproj" />
+    <ProjectReference Include="../Kamerton.DataTypes/Kamerton.DataTypes.csproj" />
+    <ProjectReference Include="../Kamerton.RandomNumberGeneration/Kamerton.RandomNumberGeneration.csproj" />
+    <ProjectReference Include="../Kamerton.RunnerSupport/Kamerton.RunnerSupport.csproj" />
+    <ProjectReference Include="../Kamerton.SnapshotArtifacts/Kamerton.SnapshotArtifacts.csproj" />
+    <ProjectReference Include="../Kamerton.TensorPack/Kamerton.TensorPack.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kamerton.Optimized.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Existing producer projection: source facts are supplied by orchestration, not runtime Git discovery. -->
+    <AssemblyMetadata Include="Kamerton.DotnetSdk" Value="$(NETCoreSdkVersion)" />
+  </ItemGroup>
+  <Import Project="../SnapshotProducer.targets" />
+</Project>

@@ -1,0 +1,43 @@
+<!-- page: {"title": "How our kernels use the GPU", "summary": "Grids, workgroups and threads, read straight from the launch code of our C++ HIP engine."} -->
+<h2 id="grid-workgroup-thread">Grid, workgroup, thread</h2>
+<div data-level="simple">
+<p>Think of a factory floor where thousands of workers run the exact same short checklist at the same time. On a GPU, that checklist is a GPU kernel, and each worker is a thread.</p>
+<p>The GPU groups threads into teams called workgroups. All the teams together form one grid. Our C++ HIP engine gives every output value its own thread, and any extra threads past the last output return right away.</p>
+<p>In the SwiGLU step of our first test job (conformance case 1), there are {{fact:gpu.case1_rows}} rows of {{fact:gpu.intermediate_width}} values, or {{fact:gpu.swiglu_elements|int}} values in total. So the engine launches {{fact:gpu.swiglu_elements|int}} working threads. Before the first run, it asks the GPU driver for the best team size on that chip and saves the answer.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">G = \lceil E / B \rceil,\qquad i = \mathrm{blockIdx.x}\cdot B + \mathrm{threadIdx.x}</div>
+<p>In plain words: divide the total elements E by the team size B and round up to get the number of workgroups. Each thread finds its exact slot from its team number and seat number.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>A HIP launch <code>kernel&lt;&lt;&lt;grid, block, shared, stream&gt;&gt;&gt;</code> creates <code>grid</code> workgroups of <code>block</code> threads each; <code>blockIdx</code> names the workgroup and <code>threadIdx</code> the thread within it. Our HIP elementwise kernels share one element launch: the element count <span class="tex">E</span> is the output's rows times its columns, the workgroup size <span class="tex">B</span> is what <code>hipOccupancyMaxPotentialBlockSize</code> selects for that kernel on the current device (cached per device), and the grid holds <span class="tex">\lceil E/B \rceil</span> workgroups. Thread <span class="tex">i = \mathrm{blockIdx.x}\cdot B + \mathrm{threadIdx.x}</span> computes row <span class="tex">\lfloor i/W \rfloor</span> and column <span class="tex">i \bmod W</span> of a <span class="tex">W</span>-wide output; threads past the last row return at once. For the SwiGLU step of conformance case 1, <span class="tex">E = R\,W</span> with <span class="tex">R</span> = {{fact:gpu.case1_rows}} and <span class="tex">W</span> = {{fact:gpu.intermediate_width}}, so <span class="tex">E</span> = {{fact:gpu.swiglu_elements|int}}.</p>
+<p>Every output is computed by one thread in the same operation order for any <span class="tex">B</span>, so the size the driver picks changes scheduling only, never a result bit.</p>
+</div>
+
+<figure class="codeblock" data-lang="cpp" data-engine="cpp_hip" data-engine-label="C++ HIP" data-file="src/cpp/hip/source/backend/residual_block/residual_block_forward_kernel.hip" data-anchor="void launch_device_swiglu_forward(DeviceComputeReadPointer up_projection," data-count="17"><figcaption><span class="code-symbol">launch_device_swiglu_forward</span></figcaption><pre><code></code></pre></figure>
+
+<figure class="codeblock" data-lang="cpp" data-engine="cpp_hip" data-engine-label="C++ HIP" data-file="src/cpp/hip/source/backend/hip_device/kernel_launch.hpp" data-anchor="[[nodiscard]] inline ElementLaunch element_launch(std::uint64_t element_count," data-count="10"><figcaption><span class="code-symbol">element_launch</span></figcaption><pre><code></code></pre></figure>
+
+<h2 id="matrix-multiply">The Kokkos matrix multiply: widened FP32 library product</h2>
+<div data-level="simple">
+<p>Our C++ Kokkos matrix multiply widens inputs to FP32 first. It reuses one scratch buffer and calls a math library.</p>
+<p>For the up step in conformance case 1, {{fact:gpu.case1_rows}} rows of {{fact:gpu.input_width}} inputs make {{fact:gpu.case1_rows}} rows of {{fact:gpu.intermediate_width}} outputs. That gives {{fact:gpu.matmul_outputs|int}} outputs. Each one sums {{fact:gpu.matmul_multiply_adds}} pairs in the library before one checked store.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">C_{ij} = \sum_{k=0}^{K-1} A_{ik} B_{kj}</div>
+<p>In plain words: widen both tables to FP32. Let the math library find the FP32 product. Then round once at the store.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>In C++ Kokkos, every graph projection widens its operands logically into a session-reused FP32 workspace, executes <span class="tex">C_{ij} = \sum_{k=0}^{K-1} A_{ik} B_{kj}</span> through <code>KokkosBlas::gemm</code> (rocBLAS SGEMM on AMD GPUs), and stores once into the output dtype with persistent non-finite status checks; for the up projection of conformance case 1, <span class="tex">K</span> = {{fact:gpu.input_width}} ({{fact:gpu.matmul_multiply_adds}} multiply-adds per output) and there are {{fact:gpu.matmul_outputs|int}} outputs. Summation order belongs to the library implementation rather than a per-thread loop.</p>
+</div>
+
+<figure class="codeblock" data-lang="cpp" data-engine="cpp_kokkos" data-engine-label="C++ Kokkos" data-file="src/cpp/kokkos/source/backend/matrix_multiplication.cpp" data-anchor="  const auto &amp;buffers = workspace.buffers();" data-count="12"><figcaption><span class="code-symbol">execute_widened_library_gemm</span></figcaption><pre><code></code></pre></figure>
+
+<h2 id="what-the-source-fixes">What the source fixes, and what it does not</h2>
+<div class="cards">
+<a class="card" href="tail-effect.html"><span class="card-kicker">Next</span><h3>Rounds and the tail effect</h3><p>Why the last team sits partly idle, and how that tail shifts with job size.</p></a>
+<a class="card" href="matrix-cores.html"><span class="card-kicker">Then</span><h3>Matrix cores versus SIMD</h3><p>The BF16 route hands products to hipBLASLt, whose kernels can use matrix instructions.</p></a>
+</div>
+<aside class="callout" data-kind="note"><p>One output per thread describes the elementwise example. For matrix products, the math library chooses how to divide the work and in what order to add the terms. Wave groups, active teams per unit, and occupancy depend on the chip, compiler, and run. They appear only where a timing log records them.</p></aside>

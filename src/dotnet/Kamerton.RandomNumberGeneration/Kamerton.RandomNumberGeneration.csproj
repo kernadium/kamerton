@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kamerton.Educational" />
+    <InternalsVisibleTo Include="Kamerton.Educational.Tests" />
+    <InternalsVisibleTo Include="Kamerton.Optimized" />
+    <InternalsVisibleTo Include="Kamerton.Optimized.Tests" />
+    <InternalsVisibleTo Include="Kamerton.RandomNumberGeneration.Tests" />
+  </ItemGroup>
+</Project>

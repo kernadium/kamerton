@@ -1,0 +1,62 @@
+<!-- page: {"title": "The network at a glance", "summary": "One fixed recipe: an input projection, a stack of identical blocks on a residual stream, a final normalization and an output head."} -->
+<h2 id="the-recipe">The recipe</h2>
+<div data-level="simple">
+<p>Think of an assembly line passing a tray of numbers from station to station. First, raw inputs turn into a working list called the residual stream. Next, a stack of identical blocks each add a small tweak to that list. Last, the network evens out the list and produces the final scores.</p>
+<p>Our running story asks a simple question: <strong>should I watch a film tonight?</strong> Each evening gives the network two input numbers. One is the film rating out of {{fact:story.rating_scale}}, scaled from zero to one. The other is how tired I am, from zero (wide awake) to one (exhausted).</p>
+<p>The network outputs two scores: how much I might enjoy the film, and how sleepy I might feel after. These are plain scores, not odds. A person still decides. Both evenings here are <strong>made-up examples</strong>, not real survey data.</p>
+<p>Our teaching network is tiny so we can show every single number on screen. It takes {{fact:story.model.input_width}} inputs, keeps a working width of {{fact:story.model.model_width}}, uses {{fact:story.model.intermediate_width}} hidden neurons inside {{fact:story.model.block_count|count_word}} block, and gives {{fact:story.model.output_width}} outputs. It runs {{fact:story.rows}} evenings together as one batch, with a tiny safety number of {{fact:story.model.rms_epsilon|sig1}} in RMSNorm. In total it holds {{fact:story.parameter_count}} trainable numbers. You can test much bigger sizes in the <a href="model-calculator.html">model calculator</a>.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">h_0 = x W_{\mathrm{in}}^{\top},\qquad h_{k+1} = h_k + \mathrm{SwiGLU}_k(\mathrm{RMSNorm}_k(h_k)),\qquad p = \mathrm{RMSNorm}_f(h_K)\, W_{\mathrm{out}}^{\top} + b_{\mathrm{out}}</div>
+<p>In plain words: multiply the input by the first weight table to start the list. Each block evens out a copy with RMSNorm, filters it with SwiGLU, and adds the result back onto the list. At the end, even out the list once more, multiply by the output weights, and add the optional output bias.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>A pre-norm residual SwiGLU network without trunk biases:</p>
+<div class="tex-display">h_0 = x W_{\mathrm{in}}^{\top},\qquad h_{k+1} = h_k + \mathrm{SwiGLU}_k(\mathrm{RMSNorm}_k(h_k)),\qquad p = \mathrm{RMSNorm}_f(h_K)\, W_{\mathrm{out}}^{\top} + b_{\mathrm{out}}</div>
+<p>with <span class="tex">x \in \mathbb{R}^{B \times I}</span>, <span class="tex">h_k \in \mathbb{R}^{B \times D}</span>, intermediate width <span class="tex">F</span> inside each block, <span class="tex">K</span> blocks and <span class="tex">p \in \mathbb{R}^{B \times O}</span>. The only bias is the optional output bias. For the tiny example, <span class="tex">B = {{fact:story.rows}}</span>, <span class="tex">I = {{fact:story.model.input_width}}</span>, <span class="tex">D = {{fact:story.model.model_width}}</span>, <span class="tex">F = {{fact:story.model.intermediate_width}}</span>, <span class="tex">O = {{fact:story.model.output_width}}</span>, <span class="tex">K = {{fact:story.model.block_count}}</span>, <span class="tex">\varepsilon_{\mathrm{rms}} = {{fact:story.model.rms_epsilon|tex_pow10}}</span> and the loss is mean squared error.</p>
+<p>The running example is the film story: the batch <span class="tex">x</span> holds two fictional, illustrative evenings (not observed data), one row each, with the input features rating/{{fact:story.rating_scale}} and tiredness from zero to one. The two outputs are regression estimates of an enjoyment score and a sleepiness score, trained with mean squared error: unbounded, uncalibrated and never probabilities. A person decides.</p>
+</div>
+
+<h2 id="shapes">Every tensor of the tiny network</h2>
+<div data-level="simple">
+<p>This table lists all {{fact:story.tensor_count}} groups of weights (called tensors) in our tiny network. Each weight table is {{fact:story.model.model_width}} by {{fact:story.model.input_width}}, holding {{fact:story.matrix_numbers}} numbers. Together with the scale lists and bias, that adds up to {{fact:story.parameter_count}} numbers.</p>
+</div>
+<div data-level="expert">
+<p>Parameter tensors in registry order, with shapes from <code>parameter_specs</code> of the reference implementation ({{fact:story.tensor_count}} tensors, {{fact:story.parameter_count}} scalars; each {{fact:story.model.model_width}} × {{fact:story.model.input_width}} weight matrix holds {{fact:story.matrix_numbers}} elements).</p>
+</div>
+<!-- facts-table:story-parameters -->
+
+<h2 id="one-pass">One pass with real numbers</h2>
+<div data-level="simple">
+<p>Let us trace evening 1 through the network in FP32. We start from one fixed seed (<code>{{fact:story.seed}}</code>, written in hex notation).</p>
+<ol class="steps">
+<li><strong>Input.</strong> The film is rated {{fact:story.train.story.rating_out_of_10.0}} out of {{fact:story.rating_scale}} and I feel a bit tired. The input pair is [{{fact:story.train.tiny.input.0.0|f1}}, {{fact:story.train.tiny.input.0.1|f1}}].</li>
+<li><strong>Weigh and add.</strong> Two simple neurons each multiply the inputs by their weights and add the results. Their two outputs start the residual stream: [{{fact:story.forward.fp32.residual_stream.0.0|f3}}, {{fact:story.forward.fp32.residual_stream.0.1|f3}}].</li>
+<li><strong>The block.</strong> The block works out a small tweak, [{{fact:story.forward.fp32.block_delta.0.0|f3}}, {{fact:story.forward.fp32.block_delta.0.1|f3}}], and adds it onto the running list.</li>
+<li><strong>The scores.</strong> After a last RMSNorm and output step, the network guesses [{{fact:story.forward.fp32.output.0.0|f3}}, {{fact:story.forward.fp32.output.0.1|f3}}]. What really happened was [{{fact:story.train.tiny.target.0.0|f1}}, {{fact:story.train.tiny.target.0.1|f1}}]. The weights are still random, so both guesses are way off.</li>
+<li><strong>The loss.</strong> On evening 2, the film is rated {{fact:story.train.story.rating_out_of_10.1}} out of {{fact:story.rating_scale}} and tiredness is {{fact:story.train.tiny.input.1.1|f1}}. The network guesses [{{fact:story.forward.fp32.output.1.0|f3}}, {{fact:story.forward.fp32.output.1.1|f3}}] against [{{fact:story.train.tiny.target.1.0|f1}}, {{fact:story.train.tiny.target.1.1|f1}}]. Across both evenings, the error score (called the loss) is {{fact:story.train.run.fp32.loss|f3}}.</li>
+</ol>
+</div>
+<div data-level="expert">
+<p>Reference forward, FP32 mode, seed <code>{{fact:story.seed}}</code>, on the film story's two fictional, illustrative evenings:</p>
+<ol class="steps">
+<li><strong>Input.</strong> <span class="tex">x[1]</span> = ({{fact:story.train.tiny.input.0.0|f1}}, {{fact:story.train.tiny.input.0.1|f1}}): a rating of {{fact:story.train.story.rating_out_of_10.0}}/{{fact:story.rating_scale}} and a tiredness of {{fact:story.train.tiny.input.0.1|f1}}.</li>
+<li><strong>Input projection.</strong> Two linear units with no bias and no activation: <span class="tex">h_0[1] = x[1]\,W_{\mathrm{in}}^{\top}</span> = ({{fact:story.forward.fp32.residual_stream.0.0|f7}}, {{fact:story.forward.fp32.residual_stream.0.1|f7}}), the residual stream.</li>
+<li><strong>Block.</strong> Its correction <span class="tex">\delta[1]</span> = ({{fact:story.forward.fp32.block_delta.0.0|f7}}, {{fact:story.forward.fp32.block_delta.0.1|f7}}) is added to <span class="tex">h_0[1]</span>.</li>
+<li><strong>Output.</strong> Final RMSNorm, then the output head: the prediction <span class="tex">p[1]</span> = ({{fact:story.forward.fp32.output.0.0|f7}}, {{fact:story.forward.fp32.output.0.1|f7}}) (enjoyment, sleepiness) against the target <span class="tex">t[1]</span> = ({{fact:story.train.tiny.target.0.0|f1}}, {{fact:story.train.tiny.target.0.1|f1}}); untrained, so both estimates lie below zero, shown unclamped.</li>
+<li><strong>Loss.</strong> Evening 2 (rating {{fact:story.train.story.rating_out_of_10.1}}/{{fact:story.rating_scale}}, tiredness {{fact:story.train.tiny.input.1.1|f1}}): <span class="tex">p[2]</span> = ({{fact:story.forward.fp32.output.1.0|f7}}, {{fact:story.forward.fp32.output.1.1|f7}}) against <span class="tex">t[2]</span> = ({{fact:story.train.tiny.target.1.0|f1}}, {{fact:story.train.tiny.target.1.1|f1}}). Mean squared error over the batch: <span class="tex">L</span> = {{fact:story.train.run.fp32.loss|f7}}.</li>
+</ol>
+</div>
+<aside class="callout" data-kind="note"><p>Every number on these pages comes from our reference run on the tiny network and the two film evenings. Sliders rerun the same maths live in your browser and say so. Starting weights come from one fixed seed. If the reference changes, these digits update at build time.</p></aside>
+
+<h2 id="graph-in-detail">The graph in detail</h2>
+<!-- include:network -->
+
+<h2 id="read-next">Read next</h2>
+<div class="cards">
+<a class="card" href="how-one-block-works.html"><span class="card-kicker">Block</span><h3>How one block works</h3><p>RMSNorm, two projections, SwiGLU and the residual add, step by step.</p></a>
+<a class="card" href="training-step.html"><span class="card-kicker">Training</span><h3>One training step</h3><p>Forward, loss, backward and update on the same two evenings.</p></a>
+<a class="card" href="adamw.html"><span class="card-kicker">Optimizer</span><h3>AdamW</h3><p>Why every weight moves by about the learning rate.</p></a>
+<a class="card" href="starting-weights.html"><span class="card-kicker">Start</span><h3>Starting weights</h3><p>Our own random draws, bit for bit the same in every language.</p></a>
+</div>

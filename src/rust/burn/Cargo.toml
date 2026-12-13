@@ -1,0 +1,70 @@
+[package]
+name = "kamerton-burn"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+build = "src/build.rs"
+rust-version.workspace = true
+
+[[bin]]
+name = "kamerton-engine-rust_burn"
+path = "src/bin/kamerton-engine-rust_burn.rs"
+
+[features]
+default = ["cpu", "fusion", "rocm"]
+cpu = ["burn/simd", "burn/rayon", "burn/x86-v4", "dep:rayon"]
+fusion = ["burn/fusion", "dep:burn-fusion", "burn-cubecl?/fusion"]
+rocm = [
+    "burn/extension",
+    "burn/rocm",
+    "dep:burn-cubecl",
+    "dep:cubecl-hip",
+    "dep:cubecl-hip-sys",
+    "dep:cubek",
+]
+
+[dependencies]
+burn = { workspace = true, features = ["autodiff", "std", "flex", "extension"] }
+burn-cubecl = { version = "=0.22.1", default-features = false, optional = true }
+burn-fusion = { version = "=0.22.1", default-features = false, optional = true }
+cubecl-hip-sys = { workspace = true, optional = true }
+kamerton-configuration = { path = "../configuration" }
+kamerton-contracts = { path = "../contracts" }
+kamerton-cryptography = { path = "../cryptography" }
+kamerton-determinism = { path = "../determinism" }
+kamerton-device-support = { path = "../device_support" }
+kamerton-diagnostics = { path = "../diagnostics" }
+kamerton-dtypes = { path = "../dtypes" }
+kamerton-host-optimizer = { path = "../host_optimizer" }
+kamerton-host-parameters = { path = "../host_parameters" }
+kamerton-host-runner = { path = "../host_runner" }
+kamerton-runner-support = { path = "../runner_support" }
+kamerton-tensorpack = { path = "../tensorpack" }
+# The CPU route's kernels run on rayon's global pool; an admitted CPU request or session sizes it.
+rayon = { version = "=1.12.0", optional = true }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+kamerton-native-inputs = { path = "../native_inputs" }
+# Select and observe the documented compiler in standalone Burn builds as well.
+cubecl-hip = { version = "=0.11.4", default-features = false, features = ["cpp"], optional = true }
+cubek = { version = "=0.3.1", default-features = false, features = ["matmul", "matmul-multi-level", "stdlib"], optional = true }
+
+[build-dependencies]
+# Suppress the upstream automatic SDK installer; the accepted image supplies the exact closure.
+tracel-llvm-bundler = { version = "=23.1.0-4", features = ["xtask"] }
+
+[dev-dependencies]
+kamerton-contracts = { path = "../contracts", features = ["test-support"] }
+kamerton-device-support = { path = "../device_support", features = ["test-support"] }
+kamerton-diagnostics = { path = "../diagnostics", features = ["test-support"] }
+kamerton-host-optimizer = { path = "../host_optimizer", features = ["q8-test-support", "test-support"] }
+kamerton-host-runner = { path = "../host_runner", features = ["test-support"] }
+kamerton-runner-support = { path = "../runner_support", features = ["test-support"] }
+kamerton-configuration = { path = "../configuration", features = ["test-support"] }
+kamerton-determinism = { path = "../determinism", features = ["test-support"] }
+kamerton-tensorpack = { path = "../tensorpack", features = ["test-support"] }
+rstest.workspace = true
+rayon = "=1.12.0"
+
+[lints]
+workspace = true

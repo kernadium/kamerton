@@ -1,0 +1,179 @@
+[build-system]
+# Pinned to the quality environment's setuptools; builds offline with --no-build-isolation.
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kamerton-triton"
+version = "0.1.0"
+description = "Kamerton Triton GPU engine"
+requires-python = ">=3.14,<3.15"
+dependencies = []
+
+[project.urls]
+Documentation = "https://kamerton.kernadium.dev/"
+
+[project.scripts]
+# Engine executable naming contract: kamerton-engine-<registry_id>.
+kamerton-engine-python_triton = "kamerton_triton.runner.__main__:main"
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "truthy-bool", "deprecated"]
+explicit_package_bases = true
+mypy_path = [
+  "src", "../../../canonical-reference/src", "../../../canonical-reference", "../shared/src",
+  "../../../canonical-reference/tests",
+  "../../../tools/test-harness/tests", "../../../tools/test-harness/src",
+  "../../../tools/quality/src",
+]
+
+[[tool.mypy.overrides]]
+# Matches the root quality/harness vendor-only policy: jsonschema has no bundled typing, while
+# project modules remain strictly typed.
+module = "jsonschema"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Lazy static SDK error imports keep CPU collection and manual-core inspection independent of the
+# absent Triton package in the CPU quality environment.
+module = "kamerton_triton._internal.capability_runtime"
+disable_error_code = ["import-not-found"]
+
+[[tool.mypy.overrides]]
+# Triton infers pointer and scalar IR types from launch arguments, and the CPU quality environment
+# intentionally excludes the Triton package.
+module = ["kamerton_triton.kernels.residual._residual_triton"]
+disable_error_code = ["import-not-found", "no-untyped-def", "untyped-decorator"]
+
+[[tool.mypy.overrides]]
+# Triton infers pointer and scalar IR types from launch arguments under the typed dense launch
+# boundary.
+module = ["kamerton_triton.kernels.dense._dense_triton"]
+disable_error_code = ["import-not-found", "no-untyped-def", "untyped-decorator"]
+
+[[tool.mypy.overrides]]
+# Triton infers pointer and scalar IR types from launch arguments under the typed RMSNorm launch
+# boundary.
+module = ["kamerton_triton.kernels.rms_norm._rms_norm_triton"]
+disable_error_code = ["import-not-found", "no-untyped-def", "untyped-decorator"]
+
+[[tool.mypy.overrides]]
+# Triton infers pointer and scalar IR types from launch arguments in shared JIT helpers and
+# finite-scan IR.
+module = [
+  "kamerton_triton.kernels._common_triton",
+  "kamerton_triton.kernels._finite_scan_triton",
+]
+disable_error_code = ["import-not-found", "no-untyped-def", "untyped-decorator"]
+
+[[tool.mypy.overrides]]
+# Triton infers pointer and scalar IR types from launch arguments under the typed activation launch
+# boundary.
+module = ["kamerton_triton.kernels.activation._activation_triton"]
+disable_error_code = ["import-not-found", "no-untyped-def", "untyped-decorator"]
+
+[[tool.mypy.overrides]]
+# Triton infers pointer and scalar IR types from launch arguments under the typed mean-squared-error
+# launch boundary.
+module = ["kamerton_triton.kernels.mean_squared_error._mean_squared_error_triton"]
+disable_error_code = ["import-not-found", "no-untyped-def", "untyped-decorator"]
+
+[[tool.mypy.overrides]]
+# Triton infers pointer and scalar IR types from launch arguments under the typed dtype-conversion
+# launch boundary.
+module = ["kamerton_triton.kernels.conversion._dtype_conversion_triton"]
+disable_error_code = ["import-not-found", "no-untyped-def", "untyped-decorator"]
+
+[[tool.mypy.overrides]]
+# Triton infers pointer and scalar IR types from launch arguments under the typed softmax-loss
+# launch boundary.
+module = ["kamerton_triton.kernels.softmax_cross_entropy._softmax_cross_entropy_triton"]
+disable_error_code = ["import-not-found", "no-untyped-def", "untyped-decorator"]
+
+[[tool.mypy.overrides]]
+# ARCH-001 confines these unannotated compiler IR definitions to the optimizer-owned device unit.
+module = [
+  "kamerton_triton.optimizer.device_program.programs",
+  "kamerton_triton.optimizer.device_program.reset_programs",
+]
+disable_error_code = ["import-not-found", "no-untyped-def", "untyped-decorator"]
+
+[tool.pytest.ini_options]
+addopts = "--strict-config --strict-markers -ra"
+filterwarnings = ["error"]
+markers = ["rocm: requires the Triton ROCm runtime, a GPU Torch and Triton, on the physical GPU"]
+python_classes = ["When*"]
+python_functions = ["should_*"]
+pythonpath = [
+  "src", "../../../canonical-reference/src", "../../../canonical-reference", "../shared/src",
+  "../../../canonical-reference/tests",
+  "../../../tools/quality/src",
+  "../../../tools/test-harness/src", "../../../tools/test-harness/tests",
+]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+# Compatibility formatting target only; supported execution and mypy both require CPython 3.14.
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+  "A", "ANN", "ARG", "B", "C4", "C90", "E", "F", "I", "N", "PERF",
+  "PGH004", "PIE", "PL", "PT011", "PT012", "PTH", "RET503", "RET504",
+  "RUF", "SIM", "UP", "W",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.isort]
+known-first-party = ["kamerton_triton"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**/*.py" = ["PLR2004"]
+# Triton kernels use an unannotated JIT ABI, and self-comparison is Triton IR's portable NaN test.
+"**/kamerton_triton/kernels/_common_triton.py" = [
+  "ANN001", "ANN202", "PLR0124", "PLR0913", "PLR0917",
+]
+"**/kamerton_triton/kernels/_finite_scan_triton.py" = [
+  "ANN001", "ANN202", "PLR0124", "PLR0913", "PLR0917",
+]
+"**/kamerton_triton/kernels/residual/_residual_triton.py" = [
+  "ANN001", "ANN202", "PLR0124", "PLR0913", "PLR0917",
+]
+"**/kamerton_triton/kernels/dense/_dense_triton.py" = [
+  "ANN001", "ANN202", "PLR0124", "PLR0913", "PLR0917",
+]
+"**/kamerton_triton/kernels/rms_norm/_rms_norm_triton.py" = [
+  "ANN001", "ANN202", "PLR0124", "PLR0913", "PLR0917",
+]
+"**/kamerton_triton/kernels/activation/_activation_triton.py" = [
+  "ANN001", "ANN202", "PLR0124", "PLR0913", "PLR0917",
+]
+"**/kamerton_triton/kernels/mean_squared_error/_mean_squared_error_triton.py" = [
+  "ANN001", "ANN202", "PLR0124", "PLR0913", "PLR0917",
+]
+"**/kamerton_triton/kernels/conversion/_dtype_conversion_triton.py" = [
+  "ANN001", "ANN202", "PLR0124", "PLR0913", "PLR0917",
+]
+"**/kamerton_triton/kernels/softmax_cross_entropy/_softmax_cross_entropy_triton.py" = [
+  "ANN001", "ANN202", "PLR0124", "PLR0913", "PLR0917",
+]
+# Contract-derived q8 code ordinals remain literal in compiler IR so the program has no host table.
+"**/kamerton_triton/optimizer/device_program/programs.py" = [
+  "ANN001", "ANN202", "PLR0124", "PLR0913", "PLR0917", "PLR2004",
+]
+"**/kamerton_triton/optimizer/device_program/reset_programs.py" = [
+  "ANN001", "ANN202", "PLR0124", "PLR0913", "PLR0917",
+]
+# A function-local static import keeps CPU contract collection independent of the absent compiler
+# package while remaining visible to the ARCH-001 optimizer-device AST scanner.
+# Capability error classes stay lazy inside _triton_proof_error_types for the same CPU-collection
+# and static-scan boundary.
+"**/kamerton_triton/_internal/optimizer_step_adapter.py" = ["PLC0415"]
+"**/kamerton_triton/_internal/optimizer_reset_adapter.py" = ["PLC0415"]
+"**/kamerton_triton/_internal/capability_runtime.py" = ["PLC0415"]

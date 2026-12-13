@@ -1,0 +1,1294 @@
+{
+ "schema": "kamerton.docs-explainer-glossary/v1",
+ "about": {
+  "purpose": "One shared glossary for the explainer videos. It maps every symbol and named part the videos show to a full name a non-mathematician understands, a one-line plain meaning and a colour token.",
+  "keys": "Terms are keyed by a descriptive id, not by their symbol: the same letter means different things in different videos (g is the gate value in inference and the gradient in the optimizer scenes; b is the output bias and SGD's momentum buffer). Use 'videos' to pick the right one for a symbol.",
+  "fields": {
+   "symbol": "the standard symbol, as the Expert track shows it on screen (plain Unicode); null for named parts that have no symbol",
+   "aliases": "other notations of the same thing that appear in the videos or captions",
+   "name": "the full name: the Guided track's on-screen label and the name narration uses in both tracks (nobody says 'W in')",
+   "short": "optional shorter label for tight spaces; always a full word, never a symbol",
+   "plural": "optional plural of name",
+   "meaning": "the plain definition, one sentence a teenager can follow; used by the Guided track and the popovers",
+   "token": "colour token, one of the keys of 'tokens'",
+   "videos": "where the term appears: inference, training, optim.adamw, optim.adam, optim.sgd, optim.muon, optim.race",
+   "say": "optional pronunciation hint for a name that is an acronym or a coined word, for the voice",
+   "expert": "the expert definition, in standard notation: the same idea as \"meaning\", for the Expert track and the popovers"
+  },
+  "use": {
+   "scenes": "Guided labels use 'name' (or 'short'); Expert labels use 'symbol', with 'name' as the hover label and in the legend. The Guided colour legend names each colour by its token's 'short' label.",
+   "player": "Subtitle term colours come from narration.json terms, whose tokens are the keys of 'tokens'; symbol tooltips use 'name' and 'meaning'.",
+   "voice": "Speak 'name' (or 'say' when present). Narration text is written in names already; it never contains a bare symbol."
+  }
+ },
+ "tokens": {
+  "act": {
+   "label": "inputs and hidden values",
+   "short": "values",
+   "meaning": "numbers flowing forward through the network: the input, the hidden values, the normalised values, the predictions",
+   "css_var": "--xp-act",
+   "viz": "--viz-1",
+   "classes": {
+    "scene": "xk-role-act",
+    "text": "xc-act",
+    "optim": "r-x"
+   }
+  },
+  "w": {
+   "label": "weights",
+   "short": "weights",
+   "meaning": "the trainable numbers: weight tables, gains and the output bias",
+   "css_var": "--xp-w",
+   "viz": "--viz-2",
+   "classes": {
+    "scene": "xk-role-w",
+    "text": "xc-w",
+    "optim": "r-w"
+   }
+  },
+  "gate": {
+   "label": "gate values",
+   "short": "gate values",
+   "meaning": "the gate values, the gate multipliers made from them, and the hidden-neuron outputs they scale",
+   "css_var": "--xp-gate",
+   "viz": "--viz-3",
+   "classes": {
+    "scene": "xk-role-gate",
+    "text": "xc-gate",
+    "optim": null
+   }
+  },
+  "grad": {
+   "label": "gradients",
+   "short": "gradients",
+   "meaning": "the blame flowing backwards: how the loss would change if a number grew a little",
+   "css_var": "--xp-grad",
+   "viz": "--viz-4",
+   "classes": {
+    "scene": "xk-role-grad",
+    "text": "xc-grad",
+    "optim": "r-g"
+   }
+  },
+  "opt": {
+   "label": "optimizer memory and steps",
+   "short": "optimizer",
+   "meaning": "the optimizer's settings, memories and the steps it takes",
+   "css_var": "--xp-opt",
+   "viz": "--viz-5",
+   "classes": {
+    "scene": "xk-role-opt",
+    "text": "xc-opt",
+    "optim": "r-s"
+   }
+  },
+  "loss": {
+   "label": "loss and targets",
+   "short": "loss",
+   "meaning": "the answers we wanted, the misses and the loss",
+   "css_var": "--xp-loss",
+   "viz": "--viz-6",
+   "classes": {
+    "scene": "xk-role-loss",
+    "text": "xc-loss",
+    "optim": "r-l"
+   }
+  }
+ },
+ "terms": {
+  "network": {
+   "symbol": null,
+   "name": "neural network",
+   "short": "network",
+   "meaning": "A chain of simple steps that turns input numbers into an answer, using numbers it has learned.",
+   "token": "act",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "expert": "The tiny profile: input 2, model width 2, intermediate 2, one pre-norm SwiGLU block, output 2 with bias; 26 parameters."
+  },
+  "input": {
+   "symbol": "x",
+   "name": "input",
+   "plural": "inputs",
+   "meaning": "The numbers that describe one evening: the film's rating divided by 10, and how tired I am. They are input features, not neurons.",
+   "token": "act",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "expert": "x, the batch input matrix (2 x 2): rows are evenings, columns input features."
+  },
+  "batch": {
+   "symbol": "B",
+   "name": "batch",
+   "meaning": "The example rows that go through the network together: two here.",
+   "token": "act",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "expert": "B = 2 rows processed together with shared parameters."
+  },
+  "input_projection": {
+   "symbol": null,
+   "name": "input projection",
+   "meaning": "The first step: it mixes the input into the hidden values by multiplying and adding.",
+   "token": "w",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "expert": "h = x W_in^T: two linear units, no bias."
+  },
+  "input_weights": {
+   "symbol": "W_in",
+   "aliases": [
+    "W<sub>in</sub>"
+   ],
+   "name": "input weights",
+   "meaning": "The input projection's table of weights: one row for each hidden value.",
+   "token": "w",
+   "videos": [
+    "inference",
+    "training",
+    "optim.adamw",
+    "optim.adam",
+    "optim.sgd",
+    "optim.muon"
+   ],
+   "expert": "W_in (2 x 2): row j is unit j's incoming weights."
+  },
+  "multiply_add": {
+   "symbol": "·",
+   "aliases": [
+    "dot product",
+    "Σ"
+   ],
+   "name": "multiply and add",
+   "meaning": "Multiply numbers in pairs, then add up the products (a dot product).",
+   "token": "w",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "expert": "A dot product: the sum of elementwise products."
+  },
+  "neuron": {
+   "symbol": null,
+   "name": "neuron",
+   "plural": "neurons",
+   "meaning": "A tiny calculator: it multiplies each number it receives by its own weight and adds the results. Artificial neurons are only loosely inspired by brain cells.",
+   "token": "w",
+   "videos": [
+    "inference"
+   ],
+   "expert": "A unit: a dot product of its input with a weight row, optionally followed by an activation."
+  },
+  "matrix": {
+   "symbol": "W",
+   "name": "table of weights",
+   "short": "weight table",
+   "meaning": "Weights laid out in rows, one row per neuron. Mathematicians call such a table a matrix.",
+   "token": "w",
+   "videos": [
+    "inference",
+    "training",
+    "optim.muon"
+   ],
+   "expert": "A weight matrix; one row per output unit."
+  },
+  "hidden": {
+   "symbol": "h",
+   "aliases": [
+    "h0",
+    "h₀",
+    "residual stream"
+   ],
+   "name": "hidden values",
+   "meaning": "The network's working list of numbers. Every block reads it and adds to it (the residual stream).",
+   "token": "act",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "expert": "The residual stream h."
+  },
+  "block": {
+   "symbol": null,
+   "name": "block",
+   "meaning": "The middle part of the network: it evens out the size, lets two neurons look at the numbers, and adds what they found back on.",
+   "token": "act",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "expert": "One pre-norm residual block: h + W_down (SiLU(W_gate n) * W_up n), n = RMSNorm(h)."
+  },
+  "skip_path": {
+   "symbol": null,
+   "aliases": [
+    "residual path"
+   ],
+   "name": "shortcut",
+   "short": "shortcut",
+   "meaning": "The road around the block: the running values take the shortcut and are added back at the end (the residual path).",
+   "token": "act",
+   "videos": [
+    "inference"
+   ],
+   "expert": "The residual connection: h passes the block unchanged and is added to its output."
+  },
+  "rmsnorm": {
+   "symbol": "RMSNorm",
+   "name": "size evening",
+   "short": "even out",
+   "meaning": "Rescales a list of numbers so that their typical size is about 1, keeping their direction (RMSNorm).",
+   "token": "act",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "say": "R M S norm",
+   "expert": "RMSNorm: n = s * h / sqrt(mean(h^2) + epsilon)."
+  },
+  "square": {
+   "symbol": "h²",
+   "name": "square",
+   "plural": "squares",
+   "meaning": "A number multiplied by itself. Squares are never negative.",
+   "token": "act",
+   "videos": [
+    "inference"
+   ],
+   "expert": "h^2, elementwise."
+  },
+  "mean_square": {
+   "symbol": "mean(h²)",
+   "name": "average of the squares",
+   "short": "average square",
+   "meaning": "Add the squares and divide by how many there are.",
+   "token": "act",
+   "videos": [
+    "inference"
+   ],
+   "expert": "mean(h^2) over the feature dimension."
+  },
+  "rms_epsilon": {
+   "symbol": "ε",
+   "name": "tiny safety number",
+   "meaning": "One millionth, added before the square root so that we never divide by zero.",
+   "token": "act",
+   "videos": [
+    "inference"
+   ],
+   "expert": "epsilon = 1e-6, added inside the square root."
+  },
+  "rms": {
+   "symbol": "rms",
+   "aliases": [
+    "rms(h)"
+   ],
+   "name": "typical size",
+   "meaning": "The square root of the average square: how big the numbers in the list typically are (root mean square).",
+   "token": "act",
+   "videos": [
+    "inference"
+   ],
+   "expert": "sqrt(mean(h^2) + epsilon)."
+  },
+  "inverse_rms": {
+   "symbol": "1/rms",
+   "aliases": [
+    "r"
+   ],
+   "name": "scale factor",
+   "meaning": "One divided by the typical size. Multiplying by it makes the typical size about 1.",
+   "token": "act",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "expert": "1 / rms, held in binary64."
+  },
+  "gain": {
+   "symbol": "s",
+   "name": "gain",
+   "plural": "gains",
+   "meaning": "A learned multiplier for each position after evening out the size. It starts at 1.",
+   "token": "w",
+   "videos": [
+    "inference",
+    "training",
+    "optim.adamw",
+    "optim.adam",
+    "optim.sgd",
+    "optim.muon"
+   ],
+   "expert": "s, the learned RMSNorm scale, initialised to ones."
+  },
+  "normalized": {
+   "symbol": "n",
+   "name": "normalised values",
+   "meaning": "The hidden values after evening out their size: the same direction, a typical size of about 1.",
+   "token": "act",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "expert": "n = s * h / rms."
+  },
+  "up_projection": {
+   "symbol": null,
+   "name": "up projection",
+   "meaning": "Two neurons that each multiply and add the normalised values with their own up weights.",
+   "token": "w",
+   "videos": [
+    "inference",
+    "training",
+    "optim.adamw",
+    "optim.adam",
+    "optim.sgd",
+    "optim.muon"
+   ],
+   "expert": "u = n W_up^T."
+  },
+  "up_weights": {
+   "symbol": "W_up",
+   "aliases": [
+    "W<sub>up</sub>"
+   ],
+   "name": "up weights",
+   "meaning": "The up projection's table of weights: one row per neuron.",
+   "token": "w",
+   "videos": [
+    "inference",
+    "optim.adamw",
+    "optim.adam",
+    "optim.sgd",
+    "optim.muon"
+   ],
+   "expert": "W_up (2 x 2): row j feeds hidden neuron j."
+  },
+  "up": {
+   "symbol": "u",
+   "name": "up values",
+   "meaning": "What the up rows compute: one weighed-and-added number per gated hidden neuron.",
+   "token": "act",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "expert": "u, the up values."
+  },
+  "gate_weights": {
+   "symbol": "W_gate",
+   "aliases": [
+    "W<sub>gate</sub>"
+   ],
+   "name": "gate weights",
+   "meaning": "The gate projection's table of weights: one row per neuron.",
+   "token": "w",
+   "videos": [
+    "inference",
+    "optim.muon"
+   ],
+   "expert": "W_gate (2 x 2): row j feeds hidden neuron j's gate."
+  },
+  "gate": {
+   "symbol": "g",
+   "name": "gate values",
+   "meaning": "What the gate rows compute: one number per gated hidden neuron, which sets the multiplier for its up value.",
+   "token": "gate",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "expert": "g = n W_gate^T, the gate values."
+  },
+  "sigmoid": {
+   "symbol": "σ",
+   "aliases": [
+    "sigmoid"
+   ],
+   "name": "sigmoid curve",
+   "meaning": "A smooth S-shaped curve that turns any number into one between 0 and 1: very negative gives almost 0, very positive almost 1.",
+   "token": "gate",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "short": "sigmoid",
+   "expert": "sigma(z) = 1 / (1 + e^-z)."
+  },
+  "silu": {
+   "symbol": "SiLU",
+   "aliases": [
+    "SiLU(g)"
+   ],
+   "name": "gate multiplier",
+   "meaning": "The gate value times the S-shaped curve of the gate value (SiLU). It multiplies the up value: near zero for strongly negative gates, close to the gate for large positive ones, slightly negative for small negative gates.",
+   "token": "gate",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "say": "sigh-loo",
+   "short": "gate multiplier",
+   "plural": "gate multipliers",
+   "expert": "SiLU(g) = g sigma(g); minimum about -0.278 at g about -1.28; unbounded above."
+  },
+  "swiglu": {
+   "symbol": "SwiGLU",
+   "name": "gated hidden layer",
+   "meaning": "The layer of gated hidden neurons: each one's up value times the gate multiplier of its gate value (SwiGLU).",
+   "token": "gate",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "say": "swig-loo",
+   "short": "gated layer",
+   "expert": "SwiGLU: a = u * SiLU(g), elementwise."
+  },
+  "gated": {
+   "symbol": "a",
+   "name": "gated neuron outputs",
+   "meaning": "What each gated hidden neuron sends on: its up value times its gate multiplier.",
+   "token": "gate",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "short": "neuron outputs",
+   "expert": "a, the gated activations."
+  },
+  "down_weights": {
+   "symbol": "W_down",
+   "aliases": [
+    "W<sub>down</sub>"
+   ],
+   "name": "down weights",
+   "meaning": "The down projection's table of weights. It mixes the neuron outputs back into two numbers.",
+   "token": "w",
+   "videos": [
+    "inference",
+    "training",
+    "optim.adamw",
+    "optim.adam",
+    "optim.sgd",
+    "optim.muon"
+   ],
+   "expert": "W_down (2 x 2): column j holds hidden neuron j's outgoing weights."
+  },
+  "correction": {
+   "symbol": "δ",
+   "aliases": [
+    "delta"
+   ],
+   "name": "correction",
+   "meaning": "What the block adds to the hidden values: the down projection's result.",
+   "token": "act",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "expert": "delta = a W_down^T, the block's output."
+  },
+  "new_hidden": {
+   "symbol": "h′",
+   "name": "new hidden values",
+   "meaning": "The hidden values plus the block's correction.",
+   "token": "act",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "expert": "h' = h + delta."
+  },
+  "final_normalized": {
+   "symbol": "n_f",
+   "aliases": [
+    "n<sub>f</sub>"
+   ],
+   "name": "final normalised values",
+   "meaning": "The new hidden values after one last evening out of their size.",
+   "token": "act",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "expert": "n_f = RMSNorm(h'), the final normalization."
+  },
+  "output_projection": {
+   "symbol": null,
+   "aliases": [
+    "head"
+   ],
+   "name": "output projection",
+   "meaning": "The last step: one more multiply and add, plus a bias, gives the prediction.",
+   "token": "w",
+   "videos": [
+    "inference",
+    "training",
+    "optim.adamw",
+    "optim.adam",
+    "optim.sgd",
+    "optim.muon"
+   ],
+   "expert": "y = n_f W_out^T + b: two linear units with bias."
+  },
+  "output_weights": {
+   "symbol": "W_out",
+   "aliases": [
+    "W<sub>out</sub>"
+   ],
+   "name": "output weights",
+   "meaning": "The output projection's table of weights.",
+   "token": "w",
+   "videos": [
+    "inference",
+    "training",
+    "optim.adamw",
+    "optim.adam",
+    "optim.sgd",
+    "optim.muon"
+   ],
+   "expert": "W_out (2 x 2)."
+  },
+  "output_bias": {
+   "symbol": "b",
+   "aliases": [
+    "b_out",
+    "b₁"
+   ],
+   "name": "output bias",
+   "meaning": "A learned number added to each output. It starts at 0.",
+   "token": "w",
+   "videos": [
+    "inference",
+    "training",
+    "optim.adamw",
+    "optim.adam",
+    "optim.sgd"
+   ],
+   "expert": "b (2), exempt from weight decay."
+  },
+  "prediction": {
+   "symbol": "y",
+   "aliases": [
+    "p"
+   ],
+   "name": "prediction",
+   "plural": "predictions",
+   "meaning": "The network's two scores for each evening: an enjoyment score and a sleepiness score. Estimates, not probabilities.",
+   "token": "act",
+   "videos": [
+    "inference",
+    "training"
+   ],
+   "expert": "y, the regression outputs (enjoyment, sleepiness)."
+  },
+  "target": {
+   "symbol": "t",
+   "name": "target",
+   "plural": "targets",
+   "meaning": "What really happened on that evening: the scores we want the network to give.",
+   "token": "loss",
+   "videos": [
+    "training"
+   ],
+   "expert": "t, the regression targets."
+  },
+  "miss": {
+   "symbol": "e",
+   "aliases": [
+    "y − t",
+    "error"
+   ],
+   "name": "miss",
+   "plural": "misses",
+   "meaning": "Prediction minus target: how far off one output is.",
+   "token": "loss",
+   "videos": [
+    "training"
+   ],
+   "expert": "e = y - t."
+  },
+  "squared_miss": {
+   "symbol": "e²",
+   "name": "squared miss",
+   "plural": "squared misses",
+   "meaning": "A miss times itself, so that misses in both directions count and big misses count more.",
+   "token": "loss",
+   "videos": [
+    "training"
+   ],
+   "expert": "e^2."
+  },
+  "loss": {
+   "symbol": "L",
+   "name": "loss",
+   "meaning": "One number for how wrong the network is: the average of the squared misses.",
+   "token": "loss",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.adam",
+    "optim.sgd",
+    "optim.muon",
+    "optim.race"
+   ],
+   "expert": "L = mean(e^2) over the 4 outputs (MSE)."
+  },
+  "output_gradient": {
+   "symbol": "∂L/∂y",
+   "aliases": [
+    "dy"
+   ],
+   "name": "blame on each output",
+   "meaning": "How much the loss would rise if that output grew a little: 2 times its miss, divided by the 4 outputs.",
+   "token": "grad",
+   "videos": [
+    "training"
+   ],
+   "expert": "dL/dy = 2e / 4."
+  },
+  "gradient": {
+   "symbol": "g",
+   "aliases": [
+    "∂L/∂W",
+    "∂L/∂w",
+    "∂L/∂δ",
+    "dW",
+    "G"
+   ],
+   "name": "gradient",
+   "plural": "gradients",
+   "meaning": "How much the loss would rise if this number grew a little. The weight moves the other way.",
+   "token": "grad",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.adam",
+    "optim.sgd",
+    "optim.muon"
+   ],
+   "expert": "dL/dw for a parameter w."
+  },
+  "backward": {
+   "symbol": null,
+   "name": "backward pass",
+   "meaning": "Passing the blame from the loss back through every step, so that every weight gets its gradient.",
+   "token": "grad",
+   "videos": [
+    "training"
+   ],
+   "expert": "Reverse-mode differentiation through the forward graph."
+  },
+  "chain_rule": {
+   "symbol": null,
+   "name": "chain rule",
+   "meaning": "Each step backwards multiplies the incoming blame by how strongly that step's output depended on its input.",
+   "token": "grad",
+   "videos": [
+    "training"
+   ],
+   "expert": "The chain rule: incoming gradient times the local derivative."
+  },
+  "activation_cache": {
+   "symbol": null,
+   "name": "memory of the forward pass",
+   "meaning": "The numbers computed on the way forward, kept because the way back needs them (the activation cache).",
+   "token": "act",
+   "videos": [
+    "training"
+   ],
+   "expert": "Forward values stored for the backward pass, including binary64 inverse RMS."
+  },
+  "weight": {
+   "symbol": "w",
+   "aliases": [
+    "w₁₁",
+    "w₁₂",
+    "W"
+   ],
+   "name": "weight",
+   "plural": "weights",
+   "meaning": "One trainable number. Every training step changes it a little.",
+   "token": "w",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.adam",
+    "optim.sgd",
+    "optim.muon"
+   ],
+   "expert": "A parameter w."
+  },
+  "new_weight": {
+   "symbol": "w′",
+   "aliases": [
+    "W′"
+   ],
+   "name": "new weight",
+   "plural": "new weights",
+   "meaning": "The weight after one optimizer step.",
+   "token": "w",
+   "videos": [
+    "optim.adamw",
+    "optim.adam",
+    "optim.sgd",
+    "optim.muon"
+   ],
+   "expert": "w' after the optimizer step."
+  },
+  "optimizer": {
+   "symbol": null,
+   "name": "optimizer",
+   "meaning": "The rule that turns gradients into steps for every weight.",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.adam",
+    "optim.sgd",
+    "optim.muon",
+    "optim.race"
+   ],
+   "expert": "The update rule mapping gradients and state to new parameters."
+  },
+  "learning_rate": {
+   "symbol": "η",
+   "aliases": [
+    "lr"
+   ],
+   "name": "learning rate",
+   "meaning": "How far each step goes: 0.01 here.",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.adam",
+    "optim.sgd",
+    "optim.muon",
+    "optim.race"
+   ],
+   "expert": "eta = 0.01."
+  },
+  "momentum": {
+   "symbol": "m",
+   "name": "momentum",
+   "meaning": "AdamW's running average of the gradient: which way it has been pushing.",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.adam"
+   ],
+   "expert": "m = beta1 m + (1 - beta1) g."
+  },
+  "second_moment": {
+   "symbol": "v",
+   "name": "average of squared gradients",
+   "short": "squared average",
+   "meaning": "AdamW's running average of the gradient squared: how big the pushes have been.",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.adam"
+   ],
+   "expert": "v = beta2 v + (1 - beta2) g^2."
+  },
+  "beta1": {
+   "symbol": "β₁",
+   "name": "momentum memory",
+   "meaning": "How much of the old momentum is kept each step: 0.9.",
+   "token": "opt",
+   "videos": [
+    "optim.adamw",
+    "optim.adam"
+   ],
+   "say": "beta one",
+   "expert": "beta1, the first-moment decay."
+  },
+  "beta2": {
+   "symbol": "β₂",
+   "name": "squared-average memory",
+   "meaning": "How much of the old average of squared gradients is kept each step: 0.99.",
+   "token": "opt",
+   "videos": [
+    "optim.adamw",
+    "optim.adam"
+   ],
+   "say": "beta two",
+   "expert": "beta2, the second-moment decay."
+  },
+  "bias_correction": {
+   "symbol": "c₁, c₂",
+   "aliases": [
+    "1 − β₁ᵗ",
+    "1 − β₂ᵗ"
+   ],
+   "name": "start-up correction",
+   "meaning": "Both memories start at zero, so while they are young they are divided by a small number to bring them up to full size (bias correction).",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.adam"
+   ],
+   "expert": "c1 = 1 - beta1^t, c2 = 1 - beta2^t (running products per cohort)."
+  },
+  "corrected_momentum": {
+   "symbol": "m̂",
+   "name": "corrected momentum",
+   "meaning": "The momentum after the start-up correction.",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.adam"
+   ],
+   "expert": "m-hat = m / c1."
+  },
+  "corrected_second": {
+   "symbol": "v̂",
+   "name": "corrected squared average",
+   "meaning": "The average of squared gradients after the start-up correction.",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.adam"
+   ],
+   "expert": "v-hat = v / c2."
+  },
+  "gradient_size": {
+   "symbol": "√v̂",
+   "name": "typical gradient size",
+   "meaning": "The square root of the corrected squared average: how big the gradient typically is.",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.adam"
+   ],
+   "expert": "sqrt(v-hat)."
+  },
+  "optimizer_epsilon": {
+   "symbol": "ε",
+   "name": "tiny safety number",
+   "meaning": "One hundred millionth, added so that the optimizer never divides by zero.",
+   "token": "opt",
+   "videos": [
+    "optim.adamw",
+    "optim.adam"
+   ],
+   "expert": "epsilon in the AdamW denominator."
+  },
+  "step_direction": {
+   "symbol": "m̂ ÷ (√v̂ + ε)",
+   "name": "step direction",
+   "meaning": "The corrected momentum divided by the typical gradient size. It has the gradient's sign; on the first step its size is about 1 when the gradient is large compared with the tiny safety number.",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.adam"
+   ],
+   "expert": "m-hat / (sqrt(v-hat) + epsilon); at step 1 g / (|g| + epsilon): about sign(g) only for |g| >> epsilon, 0 for g = 0."
+  },
+  "step": {
+   "symbol": "Δw",
+   "aliases": [
+    "Δ",
+    "delta",
+    "update"
+   ],
+   "name": "step",
+   "meaning": "How much a weight changes in one update.",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.adam",
+    "optim.sgd",
+    "optim.muon"
+   ],
+   "expert": "Delta w = -eta m-hat / (sqrt(v-hat) + epsilon)."
+  },
+  "weight_decay": {
+   "symbol": "λ",
+   "name": "weight decay",
+   "meaning": "A gentle pull of every weight towards zero, applied before the step (0.1 here, which shrinks each weight by a factor of 0.999).",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.adam",
+    "optim.muon"
+   ],
+   "expert": "lambda, decoupled: w (1 - eta lambda)."
+  },
+  "decay_factor": {
+   "symbol": "1 − ηλ",
+   "name": "shrink factor",
+   "meaning": "What each weight is multiplied by before the step: 0.999.",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.adam",
+    "optim.muon"
+   ],
+   "expert": "1 - eta lambda."
+  },
+  "adamw": {
+   "symbol": "AdamW",
+   "name": "AdamW",
+   "meaning": "The optimizer our engines use: momentum, an average of squared gradients and weight decay.",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.adamw",
+    "optim.race"
+   ],
+   "say": "Adam W",
+   "expert": "AdamW with decoupled weight decay (the project's optimizer)."
+  },
+  "adam": {
+   "symbol": "Adam",
+   "name": "Adam",
+   "meaning": "AdamW without the weight decay. An educational comparison here, not one of our engines' optimizers.",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.adam",
+    "optim.race"
+   ],
+   "expert": "Adam: AdamW with lambda = 0 (educational comparison)."
+  },
+  "sgd": {
+   "symbol": "SGD",
+   "name": "SGD with momentum",
+   "meaning": "Steps by the learning rate times a running sum of gradients. An educational comparison here, not one of our engines' optimizers.",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.sgd",
+    "optim.race"
+   ],
+   "say": "S G D with momentum",
+   "expert": "SGD with heavy-ball momentum, no dampening, no Nesterov (educational comparison)."
+  },
+  "momentum_buffer": {
+   "symbol": "b",
+   "name": "momentum buffer",
+   "meaning": "SGD's running sum of gradients. On the first step it is just the gradient.",
+   "token": "opt",
+   "videos": [
+    "optim.sgd"
+   ],
+   "expert": "b_t = mu b_{t-1} + g_t, b_1 = g_1."
+  },
+  "momentum_factor": {
+   "symbol": "μ",
+   "name": "momentum factor",
+   "meaning": "How much of the old buffer SGD with momentum keeps each step: 0.9.",
+   "token": "opt",
+   "videos": [
+    "optim.sgd"
+   ],
+   "expert": "mu = 0.9."
+  },
+  "muon": {
+   "symbol": "Muon",
+   "name": "Muon",
+   "meaning": "An optional optimizer of the project, in a full-precision and a blockwise 8-bit version, built in the reference implementation and the .NET educational engine.",
+   "token": "opt",
+   "videos": [
+    "training",
+    "optim.muon",
+    "optim.race"
+   ],
+   "say": "mew-on",
+   "expert": "Muon (muon_hybrid32): optional OPT-STATE-001 variant with Nesterov EMA momentum, five FP32 Newton-Schulz iterations, match-RMS scaling and an AdamW remainder (implemented in the canonical reference and .NET educational engine)."
+  },
+  "gradient_matrix": {
+   "symbol": "G",
+   "name": "gradient table",
+   "meaning": "The gradients of a whole weight table, laid out like the table.",
+   "token": "grad",
+   "videos": [
+    "optim.muon"
+   ],
+   "expert": "G, a 2-D weight gradient."
+  },
+  "momentum_matrix": {
+   "symbol": "M",
+   "name": "momentum table",
+   "meaning": "Muon's running average of the gradient table.",
+   "token": "opt",
+   "videos": [
+    "optim.muon"
+   ],
+   "expert": "M, the momentum matrix."
+  },
+  "lookahead": {
+   "symbol": "U",
+   "name": "look-ahead table",
+   "meaning": "The momentum table nudged one step further along the gradient (Nesterov look-ahead). Muon reshapes this table.",
+   "token": "opt",
+   "videos": [
+    "optim.muon"
+   ],
+   "expert": "U, the Nesterov look-ahead input to Newton-Schulz."
+  },
+  "frobenius_norm": {
+   "symbol": "‖U‖_F",
+   "name": "overall size",
+   "meaning": "The square root of the sum of all squared entries of a table (the Frobenius norm), floored at a tiny safety number.",
+   "token": "opt",
+   "videos": [
+    "optim.muon"
+   ],
+   "expert": "||U||_F; X0 = U / max(||U||_F, 1e-7f) in ordered binary32 (exact zero input returns zero)."
+  },
+  "unit_circle": {
+   "symbol": null,
+   "name": "unit circle",
+   "meaning": "Every direction with length 1. A 2 by 2 table turns it into an ellipse.",
+   "token": "opt",
+   "videos": [
+    "optim.muon"
+   ],
+   "expert": "The unit circle, mapped by a 2 x 2 matrix to an ellipse."
+  },
+  "singular_values": {
+   "symbol": "σ₁, σ₂",
+   "aliases": [
+    "σ"
+   ],
+   "name": "stretches",
+   "meaning": "How much a table stretches space in its strongest and its weakest direction: the ellipse's two half-axes (singular values).",
+   "token": "opt",
+   "videos": [
+    "optim.muon"
+   ],
+   "expert": "sigma1, sigma2: the ellipse's semi-axes."
+  },
+  "newton_schulz": {
+   "symbol": "X ← aX + (bA + cA²)X",
+   "name": "Newton–Schulz step",
+   "plural": "Newton–Schulz steps",
+   "meaning": "A few multiplications of tables that even out the stretches without turning the directions. One step can move a stretch further from 1; after the five steps every stretch sits in a band around 1.",
+   "token": "opt",
+   "videos": [
+    "optim.muon"
+   ],
+   "say": "Newton Schultz step",
+   "expert": "X <- a X + (b A + c A^2) X, A = X X^T: each singular value goes through p(s) = a s + b s^3 + c s^5, which is not tuned to converge to 1 but maps a band around 1 into itself."
+  },
+  "iterate": {
+   "symbol": "Xₖ",
+   "aliases": [
+    "X₀",
+    "X₁",
+    "X₅"
+   ],
+   "name": "reshaped table",
+   "meaning": "The look-ahead table after a number of Newton–Schulz steps.",
+   "token": "opt",
+   "videos": [
+    "optim.muon"
+   ],
+   "expert": "X_k, the k-th Newton-Schulz iterate."
+  },
+  "ns_coefficients": {
+   "symbol": "(a, b, c)",
+   "name": "Newton–Schulz coefficients",
+   "meaning": "The three fixed numbers of each Newton–Schulz step: 3.4445, −4.775 and 2.0315.",
+   "token": "opt",
+   "videos": [
+    "optim.muon"
+   ],
+   "expert": "(a, b, c) = (3.4445, -4.7750, 2.0315)."
+  },
+  "quintic": {
+   "symbol": "p(σ)",
+   "name": "stretch rule",
+   "meaning": "What one Newton–Schulz step does to each stretch: a fixed polynomial of degree five (the quintic).",
+   "token": "opt",
+   "videos": [
+    "optim.muon"
+   ],
+   "expert": "p(sigma) = a sigma + b sigma^3 + c sigma^5."
+  },
+  "band": {
+   "symbol": null,
+   "name": "target band",
+   "meaning": "Where the stretches end up after the Newton–Schulz steps: between about 0.68 and 1.20, not exactly 1.",
+   "token": "opt",
+   "videos": [
+    "optim.muon"
+   ],
+   "expert": "The interval the quintic maps into itself; singular values settle there, not at 1."
+  },
+  "orthogonalized": {
+   "symbol": "O",
+   "name": "evened-out update",
+   "meaning": "The table after the Newton–Schulz steps: it stretches every direction by about the same amount (approximately orthogonal, never exactly).",
+   "token": "opt",
+   "videos": [
+    "optim.muon"
+   ],
+   "expert": "O, the approximately orthogonal update."
+  },
+  "polar_factor": {
+   "symbol": "UVᵀ",
+   "name": "exactly even table",
+   "meaning": "The exactly orthogonal table that stretches every direction by exactly 1, drawn only for comparison.",
+   "token": "opt",
+   "videos": [
+    "optim.muon"
+   ],
+   "expert": "U V^T, the exact orthogonal polar factor."
+  },
+  "shape_scale": {
+   "symbol": "0.2 √max(rows, cols)",
+   "name": "shape scale",
+   "meaning": "A factor set by the table's larger side, 0.2 times its square root: about 0.2828 for a 2 by 2 table.",
+   "token": "opt",
+   "videos": [
+    "optim.muon"
+   ],
+   "expert": "Match-RMS shape scale 0.2 * sqrt(max(rows, cols)) = 0.28284273 in binary32 for 2 x 2 matrices (OPT-STATE-001)."
+  },
+  "loss_curve": {
+   "symbol": null,
+   "name": "loss over steps",
+   "meaning": "The loss after every training step: lower is better on this tiny problem.",
+   "token": "loss",
+   "videos": [
+    "optim.race"
+   ],
+   "expert": "L after each of the 30 steps."
+  },
+  "input_feature": {
+   "symbol": "x_k",
+   "aliases": [],
+   "name": "input feature",
+   "plural": "input features",
+   "token": "act",
+   "meaning": "One number that describes the example, such as the film's rating or how tired I am. It is an input, not a neuron.",
+   "expert": "One column of the input matrix x; features are inputs, not learned units.",
+   "videos": [
+    "inference",
+    "training"
+   ]
+  },
+  "linear_unit": {
+   "symbol": null,
+   "aliases": [],
+   "name": "linear unit",
+   "plural": "linear units",
+   "token": "w",
+   "meaning": "A neuron that only weighs its inputs and adds them up (and maybe adds a bias), with no curve after it.",
+   "expert": "An affine unit with no activation: the input projection's and the output projection's units.",
+   "videos": [
+    "inference"
+   ]
+  },
+  "gated_hidden_neuron": {
+   "symbol": null,
+   "aliases": [
+    "SwiGLU channel"
+   ],
+   "name": "gated hidden neuron",
+   "plural": "gated hidden neurons",
+   "token": "gate",
+   "meaning": "A hidden neuron with two rows of incoming weights, an up row and a gate row; it gives one number: its up value times its gate multiplier.",
+   "expert": "One SwiGLU channel: up_j times SiLU(gate_j), from row j of W_up and W_gate; column j of W_down holds its outgoing weights.",
+   "videos": [
+    "inference",
+    "training"
+   ]
+  },
+  "film_rating": {
+   "symbol": "x₀",
+   "aliases": [],
+   "name": "film rating",
+   "token": "act",
+   "meaning": "The film's rating out of 10, divided by 10 so it lies between 0 and 1 (for example from a film-rating website).",
+   "expert": "Input feature 0: rating / 10.",
+   "videos": [
+    "inference",
+    "training"
+   ]
+  },
+  "tiredness": {
+   "symbol": "x₁",
+   "aliases": [],
+   "name": "tiredness",
+   "token": "act",
+   "meaning": "How tired I am, from 0 (wide awake) to 1 (exhausted).",
+   "expert": "Input feature 1, in 0..1.",
+   "videos": [
+    "inference",
+    "training"
+   ]
+  },
+  "enjoyment_score": {
+   "symbol": "y₀",
+   "aliases": [],
+   "name": "enjoyment score",
+   "token": "loss",
+   "meaning": "How much I enjoy the film, on a 0 to 1 scale: the first score. An estimate, not a probability.",
+   "expert": "Output 0, a regression estimate under MSE (unbounded, uncalibrated).",
+   "videos": [
+    "inference",
+    "training"
+   ]
+  },
+  "sleepiness_score": {
+   "symbol": "y₁",
+   "aliases": [],
+   "name": "sleepiness score",
+   "token": "loss",
+   "meaning": "How sleepy I feel after the film, on a 0 to 1 scale: the second score. An estimate, not a probability.",
+   "expert": "Output 1, a regression estimate under MSE (unbounded, uncalibrated).",
+   "videos": [
+    "inference",
+    "training"
+   ]
+  },
+  "interaction": {
+   "symbol": null,
+   "aliases": [],
+   "name": "interaction",
+   "token": "gate",
+   "meaning": "When one input changes what another input does: tiredness makes me sleepy, unless the film is brilliant. A straight-line rule cannot capture it.",
+   "expert": "A non-additive dependence of the target on two features; not representable by a linear model.",
+   "videos": [
+    "inference",
+    "training"
+   ]
+  },
+  "residual_stream": {
+   "symbol": "h",
+   "aliases": [],
+   "name": "running values",
+   "short": "running values",
+   "token": "act",
+   "meaning": "The short list of numbers the network carries forward; each block adds a correction to it (the residual stream).",
+   "expert": "The residual stream h (width 2).",
+   "videos": [
+    "inference",
+    "training"
+   ]
+  }
+ }
+}

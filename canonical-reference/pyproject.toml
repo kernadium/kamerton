@@ -1,0 +1,16 @@
+[tool.pytest.ini_options]
+addopts = "--strict-config --strict-markers -ra"
+filterwarnings = ["error"]
+python_classes = ["Test*", "When*"]
+python_functions = ["test_*", "should_*"]
+testpaths = ["tests", "witnesses"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["A", "ANN", "ARG", "B", "C4", "C90", "E", "F", "I", "N", "PERF", "PGH004", "PIE", "PL", "PTH", "RUF", "SIM", "UP", "W"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10

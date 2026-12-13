@@ -1,0 +1,5 @@
+{
+  "schema": "kamerton.docs-level-parity-known/v1",
+  "about": "Shrink-only list of items (fact tokens, figures, labs, tables, disclosures, warnings) on which a page's guided and expert tracks are permitted to differ. A new difference fails the build, and an item that matches must be removed.",
+  "pages": {}
+}

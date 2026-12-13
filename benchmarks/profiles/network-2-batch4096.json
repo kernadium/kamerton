@@ -1,0 +1,17 @@
+{
+  "network_id": "network_2",
+  "fixture_source_scenario": "2a",
+  "model_configuration": {
+    "input_width": 32,
+    "model_width": 768,
+    "intermediate_width": 2048,
+    "block_count": 16,
+    "output_width": 1,
+    "output_bias": false,
+    "rms_epsilon": 9.999999974752427e-7
+  },
+  "workload_configuration": {
+    "batch_size": 4096,
+    "loss_identity": "mean_squared_error"
+  }
+}

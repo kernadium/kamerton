@@ -1,0 +1,51 @@
+{
+  "schema": "kamerton.docs-configurator-rules/v1",
+  "about": "Combinations of types the model calculator refuses or warns about. Each rule holds when every clause in 'when' holds. 'basis' says where the rule comes from: a decision file, or first principles with the argument in 'expert'. A combination the rules do not cover is allowed without comment.",
+  "rules": [
+    {
+      "id": "working-wider-than-master",
+      "verdict": "not_recommended",
+      "when": [{"task": "training"}, {"wider": ["working", "master"]}],
+      "title": "Working weights wider than the master weights",
+      "guided": "The working copy is made from the master weights, so it cannot hold more detail than they do. The extra bits stay empty and only cost memory.",
+      "expert": "The working weights are produced by rounding the master weights to the working type. Rounding a value to a wider type is exact, so the working copy carries exactly the master's information in more bytes: no accuracy is gained, and the memory and bandwidth of the wider copy are spent for nothing.",
+      "basis": "First principles: a value rounded to a wider type is unchanged."
+    },
+    {
+      "id": "integer-master-weights",
+      "verdict": "not_possible",
+      "when": [{"task": "training"}, {"family": ["master", ["integer", "quantized"]]}],
+      "title": "Master weights in an integer or few-level type",
+      "guided": "Training changes each weight by a tiny amount at every step. A type with only a few possible values cannot store such a tiny change: the weight rounds back to where it was, so the network never learns.",
+      "expert": "An update is applied as w + Δw and rounded to the master type, to nearest with ties to even. For an integer, ternary or 1-bit grid the spacing near any weight is one step of the grid (times its scale), and an optimizer step |Δw| ≈ η is far below half that spacing, so the rounded result equals w and training stalls. Methods that train such weights keep a separate higher-precision copy, which is then the real master.",
+      "basis": "NUMERICS-001 (round to nearest, ties to even, at every store) and first principles."
+    },
+    {
+      "id": "narrow-float-master-weights",
+      "verdict": "not_recommended",
+      "when": [{"task": "training"}, {"family": ["master", ["float"]]}, {"narrower_than": ["master", 32]}],
+      "title": "Master weights narrower than FP32",
+      "guided": "Small updates get lost when the master weights have few digits. That is why the project keeps its master weights in FP32 while it computes in BF16.",
+      "expert": "With a p-bit significand, an update smaller than half a unit in the last place of w, 2^(e - p), is rounded away. For BF16 (p = 8) near |w| = 1 that is 2^-8, larger than a typical learning rate times a normalized step, so many updates vanish. NUMERICS-001 keeps master weights in FP32 for this reason.",
+      "basis": "NUMERICS-001 (FP32 master weights) and first principles."
+    },
+    {
+      "id": "integer-working-weights-in-training",
+      "verdict": "unusual",
+      "when": [{"task": "training"}, {"family": ["working", ["integer", "quantized"]]}],
+      "title": "Training through integer or few-level working weights",
+      "guided": "The network's maths needs a slope for every weight to learn. Weights that jump between a few fixed values have no useful slope, so training through them needs a special trick that this network does not use.",
+      "expert": "Rounding to an integer or few-level grid has a zero derivative almost everywhere, so back-propagation through quantized working weights needs a straight-through or similar estimator. GRAPH-001 defines no such estimator; the memory figures are an estimate of storage only.",
+      "basis": "GRAPH-001 (the graph defines no quantization estimator) and first principles."
+    },
+    {
+      "id": "narrow-optimizer-state",
+      "verdict": "unusual",
+      "when": [{"task": "training"}, {"narrower_than": ["optimizer_state", 8]}],
+      "title": "Optimizer state narrower than 8 bits",
+      "guided": "The optimizer's memory keeps running averages that change slowly. The project's smallest version uses 8 bits with extra scale numbers; fewer bits than that are not covered by its rules, so how well it would work is unknown.",
+      "expert": "OPT-STATE-001's narrowest state is the blockwise 8-bit codec with a 256-value dynamic codebook and one FP32 scale per block. Moments stored in fewer than 8 bits fall outside the decision; their effect on convergence is not established here, so the figure is a storage estimate only.",
+      "basis": "OPT-STATE-001 (the 8-bit codec is the narrowest defined state)."
+    }
+  ]
+}

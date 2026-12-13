@@ -1,0 +1,112 @@
+/* Neural-networks figures: one grammar, colours only from tokens (--viz-1..6 from the shell). */
+.nnf {
+  --nnf-act: var(--viz-1, oklch(68% 0.13 250));     /* residual stream and activations */
+  --nnf-w: var(--viz-2, oklch(70% 0.14 300));       /* weights */
+  --nnf-mix: var(--viz-3, oklch(72% 0.13 190));     /* gated (SwiGLU) activations */
+  --nnf-grad: var(--viz-4, oklch(72% 0.15 40));     /* gradients */
+  --nnf-opt: var(--viz-5, oklch(74% 0.14 140));     /* optimizer state and updates */
+  --nnf-loss: var(--viz-6, oklch(70% 0.16 0));      /* loss and target */
+  --nnf-muted: color-mix(in oklch, currentColor 64%, transparent);
+  --nnf-line: color-mix(in oklch, currentColor 22%, transparent);
+  --nnf-hair: color-mix(in oklch, currentColor 12%, transparent);
+  position: relative;
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+.nnf svg.nnf-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.nnf svg.nnf-svg-narrow { max-width: 540px; margin-inline: auto; }
+.nnf .nnf-role-act { --role: var(--nnf-act); }
+.nnf .nnf-role-w { --role: var(--nnf-w); }
+.nnf .nnf-role-mix { --role: var(--nnf-mix); }
+.nnf .nnf-role-grad { --role: var(--nnf-grad); }
+.nnf .nnf-role-opt { --role: var(--nnf-opt); }
+.nnf .nnf-role-loss { --role: var(--nnf-loss); }
+.nnf .nnf-stop-top { stop-color: var(--role); stop-opacity: 0.26; }
+.nnf .nnf-stop-bottom { stop-color: var(--role); stop-opacity: 0.08; }
+
+.nnf .nnf-node { cursor: default; outline: none; transition: opacity 200ms ease-out; }
+.nnf .nnf-body { stroke: color-mix(in oklch, var(--role) 45%, transparent); stroke-width: 1;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.10)) drop-shadow(0 6px 14px rgb(0 0 0 / 0.12));
+  transition: stroke 200ms ease-out, stroke-width 200ms ease-out; }
+.nnf .nnf-ring { fill: none; stroke: var(--role); stroke-width: 2; opacity: 0; transition: opacity 200ms ease-out; }
+.nnf .nnf-node:focus-visible .nnf-ring { opacity: 1; }
+.nnf .nnf-dot { fill: var(--role); }
+.nnf .nnf-swatch { fill: var(--role); }
+.nnf .nnf-title { font-size: 14px; font-weight: 600; fill: currentColor; letter-spacing: -0.01em; }
+.nnf .nnf-value { font-size: 13px; fill: currentColor; font-family: var(--font-mono, ui-monospace, "JetBrains Mono", monospace); }
+.nnf .nnf-value-2 { fill: var(--nnf-muted); }
+.nnf .nnf-sub { font-size: 12px; fill: var(--nnf-muted); }
+.nnf .nnf-node.is-active .nnf-body { stroke: var(--role); stroke-width: 1.75; }
+.nnf .nnf-node.is-dim { opacity: 0.38; }
+.nnf[data-focus] .nnf-node:not(.is-focus) { opacity: 0.25; }
+
+.nnf .nnf-path { fill: none; stroke: var(--nnf-line); stroke-width: 1.5; transition: stroke 200ms ease-out, opacity 200ms ease-out; }
+.nnf .nnf-dashed { stroke-dasharray: 5 5; }
+.nnf .nnf-head { fill: var(--nnf-line); transition: fill 200ms ease-out; }
+.nnf .nnf-edge.is-active .nnf-path { stroke: var(--role); stroke-width: 2; }
+.nnf .nnf-edge.is-active .nnf-head { fill: var(--role); }
+.nnf .nnf-edge-label { font-size: 12px; fill: var(--nnf-muted); }
+.nnf .nnf-edge.is-active .nnf-edge-label { fill: currentColor; }
+.nnf .nnf-particle { fill: var(--role); }
+@media (prefers-reduced-motion: no-preference) {
+  .nnf .nnf-edge.is-active .nnf-path { animation: nnf-draw 600ms ease-out; stroke-dasharray: 1000; }
+  .nnf .nnf-edge.is-active .nnf-dashed { animation: none; stroke-dasharray: 5 5; }
+}
+@keyframes nnf-draw { from { stroke-dashoffset: 1000; } to { stroke-dashoffset: 0; } }
+
+.nnf .nnf-caption-text { font-size: 12px; fill: var(--nnf-muted); }
+.nnf .nnf-big { font-size: 34px; font-weight: 650; letter-spacing: -0.03em; fill: currentColor; }
+
+/* Controls */
+.nnf .nnf-toolbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 0 0 12px; font-size: 14px; }
+.nnf .nnf-seg { display: inline-flex; border: 1px solid var(--nnf-hair); border-radius: 10px; padding: 2px; gap: 2px; }
+.nnf .nnf-seg button { font: inherit; font-size: 13px; color: inherit; background: none; border: 0; border-radius: 8px; padding: 4px 10px; cursor: pointer; transition: background 150ms ease-out; }
+.nnf .nnf-seg button[aria-pressed="true"] { background: color-mix(in oklch, currentColor 12%, transparent); font-weight: 600; }
+.nnf .nnf-seg-label { color: var(--nnf-muted); font-size: 13px; }
+.nnf .nnf-stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.nnf .nnf-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--nnf-hair); background: color-mix(in oklch, currentColor 4%, transparent); color: inherit; cursor: pointer; transition: background 150ms ease-out, transform 150ms ease-out; }
+.nnf .nnf-btn:hover { background: color-mix(in oklch, currentColor 10%, transparent); }
+.nnf .nnf-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.nnf .nnf-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nnf .nnf-play svg { fill: currentColor; stroke: none; }
+.nnf .nnf-dots { display: inline-flex; gap: 6px; margin-inline: 6px; }
+.nnf .nnf-stepdot { width: 22px; height: 6px; border-radius: 3px; border: 0; padding: 0; background: var(--nnf-hair); cursor: pointer; transition: background 200ms ease-out, width 200ms ease-out; }
+.nnf .nnf-stepdot.is-done { background: color-mix(in oklch, currentColor 30%, transparent); }
+.nnf .nnf-stepdot.is-current { width: 34px; background: var(--accent, var(--nnf-act)); }
+.nnf .nnf-step-label { font-size: 14px; font-weight: 600; }
+.nnf button:focus-visible, .nnf input:focus-visible { outline: 2px solid var(--focus-ring, var(--nnf-act)); outline-offset: 2px; }
+
+.nnf .nnf-detail { margin-top: 12px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--nnf-hair); background: color-mix(in oklch, currentColor 3%, transparent); font-size: 15px; line-height: 1.6; min-height: 5.2em; }
+.nnf .nnf-detail strong { font-weight: 600; }
+.nnf .nnf-detail code, .nnf .nnf-mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.92em; }
+.nnf .nnf-tip { position: absolute; z-index: 5; max-width: 260px; padding: 8px 10px; border-radius: 10px; font-size: 13px; line-height: 1.45; white-space: pre-line;
+  background: var(--surface-raised, Canvas); color: inherit; border: 1px solid var(--nnf-hair);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); pointer-events: none; font-family: var(--font-mono, ui-monospace, monospace); }
+.nnf .nnf-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--nnf-muted); }
+.nnf .nnf-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.nnf .nnf-legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--role); display: inline-block; }
+
+/* AdamW explorer */
+.nnf .nnf-sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 20px; margin-bottom: 12px; }
+.nnf .nnf-slider { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 13px; align-items: center; }
+.nnf .nnf-slider output { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; }
+.nnf .nnf-slider input { grid-column: 1 / -1; width: 100%; accent-color: var(--role, var(--nnf-act)); }
+.nnf .nnf-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.nnf .nnf-chip { font: inherit; font-size: 13px; color: inherit; border: 1px solid var(--nnf-hair); background: color-mix(in oklch, currentColor 4%, transparent); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.nnf .nnf-chip[aria-pressed="true"] { border-color: var(--nnf-opt); background: color-mix(in oklch, var(--nnf-opt) 16%, transparent); }
+.nnf .nnf-readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 12px; }
+.nnf .nnf-stat { border: 1px solid var(--nnf-hair); border-radius: 10px; padding: 8px 10px; }
+.nnf .nnf-stat span { display: block; font-size: 12px; color: var(--nnf-muted); }
+.nnf .nnf-stat b { font-family: var(--font-mono, ui-monospace, monospace); font-size: 15px; font-weight: 600; }
+.nnf .nnf-axis text { font-size: 12px; fill: var(--nnf-muted); }
+.nnf .nnf-axis line, .nnf .nnf-axis path { stroke: var(--nnf-hair); }
+.nnf .nnf-curve { fill: none; stroke-width: 2; stroke: var(--role); }
+.nnf .nnf-marker { fill: var(--role); stroke: var(--surface, Canvas); stroke-width: 2; }
+@container (max-width: 560px) {
+  .nnf .nnf-title { font-size: 15px; }
+  .nnf .nnf-detail { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nnf * { transition: none !important; animation: none !important; }
+}

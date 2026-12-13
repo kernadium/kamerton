@@ -1,0 +1,11 @@
+# python_iree compiler and runtime pins; other host tools use quality.lock.txt.
+# Compiler/runtime 3.14.0 cp312-abi3 archive identities, as published at
+# https://pypi.org/pypi/iree-base-compiler/3.14.0/json
+# and https://pypi.org/pypi/iree-base-runtime/3.14.0/json.
+# The CPython 3.14 bootstrap verifies each archive's bytes against its hash below.
+iree-base-compiler @ https://files.pythonhosted.org/packages/1c/6d/75d5b65e18c3108bfe4812234de603dd55a961a081f4a22b4178628ac7aa/iree_base_compiler-3.14.0-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl \
+    --hash=sha256:df19f8598fd90bdbdd5b5bc2aebb96a9b9059cbf2fb740c874eff4baea7c0955
+iree-base-runtime @ https://files.pythonhosted.org/packages/fe/c6/19bdeb7d037d20ac4a12a40ba23fd5df9c1916c9fe88cf90573383850196/iree_base_runtime-3.14.0-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl \
+    --hash=sha256:cfbddc3a53346517327cd0d629842fbfb393f64b4b8743f03a59ec3e95012a52
+ml-dtypes==0.7.0 \
+    --hash=sha256:d0e87fdd2d380fa32f45e117687070b0e312b9f9a431bb0555edcd3a7821cb1d

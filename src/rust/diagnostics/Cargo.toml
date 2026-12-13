@@ -1,0 +1,22 @@
+[package]
+name = "kamerton-diagnostics"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+rust-version.workspace = true
+
+[features]
+test-support = []
+
+[dependencies]
+kamerton-configuration = { path = "../configuration" }
+kamerton-cryptography = { path = "../cryptography" }
+
+[dev-dependencies]
+rstest.workspace = true
+kamerton-configuration = { path = "../configuration", features = ["test-support"] }
+kamerton-contracts = { path = "../contracts" }
+kamerton-runner-support = { path = "../runner_support" }
+
+[lints]
+workspace = true

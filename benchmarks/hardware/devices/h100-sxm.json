@@ -1,0 +1,109 @@
+{
+  "architecture": {
+    "family": null,
+    "target": null
+  },
+  "id": "h100-sxm",
+  "instructions": {
+    "bf16": {
+      "matrix": {
+        "status": "unknown"
+      }
+    },
+    "fp8_e4m3fn": {
+      "matrix": {
+        "status": "unknown"
+      }
+    },
+    "fp8_e5m2": {
+      "matrix": {
+        "status": "unknown"
+      }
+    }
+  },
+  "kind": "gpu",
+  "measurements": {},
+  "memory": {
+    "advertised_bytes": {
+      "kind": "published",
+      "source": "S1",
+      "value": 85899345920
+    },
+    "bandwidth_bytes_per_second": {
+      "measured": [],
+      "published": {
+        "kind": "published",
+        "source": "S1",
+        "value": 3350000000000
+      }
+    },
+    "note": "HBM3, SXM5 board",
+    "technology": "HBM3",
+    "topology": "discrete_vram",
+    "usable_bytes": {
+      "basis": "as_sold",
+      "kind": "published",
+      "source": "S1",
+      "value": 85899345920
+    }
+  },
+  "name": "NVIDIA H100 SXM5 80 GB",
+  "peaks_mops_per_second": {
+    "bf16": {
+      "matrix": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "boost",
+          "measured": [],
+          "published": {
+            "formula": "1979000000 MOPS published with 2:4 structured sparsity divided by 2",
+            "kind": "derived",
+            "sources": [
+              "S1"
+            ],
+            "value": 989500000
+          },
+          "sparsity": "dense"
+        },
+        {
+          "accumulate": "fp32",
+          "clock_basis": "boost",
+          "measured": [],
+          "published": {
+            "kind": "published",
+            "source": "S1",
+            "value": 1979000000
+          },
+          "sparsity": "structured_2_4"
+        }
+      ]
+    },
+    "fp32": {
+      "vector": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "boost",
+          "measured": [],
+          "published": {
+            "kind": "published",
+            "source": "S1",
+            "value": 67000000
+          },
+          "sparsity": "dense"
+        }
+      ]
+    }
+  },
+  "schema": "kamerton.hardware-device/v1",
+  "short": "H100",
+  "sources": {
+    "S1": {
+      "location": "H100 SXM specifications: 80 GB GPU memory, 3.35 TB/s bandwidth, BF16 Tensor Core 1,979 TFLOPS with sparsity, FP32 67 TFLOPS",
+      "retrieved": "2026-11-04",
+      "title": "NVIDIA H100 product page, H100 SXM specifications",
+      "url": "https://www.nvidia.com/en-us/data-center/h100/"
+    }
+  },
+  "tag": "Data-centre card",
+  "vendor": "NVIDIA"
+}

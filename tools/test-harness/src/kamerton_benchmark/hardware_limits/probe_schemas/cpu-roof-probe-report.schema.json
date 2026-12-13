@@ -1,0 +1,1036 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kamerton:hardware-limits:cpu:report:1.0",
+  "title": "Standalone diagnostic CPU full-output verified hardware limits",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "policy_id",
+    "evidence_kind",
+    "session_id",
+    "execution_binding",
+    "measurement_binding",
+    "machine_state",
+    "fitness",
+    "compute",
+    "memory_bandwidth"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "2.0"
+    },
+    "policy_id": {
+      "const": "diagnostic_cpu_roofs_v1"
+    },
+    "evidence_kind": {
+      "const": "executed_probe"
+    },
+    "session_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "execution_binding": {
+      "$ref": "#/$defs/executionBinding"
+    },
+    "measurement_binding": {
+      "$ref": "#/$defs/measurementBinding"
+    },
+    "machine_state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "before",
+        "after"
+      ],
+      "properties": {
+        "before": {
+          "$ref": "#/$defs/machineState"
+        },
+        "after": {
+          "$ref": "#/$defs/machineState"
+        }
+      }
+    },
+    "fitness": {
+      "$ref": "#/$defs/fitness"
+    },
+    "compute": {
+      "$ref": "#/$defs/computeProbe"
+    },
+    "memory_bandwidth": {
+      "$ref": "#/$defs/bandwidthProbe"
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "decimalInteger": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "positiveDecimalInteger": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "identityText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8192
+    },
+    "repositoryRelativePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "cpuList": {
+      "type": "string",
+      "pattern": "^[0-9]+(?:-[0-9]+)?(?:,[0-9]+(?:-[0-9]+)?)*$"
+    },
+    "fileIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "loaded_absolute_path",
+        "evidence_repository_relative_path",
+        "sha256",
+        "byte_count"
+      ],
+      "properties": {
+        "loaded_absolute_path": {
+          "type": "string",
+          "pattern": "^/",
+          "minLength": 2
+        },
+        "evidence_repository_relative_path": {
+          "$ref": "#/$defs/repositoryRelativePath"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "byte_count": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        }
+      }
+    },
+    "executable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "executed_repository_relative_path",
+        "evidence_repository_relative_path",
+        "sha256",
+        "byte_count"
+      ],
+      "properties": {
+        "executed_repository_relative_path": {
+          "$ref": "#/$defs/repositoryRelativePath"
+        },
+        "evidence_repository_relative_path": {
+          "$ref": "#/$defs/repositoryRelativePath"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "byte_count": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        }
+      }
+    },
+    "platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operating_system",
+        "kernel_release",
+        "machine",
+        "libc_version",
+        "byte_order"
+      ],
+      "properties": {
+        "operating_system": {
+          "const": "Linux"
+        },
+        "kernel_release": {
+          "$ref": "#/$defs/identityText"
+        },
+        "machine": {
+          "$ref": "#/$defs/identityText"
+        },
+        "libc_version": {
+          "$ref": "#/$defs/identityText"
+        },
+        "byte_order": {
+          "enum": [
+            "little",
+            "big"
+          ]
+        }
+      }
+    },
+    "cpu": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vendor_id",
+        "model_name",
+        "architecture",
+        "online_cpu_list",
+        "allowed_cpu_list",
+        "selected_cpu_list",
+        "selected_topology",
+        "online_logical_cpu_count",
+        "selected_logical_cpu_count",
+        "selected_physical_core_count",
+        "selected_socket_count",
+        "numa_node_list",
+        "numa_node_count",
+        "aggregate_last_level_cache_bytes",
+        "isa_flags",
+        "isa_flags_sha256"
+      ],
+      "properties": {
+        "vendor_id": {
+          "$ref": "#/$defs/identityText"
+        },
+        "model_name": {
+          "$ref": "#/$defs/identityText"
+        },
+        "architecture": {
+          "$ref": "#/$defs/identityText"
+        },
+        "online_cpu_list": {
+          "$ref": "#/$defs/cpuList"
+        },
+        "allowed_cpu_list": {
+          "$ref": "#/$defs/cpuList"
+        },
+        "selected_cpu_list": {
+          "$ref": "#/$defs/cpuList"
+        },
+        "selected_topology": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4096,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "cpu",
+              "core_id",
+              "package_id",
+              "numa_node_id"
+            ],
+            "properties": {
+              "cpu": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "core_id": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "package_id": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "numa_node_id": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "online_logical_cpu_count": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "selected_logical_cpu_count": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "selected_physical_core_count": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "selected_socket_count": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "numa_node_list": {
+          "$ref": "#/$defs/cpuList"
+        },
+        "numa_node_count": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "aggregate_last_level_cache_bytes": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "isa_flags": {
+          "$ref": "#/$defs/identityText"
+        },
+        "isa_flags_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_version",
+        "build_type",
+        "compiler_id",
+        "compiler_version",
+        "cxx_standard",
+        "openmp_spec_date"
+      ],
+      "properties": {
+        "project_version": {
+          "const": "1.1.0"
+        },
+        "build_type": {
+          "enum": [
+            "Release",
+            "RelWithDebInfo",
+            "Debug"
+          ]
+        },
+        "compiler_id": {
+          "$ref": "#/$defs/identityText"
+        },
+        "compiler_version": {
+          "$ref": "#/$defs/identityText"
+        },
+        "cxx_standard": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "openmp_spec_date": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "blas_implementation",
+        "blas_config",
+        "blas_core_name",
+        "blas_parallel_kind",
+        "blas_thread_count",
+        "blas_library",
+        "openmp_library",
+        "openmp_proc_bind"
+      ],
+      "properties": {
+        "blas_implementation": {
+          "const": "OpenBLAS"
+        },
+        "blas_config": {
+          "$ref": "#/$defs/identityText"
+        },
+        "blas_core_name": {
+          "$ref": "#/$defs/identityText"
+        },
+        "blas_parallel_kind": {
+          "const": "openmp"
+        },
+        "blas_thread_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "blas_library": {
+          "$ref": "#/$defs/fileIdentity"
+        },
+        "openmp_library": {
+          "$ref": "#/$defs/fileIdentity"
+        },
+        "openmp_proc_bind": {
+          "const": "true"
+        }
+      }
+    },
+    "executionBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "sha256",
+        "executable",
+        "platform",
+        "cpu",
+        "build",
+        "runtime",
+        "source"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "sha256-nul-delimited-v1"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "executable": {
+          "$ref": "#/$defs/executable"
+        },
+        "platform": {
+          "$ref": "#/$defs/platform"
+        },
+        "cpu": {
+          "$ref": "#/$defs/cpu"
+        },
+        "build": {
+          "$ref": "#/$defs/build"
+        },
+        "runtime": {
+          "$ref": "#/$defs/runtime"
+        },
+        "source": {
+          "$ref": "source-fields.schema.json"
+        }
+      }
+    },
+    "measurementBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "sha256"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "sha256-nul-delimited-v1"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "frequencyState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cpu",
+        "governor",
+        "energy_performance_preference",
+        "scaling_min_frequency_khz",
+        "scaling_max_frequency_khz",
+        "scaling_current_frequency_khz"
+      ],
+      "properties": {
+        "cpu": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "governor": {
+          "$ref": "#/$defs/identityText"
+        },
+        "energy_performance_preference": {
+          "$ref": "#/$defs/identityText"
+        },
+        "scaling_min_frequency_khz": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "scaling_max_frequency_khz": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "scaling_current_frequency_khz": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        }
+      }
+    },
+    "machineState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "process_affinity_cpu_list",
+        "load_average_1m",
+        "frequencies"
+      ],
+      "properties": {
+        "process_affinity_cpu_list": {
+          "$ref": "#/$defs/cpuList"
+        },
+        "load_average_1m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "frequencies": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4096,
+          "items": {
+            "$ref": "#/$defs/frequencyState"
+          }
+        }
+      }
+    },
+    "fitnessSample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sample_index",
+        "elapsed_nanoseconds",
+        "load_average_1m",
+        "cpu_temperature_millicelsius",
+        "memory_total_kibibytes",
+        "memory_available_kibibytes",
+        "swap_total_kibibytes",
+        "swap_free_kibibytes",
+        "cpu_stat_counters",
+        "swap_pages_in",
+        "swap_pages_out"
+      ],
+      "properties": {
+        "sample_index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "elapsed_nanoseconds": {
+          "$ref": "#/$defs/decimalInteger"
+        },
+        "load_average_1m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cpu_temperature_millicelsius": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "memory_total_kibibytes": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "memory_available_kibibytes": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "swap_total_kibibytes": {
+          "$ref": "#/$defs/decimalInteger"
+        },
+        "swap_free_kibibytes": {
+          "$ref": "#/$defs/decimalInteger"
+        },
+        "cpu_stat_counters": {
+          "type": "array",
+          "minItems": 8,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/decimalInteger"
+          }
+        },
+        "swap_pages_in": {
+          "$ref": "#/$defs/decimalInteger"
+        },
+        "swap_pages_out": {
+          "$ref": "#/$defs/decimalInteger"
+        }
+      }
+    },
+    "fitness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy_id",
+        "scope",
+        "thresholds",
+        "preflight",
+        "postflight"
+      ],
+      "properties": {
+        "policy_id": {
+          "const": "cpu-sustained-quiet-v3"
+        },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cpu_usage_source",
+            "cpu_usage_visibility",
+            "load_source",
+            "load_visibility",
+            "memory_source",
+            "swap_paging_source",
+            "swap_paging_visibility",
+            "temperature_source_absolute_path",
+            "process_visibility",
+            "pid_namespace_identity",
+            "publication_scope"
+          ],
+          "properties": {
+            "cpu_usage_source": {
+              "const": "/proc/stat"
+            },
+            "cpu_usage_visibility": {
+              "const": "linux_proc_stat_aggregate_cpu_first_eight_counters_whole_host"
+            },
+            "load_source": {
+              "const": "/proc/loadavg"
+            },
+            "load_visibility": {
+              "const": "linux_proc_loadavg_as_exposed_in_current_container_host_relationship_unverified"
+            },
+            "memory_source": {
+              "const": "/proc/meminfo"
+            },
+            "swap_paging_source": {
+              "const": "/proc/vmstat"
+            },
+            "swap_paging_visibility": {
+              "const": "linux_proc_vmstat_pswpin_pswpout_whole_host"
+            },
+            "temperature_source_absolute_path": {
+              "type": "string",
+              "pattern": "^/",
+              "minLength": 2
+            },
+            "process_visibility": {
+              "const": "current_linux_pid_namespace_only"
+            },
+            "pid_namespace_identity": {
+              "type": "string",
+              "pattern": "^pid:\\[[0-9]+\\]$"
+            },
+            "publication_scope": {
+              "const": "diagnostic_only_host_competitor_absence_unassessable"
+            }
+          }
+        },
+        "thresholds": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "preflight_sample_count",
+            "preflight_interval_nanoseconds",
+            "maximum_cpu_busy_percent",
+            "maximum_cpu_temperature_millicelsius",
+            "maximum_cpu_temperature_drift_millicelsius",
+            "minimum_available_memory_ratio_numerator",
+            "minimum_available_memory_ratio_denominator",
+            "require_no_swap_paging"
+          ],
+          "properties": {
+            "preflight_sample_count": {
+              "const": 4
+            },
+            "preflight_interval_nanoseconds": {
+              "const": "10000000000"
+            },
+            "maximum_cpu_busy_percent": {
+              "const": 5
+            },
+            "maximum_cpu_temperature_millicelsius": {
+              "const": "80000"
+            },
+            "maximum_cpu_temperature_drift_millicelsius": {
+              "const": "5000"
+            },
+            "minimum_available_memory_ratio_numerator": {
+              "const": "4"
+            },
+            "minimum_available_memory_ratio_denominator": {
+              "const": "5"
+            },
+            "require_no_swap_paging": {
+              "const": true
+            }
+          }
+        },
+        "preflight": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verdict",
+            "start_monotonic_nanoseconds",
+            "samples"
+          ],
+          "properties": {
+            "verdict": {
+              "const": "pass"
+            },
+            "start_monotonic_nanoseconds": {
+              "$ref": "#/$defs/positiveDecimalInteger"
+            },
+            "samples": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/fitnessSample"
+              }
+            }
+          }
+        },
+        "postflight": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sample",
+            "absolute_temperature_drift_millicelsius",
+            "limits_passed"
+          ],
+          "properties": {
+            "sample": {
+              "$ref": "#/$defs/fitnessSample"
+            },
+            "absolute_temperature_drift_millicelsius": {
+              "$ref": "#/$defs/decimalInteger"
+            },
+            "limits_passed": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "rawSamples": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "warmup_iterations",
+        "iterations_per_sample",
+        "sample_durations_nanoseconds",
+        "samples_per_second",
+        "median_per_second"
+      ],
+      "properties": {
+        "warmup_iterations": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "iterations_per_sample": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sample_durations_nanoseconds": {
+          "type": "array",
+          "minItems": 8,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/positiveDecimalInteger"
+          }
+        },
+        "samples_per_second": {
+          "type": "array",
+          "minItems": 8,
+          "maxItems": 64,
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "median_per_second": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "computeProbe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "probe_id",
+        "kind",
+        "execution_binding_sha256",
+        "measurement_binding_sha256",
+        "synchronization",
+        "datatype",
+        "matrix_order",
+        "transpose_left",
+        "transpose_right",
+        "alpha",
+        "beta",
+        "thread_count",
+        "dimensions",
+        "operations_per_iteration",
+        "correctness_witness",
+        "raw_samples",
+        "accumulation_datatype",
+        "output_datatype"
+      ],
+      "properties": {
+        "probe_id": {
+          "const": "cpu-openblas-gemm-v2"
+        },
+        "kind": {
+          "const": "synchronized_cblas_gemm"
+        },
+        "execution_binding_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "measurement_binding_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "synchronization": {
+          "const": "blocking_cpu_call_with_monotonic_raw_clock"
+        },
+        "datatype": {
+          "enum": [
+            "bf16",
+            "fp32"
+          ]
+        },
+        "matrix_order": {
+          "const": "row_major"
+        },
+        "transpose_left": {
+          "const": false
+        },
+        "transpose_right": {
+          "const": false
+        },
+        "alpha": {
+          "const": 1
+        },
+        "beta": {
+          "const": 0
+        },
+        "thread_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "dimensions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rows",
+            "columns",
+            "contraction"
+          ],
+          "properties": {
+            "rows": {
+              "$ref": "#/$defs/positiveDecimalInteger"
+            },
+            "columns": {
+              "$ref": "#/$defs/positiveDecimalInteger"
+            },
+            "contraction": {
+              "$ref": "#/$defs/positiveDecimalInteger"
+            }
+          }
+        },
+        "operations_per_iteration": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "correctness_witness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "poison_bit_pattern",
+            "output_element_index",
+            "expected_value",
+            "observed_values",
+            "expected_output_sha256",
+            "observed_output_sha256",
+            "validated_sample_count"
+          ],
+          "properties": {
+            "kind": {
+              "const": "poisoned_full_output_sha256"
+            },
+            "poison_bit_pattern": {
+              "const": "0x7fc00001"
+            },
+            "output_element_index": {
+              "const": "0"
+            },
+            "expected_value": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "observed_values": {
+              "type": "array",
+              "minItems": 8,
+              "maxItems": 64,
+              "items": {
+                "type": "number"
+              }
+            },
+            "expected_output_sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "observed_output_sha256": {
+              "type": "array",
+              "minItems": 8,
+              "maxItems": 64,
+              "items": {
+                "$ref": "#/$defs/sha256"
+              }
+            },
+            "validated_sample_count": {
+              "type": "integer",
+              "minimum": 8,
+              "maximum": 64
+            }
+          }
+        },
+        "raw_samples": {
+          "$ref": "#/$defs/rawSamples"
+        },
+        "accumulation_datatype": {
+          "const": "fp32"
+        },
+        "output_datatype": {
+          "const": "fp32"
+        }
+      }
+    },
+    "bandwidthProbe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "probe_id",
+        "kind",
+        "execution_binding_sha256",
+        "measurement_binding_sha256",
+        "synchronization",
+        "memory_scope",
+        "traffic_convention",
+        "thread_count",
+        "source_and_destination_disjoint",
+        "buffer_bytes",
+        "working_set_bytes",
+        "aggregate_last_level_cache_bytes",
+        "minimum_working_set_to_llc_ratio",
+        "read_bytes_per_iteration",
+        "written_bytes_per_iteration",
+        "transferred_bytes_per_iteration",
+        "correctness_witness",
+        "raw_samples"
+      ],
+      "properties": {
+        "probe_id": {
+          "const": "cpu-openmp-disjoint-copy-dram-v1"
+        },
+        "kind": {
+          "const": "synchronized_parallel_disjoint_copy"
+        },
+        "execution_binding_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "measurement_binding_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "synchronization": {
+          "const": "blocking_openmp_team_with_monotonic_raw_clock"
+        },
+        "memory_scope": {
+          "const": "dram_working_set_exceeds_aggregate_last_level_cache"
+        },
+        "traffic_convention": {
+          "const": "semantic_source_read_plus_destination_write"
+        },
+        "thread_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "source_and_destination_disjoint": {
+          "const": true
+        },
+        "buffer_bytes": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "working_set_bytes": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "aggregate_last_level_cache_bytes": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "minimum_working_set_to_llc_ratio": {
+          "const": "4"
+        },
+        "read_bytes_per_iteration": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "written_bytes_per_iteration": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "transferred_bytes_per_iteration": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "correctness_witness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "poison_offsets",
+            "poison_bytes",
+            "expected_boundary_bytes",
+            "observed_boundary_bytes",
+            "source_sha256",
+            "observed_destination_sha256",
+            "validated_sample_count"
+          ],
+          "properties": {
+            "kind": {
+              "const": "poisoned_destination_full_sha256"
+            },
+            "poison_offsets": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "$ref": "#/$defs/decimalInteger"
+              }
+            },
+            "poison_bytes": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              }
+            },
+            "expected_boundary_bytes": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              }
+            },
+            "observed_boundary_bytes": {
+              "type": "array",
+              "minItems": 8,
+              "maxItems": 64,
+              "items": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                }
+              }
+            },
+            "source_sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "observed_destination_sha256": {
+              "type": "array",
+              "minItems": 8,
+              "maxItems": 64,
+              "items": {
+                "$ref": "#/$defs/sha256"
+              }
+            },
+            "validated_sample_count": {
+              "type": "integer",
+              "minimum": 8,
+              "maximum": 64
+            }
+          }
+        },
+        "raw_samples": {
+          "$ref": "#/$defs/rawSamples"
+        }
+      }
+    }
+  }
+}

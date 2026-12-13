@@ -1,0 +1,1161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kamerton.hardware-device/v1",
+  "title": "Kamerton Hardware Device Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "architecture",
+    "id",
+    "instructions",
+    "kind",
+    "measurements",
+    "memory",
+    "name",
+    "peaks_mops_per_second",
+    "schema",
+    "short",
+    "sources",
+    "tag",
+    "vendor"
+  ],
+  "properties": {
+    "architecture": {
+      "$ref": "#/$defs/architecture"
+    },
+    "id": {
+      "$ref": "#/$defs/kebabId"
+    },
+    "instructions": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/typeId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/typeInstructions"
+      }
+    },
+    "kind": {
+      "enum": [
+        "apu",
+        "cpu",
+        "gpu"
+      ]
+    },
+    "measurements": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/refId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/measurementRecord"
+      }
+    },
+    "memory": {
+      "$ref": "#/$defs/memory"
+    },
+    "name": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "peaks_mops_per_second": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/typeId"
+      },
+      "properties": {
+        "fp16": {
+          "$ref": "#/$defs/fp16Peaks"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/typePeaks"
+      }
+    },
+    "schema": {
+      "const": "kamerton.hardware-device/v1"
+    },
+    "short": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "sources": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/refId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/sourceRecord"
+      }
+    },
+    "tag": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "vendor": {
+      "$ref": "#/$defs/nonEmptyString"
+    }
+  },
+  "$defs": {
+    "kebabId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "typeId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "refId": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$"
+    },
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "isoDate": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "httpsUrl": {
+      "type": "string",
+      "pattern": "^https://\\S+$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "safePositiveInt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "refIdArray": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/refId"
+      }
+    },
+    "memoryBasis": {
+      "enum": [
+        "as_sold",
+        "example_build",
+        "gpu_gtt_limit",
+        "os_visible_host",
+        "vram_after_ecc"
+      ]
+    },
+    "factPublished": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "source",
+        "value"
+      ],
+      "properties": {
+        "kind": {
+          "const": "published"
+        },
+        "note": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "source": {
+          "$ref": "#/$defs/refId"
+        },
+        "value": {
+          "$ref": "#/$defs/safePositiveInt"
+        }
+      }
+    },
+    "factMeasured": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "measurement",
+        "value"
+      ],
+      "properties": {
+        "kind": {
+          "const": "measured"
+        },
+        "measurement": {
+          "$ref": "#/$defs/refId"
+        },
+        "note": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "value": {
+          "$ref": "#/$defs/safePositiveInt"
+        }
+      }
+    },
+    "factDerived": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "formula",
+        "kind",
+        "value"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "sources"
+          ]
+        },
+        {
+          "required": [
+            "measurements"
+          ]
+        }
+      ],
+      "properties": {
+        "formula": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "kind": {
+          "const": "derived"
+        },
+        "measurements": {
+          "$ref": "#/$defs/refIdArray"
+        },
+        "note": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "sources": {
+          "$ref": "#/$defs/refIdArray"
+        },
+        "value": {
+          "$ref": "#/$defs/safePositiveInt"
+        }
+      }
+    },
+    "factExample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "note",
+        "value"
+      ],
+      "properties": {
+        "kind": {
+          "const": "example"
+        },
+        "note": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "value": {
+          "$ref": "#/$defs/safePositiveInt"
+        }
+      }
+    },
+    "factNotPublished": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "value"
+      ],
+      "properties": {
+        "kind": {
+          "const": "not_published"
+        },
+        "note": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "value": {
+          "type": "null"
+        }
+      }
+    },
+    "factNotApplicable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "value"
+      ],
+      "properties": {
+        "kind": {
+          "const": "not_applicable"
+        },
+        "note": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "value": {
+          "type": "null"
+        }
+      }
+    },
+    "factValue": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/factPublished"
+        },
+        {
+          "$ref": "#/$defs/factMeasured"
+        },
+        {
+          "$ref": "#/$defs/factDerived"
+        },
+        {
+          "$ref": "#/$defs/factExample"
+        },
+        {
+          "$ref": "#/$defs/factNotPublished"
+        },
+        {
+          "$ref": "#/$defs/factNotApplicable"
+        }
+      ]
+    },
+    "usableMemoryFact": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "basis",
+            "kind",
+            "source",
+            "value"
+          ],
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/memoryBasis"
+            },
+            "kind": {
+              "const": "published"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "source": {
+              "$ref": "#/$defs/refId"
+            },
+            "value": {
+              "$ref": "#/$defs/safePositiveInt"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "basis",
+            "kind",
+            "measurement",
+            "value"
+          ],
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/memoryBasis"
+            },
+            "kind": {
+              "const": "measured"
+            },
+            "measurement": {
+              "$ref": "#/$defs/refId"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "value": {
+              "$ref": "#/$defs/safePositiveInt"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "basis",
+            "formula",
+            "kind",
+            "value"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "sources"
+              ]
+            },
+            {
+              "required": [
+                "measurements"
+              ]
+            }
+          ],
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/memoryBasis"
+            },
+            "formula": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "kind": {
+              "const": "derived"
+            },
+            "measurements": {
+              "$ref": "#/$defs/refIdArray"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "sources": {
+              "$ref": "#/$defs/refIdArray"
+            },
+            "value": {
+              "$ref": "#/$defs/safePositiveInt"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "basis",
+            "kind",
+            "note",
+            "value"
+          ],
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/memoryBasis"
+            },
+            "kind": {
+              "const": "example"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "value": {
+              "$ref": "#/$defs/safePositiveInt"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "basis",
+            "kind",
+            "value"
+          ],
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/memoryBasis"
+            },
+            "kind": {
+              "const": "not_published"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "value": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "basis",
+            "kind",
+            "value"
+          ],
+          "properties": {
+            "basis": {
+              "$ref": "#/$defs/memoryBasis"
+            },
+            "kind": {
+              "const": "not_applicable"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "value": {
+              "type": "null"
+            }
+          }
+        }
+      ]
+    },
+    "publishedFactValue": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/factPublished"
+        },
+        {
+          "$ref": "#/$defs/factDerived"
+        },
+        {
+          "$ref": "#/$defs/factExample"
+        },
+        {
+          "$ref": "#/$defs/factNotPublished"
+        },
+        {
+          "$ref": "#/$defs/factNotApplicable"
+        }
+      ]
+    },
+    "dualMetric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "measured",
+        "published"
+      ],
+      "properties": {
+        "measured": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/factMeasured"
+          }
+        },
+        "published": {
+          "$ref": "#/$defs/publishedFactValue"
+        }
+      }
+    },
+    "peakEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accumulate",
+        "clock_basis",
+        "published",
+        "sparsity"
+      ],
+      "properties": {
+        "accumulate": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/typeId"
+            }
+          ]
+        },
+        "clock_basis": {
+          "enum": [
+            "base",
+            "boost",
+            "measured",
+            "sustained_tdp",
+            "unspecified"
+          ]
+        },
+        "measured": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/factMeasured"
+          }
+        },
+        "published": {
+          "$ref": "#/$defs/publishedFactValue"
+        },
+        "sparsity": {
+          "enum": [
+            "dense",
+            "structured_2_4",
+            "unspecified"
+          ]
+        }
+      }
+    },
+    "fp16Peaks": {
+      "$ref": "#/$defs/typePeaks",
+      "properties": {
+        "matrix": {
+          "items": {
+            "properties": {
+              "published": {
+                "if": {
+                  "properties": {
+                    "kind": {"const": "published"}
+                  }
+                },
+                "then": {
+                  "required": ["note"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "typePeaks": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "dot_product": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/peakEntry"
+          }
+        },
+        "matrix": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/peakEntry"
+          }
+        },
+        "vector": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/peakEntry"
+          }
+        }
+      }
+    },
+    "instructionEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accumulate",
+        "input_types",
+        "names",
+        "output"
+      ],
+      "properties": {
+        "accumulate": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/typeId"
+            }
+          ]
+        },
+        "input_types": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/typeId"
+          }
+        },
+        "isa_extension": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "names": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "note": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "output": {
+          "$ref": "#/$defs/typeId"
+        },
+        "tile": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/safePositiveInt"
+          }
+        },
+        "vector_width_bits": {
+          "$ref": "#/$defs/safePositiveInt"
+        }
+      }
+    },
+    "instructionClass": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "entries",
+            "status"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "source"
+              ]
+            },
+            {
+              "required": [
+                "measurement"
+              ]
+            }
+          ],
+          "properties": {
+            "entries": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/instructionEntry"
+              }
+            },
+            "measurement": {
+              "$ref": "#/$defs/refId"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "source": {
+              "$ref": "#/$defs/refId"
+            },
+            "status": {
+              "const": "native"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "source"
+              ]
+            },
+            {
+              "required": [
+                "measurement"
+              ]
+            }
+          ],
+          "properties": {
+            "entries": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/instructionEntry"
+              }
+            },
+            "measurement": {
+              "$ref": "#/$defs/refId"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "source": {
+              "$ref": "#/$defs/refId"
+            },
+            "status": {
+              "const": "emulated"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "source"
+              ]
+            },
+            {
+              "required": [
+                "measurement"
+              ]
+            }
+          ],
+          "properties": {
+            "measurement": {
+              "$ref": "#/$defs/refId"
+            },
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "source": {
+              "$ref": "#/$defs/refId"
+            },
+            "status": {
+              "const": "none"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "note": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "status": {
+              "const": "unknown"
+            }
+          }
+        }
+      ]
+    },
+    "typeInstructions": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "conversion": {
+          "$ref": "#/$defs/instructionClass"
+        },
+        "dot_product": {
+          "$ref": "#/$defs/instructionClass"
+        },
+        "matrix": {
+          "$ref": "#/$defs/instructionClass"
+        },
+        "vector": {
+          "$ref": "#/$defs/instructionClass"
+        }
+      }
+    },
+    "architecture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "family",
+        "target"
+      ],
+      "properties": {
+        "compute_units": {
+          "$ref": "#/$defs/factValue"
+        },
+        "family": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          ]
+        },
+        "isa": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          ]
+        },
+        "isa_extensions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "logical_cpus": {
+          "$ref": "#/$defs/factValue"
+        },
+        "pci_ids": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "device",
+            "measurement",
+            "vendor"
+          ],
+          "properties": {
+            "device": {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{4}$"
+            },
+            "measurement": {
+              "$ref": "#/$defs/refId"
+            },
+            "vendor": {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{4}$"
+            }
+          }
+        },
+        "physical_cores": {
+          "$ref": "#/$defs/factValue"
+        },
+        "target": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          ]
+        },
+        "target_scheme": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          ]
+        },
+        "wave_widths": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/safePositiveInt"
+          }
+        },
+        "wave_widths_source": {
+          "$ref": "#/$defs/refId"
+        }
+      }
+    },
+    "memory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "advertised_bytes",
+        "bandwidth_bytes_per_second",
+        "technology",
+        "topology",
+        "usable_bytes"
+      ],
+      "properties": {
+        "advertised_bytes": {
+          "$ref": "#/$defs/factValue"
+        },
+        "bandwidth_bytes_per_second": {
+          "$ref": "#/$defs/dualMetric"
+        },
+        "caches": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "l1_cache_bytes": {
+              "$ref": "#/$defs/factValue"
+            },
+            "l2_cache_bytes": {
+              "$ref": "#/$defs/factValue"
+            },
+            "last_level_cache_bytes": {
+              "$ref": "#/$defs/factValue"
+            }
+          }
+        },
+        "note": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "pools": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ecc_enabled": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "gtt_limit_bytes": {
+              "$ref": "#/$defs/factValue"
+            },
+            "page_bytes": {
+              "$ref": "#/$defs/factValue"
+            },
+            "pages_limit": {
+              "$ref": "#/$defs/factValue"
+            },
+            "vram_carveout_bytes": {
+              "$ref": "#/$defs/factValue"
+            }
+          }
+        },
+        "technology": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "topology": {
+          "enum": [
+            "discrete_vram",
+            "host_ram",
+            "unified_shared"
+          ]
+        },
+        "usable_bytes": {
+          "$ref": "#/$defs/usableMemoryFact"
+        }
+      }
+    },
+    "sourceRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "retrieved",
+        "title",
+        "url"
+      ],
+      "properties": {
+        "archive_captured": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          ]
+        },
+        "archive_url": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/httpsUrl"
+            }
+          ]
+        },
+        "location": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          ]
+        },
+        "retrieved": {
+          "$ref": "#/$defs/isoDate"
+        },
+        "sha256_decompressed": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        },
+        "sha256_raw": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "url": {
+          "$ref": "#/$defs/httpsUrl"
+        },
+        "version": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          ]
+        }
+      }
+    },
+    "measurementRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_sha256",
+        "command",
+        "date",
+        "method"
+      ],
+      "properties": {
+        "artifact_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        },
+        "command": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "date": {
+          "$ref": "#/$defs/isoDate"
+        },
+        "environment": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "driver_or_rocm_version": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "kernel_release": {
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "memory_config_note": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          }
+        },
+        "execution_binding_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        },
+        "measurement_binding_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        },
+        "method": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "probe_schema": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,257 @@
+{
+  "schema": "kamerton.hardware-data-types/v1",
+  "types": [
+    {
+      "aliases": [
+        "float32",
+        "binary32"
+      ],
+      "configurator_selectable": true,
+      "family": "float",
+      "float_layout": {
+        "bias": 127,
+        "exponent_bits": 8,
+        "fraction_bits": 23,
+        "rule": "ieee"
+      },
+      "id": "fp32",
+      "name": "FP32",
+      "storage_role": "storage_and_compute",
+      "stored_packing": {
+        "bits_per_block": 32,
+        "elements_per_block": 1
+      },
+      "theoretical_states": null
+    },
+    {
+      "aliases": [
+        "tensorfloat32"
+      ],
+      "configurator_selectable": false,
+      "family": "float",
+      "float_layout": {
+        "bias": 127,
+        "exponent_bits": 8,
+        "fraction_bits": 10,
+        "rule": "ieee"
+      },
+      "id": "tf32",
+      "name": "TF32",
+      "storage_role": "compute_rounding_grid",
+      "stored_packing": null,
+      "theoretical_states": null
+    },
+    {
+      "aliases": [
+        "bfloat16"
+      ],
+      "configurator_selectable": true,
+      "family": "float",
+      "float_layout": {
+        "bias": 127,
+        "exponent_bits": 8,
+        "fraction_bits": 7,
+        "rule": "ieee"
+      },
+      "id": "bf16",
+      "name": "BF16",
+      "storage_role": "storage_and_compute",
+      "stored_packing": {
+        "bits_per_block": 16,
+        "elements_per_block": 1
+      },
+      "theoretical_states": null
+    },
+    {
+      "aliases": [
+        "float16",
+        "binary16"
+      ],
+      "configurator_selectable": true,
+      "family": "float",
+      "float_layout": {
+        "bias": 15,
+        "exponent_bits": 5,
+        "fraction_bits": 10,
+        "rule": "ieee"
+      },
+      "id": "fp16",
+      "name": "FP16",
+      "storage_role": "storage_and_compute",
+      "stored_packing": {
+        "bits_per_block": 16,
+        "elements_per_block": 1
+      },
+      "theoretical_states": null
+    },
+    {
+      "aliases": [
+        "e4m3fn",
+        "fp8_e4m3"
+      ],
+      "configurator_selectable": true,
+      "family": "float",
+      "float_layout": {
+        "bias": 7,
+        "exponent_bits": 4,
+        "fraction_bits": 3,
+        "rule": "fn"
+      },
+      "id": "fp8_e4m3fn",
+      "name": "FP8 E4M3FN",
+      "storage_role": "storage_and_compute",
+      "stored_packing": {
+        "bits_per_block": 8,
+        "elements_per_block": 1
+      },
+      "theoretical_states": null
+    },
+    {
+      "aliases": [
+        "e5m2"
+      ],
+      "configurator_selectable": true,
+      "family": "float",
+      "float_layout": {
+        "bias": 15,
+        "exponent_bits": 5,
+        "fraction_bits": 2,
+        "rule": "ieee"
+      },
+      "id": "fp8_e5m2",
+      "name": "FP8 E5M2",
+      "storage_role": "storage_and_compute",
+      "stored_packing": {
+        "bits_per_block": 8,
+        "elements_per_block": 1
+      },
+      "theoretical_states": null
+    },
+    {
+      "aliases": [
+        "e4m3fnuz"
+      ],
+      "configurator_selectable": true,
+      "family": "float",
+      "float_layout": {
+        "bias": 8,
+        "exponent_bits": 4,
+        "fraction_bits": 3,
+        "rule": "fnuz"
+      },
+      "id": "fp8_e4m3fnuz",
+      "name": "FP8 E4M3FNUZ",
+      "storage_role": "storage_and_compute",
+      "stored_packing": {
+        "bits_per_block": 8,
+        "elements_per_block": 1
+      },
+      "theoretical_states": null
+    },
+    {
+      "aliases": [
+        "e5m2fnuz"
+      ],
+      "configurator_selectable": true,
+      "family": "float",
+      "float_layout": {
+        "bias": 16,
+        "exponent_bits": 5,
+        "fraction_bits": 2,
+        "rule": "fnuz"
+      },
+      "id": "fp8_e5m2fnuz",
+      "name": "FP8 E5M2FNUZ",
+      "storage_role": "storage_and_compute",
+      "stored_packing": {
+        "bits_per_block": 8,
+        "elements_per_block": 1
+      },
+      "theoretical_states": null
+    },
+    {
+      "aliases": [
+        "i8",
+        "s8"
+      ],
+      "configurator_selectable": true,
+      "family": "integer",
+      "float_layout": null,
+      "id": "int8",
+      "name": "INT8",
+      "storage_role": "storage_and_compute",
+      "stored_packing": {
+        "bits_per_block": 8,
+        "elements_per_block": 1
+      },
+      "theoretical_states": null
+    },
+    {
+      "aliases": [
+        "i4",
+        "s4"
+      ],
+      "configurator_selectable": true,
+      "family": "integer",
+      "float_layout": null,
+      "id": "int4",
+      "name": "INT4",
+      "storage_role": "storage_and_compute",
+      "stored_packing": {
+        "bits_per_block": 4,
+        "elements_per_block": 1
+      },
+      "theoretical_states": null
+    },
+    {
+      "aliases": [
+        "i2"
+      ],
+      "configurator_selectable": true,
+      "family": "integer",
+      "float_layout": null,
+      "id": "int2",
+      "name": "INT2",
+      "storage_role": "storage_and_compute",
+      "stored_packing": {
+        "bits_per_block": 2,
+        "elements_per_block": 1
+      },
+      "theoretical_states": null
+    },
+    {
+      "aliases": [
+        "1.58-bit",
+        "trit"
+      ],
+      "configurator_selectable": true,
+      "family": "quantized",
+      "float_layout": null,
+      "id": "ternary",
+      "name": "Ternary",
+      "storage_role": "storage_and_compute",
+      "stored_packing": {
+        "bits_per_block": 8,
+        "elements_per_block": 5,
+        "packing_note": "5 trits packed per byte"
+      },
+      "theoretical_states": 3
+    },
+    {
+      "aliases": [
+        "1-bit"
+      ],
+      "configurator_selectable": true,
+      "family": "quantized",
+      "float_layout": null,
+      "id": "binary",
+      "name": "Binary",
+      "storage_role": "storage_and_compute",
+      "stored_packing": {
+        "bits_per_block": 1,
+        "elements_per_block": 1
+      },
+      "theoretical_states": 2
+    }
+  ]
+}

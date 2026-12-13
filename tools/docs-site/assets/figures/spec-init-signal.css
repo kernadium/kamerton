@@ -1,0 +1,13 @@
+/* spec-init-signal: three scales through a deep linear stack (illustration). */
+.isg .isg-depth { display: grid; grid-template-columns: auto minmax(140px, 260px) 2.5em; align-items: center; gap: 10px; }
+.isg .isg-depth output { font-size: 13px; font-weight: 600; text-align: right; }
+.isg .sf-grid line.is-one { stroke: var(--sf-line); }
+.isg .isg-hit { fill: transparent; cursor: crosshair; }
+.isg .isg-hit:focus-visible { outline: none; stroke: var(--focus-ring, var(--sf-2)); stroke-width: 2; }
+.isg .isg-cross { stroke: var(--sf-line); stroke-width: 1; }
+.isg .sf-curve.is-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: isg-draw 900ms cubic-bezier(.2,.7,.2,1) forwards; }
+@keyframes isg-draw { to { stroke-dashoffset: 0; } }
+.isg .isg-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 560px) {
+  .isg .isg-stats { grid-template-columns: 1fr; }
+}

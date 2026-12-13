@@ -1,0 +1,19 @@
+[deps]
+Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+EnzymeCore = "f151be2c-9106-41f4-ab19-57ee4f262869"
+Reactant = "3c362404-f566-11ee-1572-e11a4b42c853"
+Kamerton = "74d842d5-42a7-4f1e-9ed8-6827a64f8740"
+
+[sources]
+Kamerton = {path = "../.."}
+
+[compat]
+Enzyme = "=0.13.220"
+EnzymeCore = "=0.8.29"
+Reactant = "=0.2.312"
+Kamerton = "=0.1.0"
+julia = "=1.13.4"
+
+[extras]
+# Existing transitive dependency: map its UUID for supported local preferences.
+Reactant_jll = "0192cb87-2b54-54ad-80e0-3be72ad8a3c0"

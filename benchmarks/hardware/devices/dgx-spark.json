@@ -1,0 +1,91 @@
+{
+  "architecture": {
+    "family": null,
+    "target": null
+  },
+  "id": "dgx-spark",
+  "instructions": {
+    "bf16": {
+      "matrix": {
+        "status": "unknown"
+      }
+    },
+    "fp8_e4m3fn": {
+      "matrix": {
+        "status": "unknown"
+      }
+    }
+  },
+  "kind": "apu",
+  "measurements": {},
+  "memory": {
+    "advertised_bytes": {
+      "kind": "published",
+      "source": "S1",
+      "value": 137438953472
+    },
+    "bandwidth_bytes_per_second": {
+      "measured": [],
+      "published": {
+        "kind": "published",
+        "source": "S1",
+        "value": 273000000000
+      }
+    },
+    "note": "128 GB LPDDR5x coherent unified system memory on a 256-bit bus; GPU-usable fraction is not measured",
+    "technology": "LPDDR5x",
+    "topology": "unified_shared",
+    "usable_bytes": {
+      "basis": "as_sold",
+      "kind": "published",
+      "note": "Total unified system memory as published; GPU-usable ceiling not measured",
+      "source": "S1",
+      "value": 137438953472
+    }
+  },
+  "name": "NVIDIA DGX Spark",
+  "peaks_mops_per_second": {
+    "bf16": {
+      "matrix": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "unspecified",
+          "measured": [],
+          "published": {
+            "kind": "not_published",
+            "note": "Vendor page publishes only a sparse FP4 rate and no BF16 rate",
+            "value": null
+          },
+          "sparsity": "dense"
+        }
+      ]
+    },
+    "fp32": {
+      "vector": [
+        {
+          "accumulate": "fp32",
+          "clock_basis": "unspecified",
+          "measured": [],
+          "published": {
+            "kind": "not_published",
+            "note": "Vendor page publishes no FP32 rate",
+            "value": null
+          },
+          "sparsity": "dense"
+        }
+      ]
+    }
+  },
+  "schema": "kamerton.hardware-device/v1",
+  "short": "DGX Spark",
+  "sources": {
+    "S1": {
+      "location": "Specifications: 128 GB LPDDR5x system memory, 273 GB/s bandwidth",
+      "retrieved": "2026-11-04",
+      "title": "NVIDIA DGX Spark product page, specifications",
+      "url": "https://www.nvidia.com/en-us/products/workstations/dgx-spark/"
+    }
+  },
+  "tag": "Desktop AI system",
+  "vendor": "NVIDIA"
+}

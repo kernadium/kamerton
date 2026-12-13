@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kamerton · learning in the browser</title>
+<style>
+  :root { color-scheme: light; font: 17px/1.6 system-ui, sans-serif; color: #203d36; background: #f7f7f0; }
+  body { max-width: 850px; margin: 4rem auto; padding: 0 1.5rem; }
+  h1 { font-size: clamp(2rem, 6vw, 3.5rem); letter-spacing: -.05em; line-height: 1.1; }
+  p { max-width: 65ch; } .eyebrow { text-transform: uppercase; letter-spacing: .15em; font-size: .8rem; }
+  section { padding: 1.5rem 0; border-top: 1px solid #c8d1c5; }
+  button, select, input { font: inherit; padding: .45rem .75rem; margin: .3rem .3rem .3rem 0; border: 1px solid #95a89c; border-radius: .35rem; }
+  button { background: #245f4a; color: white; cursor: pointer; } button:disabled { opacity: .45; cursor: default; }
+  input[type=number] { width: 5rem; } svg { width: 100%; height: 210px; background: #eaf0e4; border-radius: .5rem; }
+  textarea { width: 100%; min-height: 8rem; box-sizing: border-box; font: 12px monospace; }
+  #status { min-height: 2em; } .metrics { display: flex; gap: 3rem; } output { font-size: 1.6rem; }
+  small { display: block; color: #53685d; } a { color: #245f4a; }
+</style>
+<body>
+<p class="eyebrow">Kamerton · WebAssembly laboratory</p>
+<h1>A small network.<br>A visible learning process.</h1>
+<p>Train a residual SwiGLU network entirely on your CPU, in a Web Worker. Parameters and optimizer state stay in Rust memory between steps and training calls. No server receives your session.</p>
+<section>
+  <label>Engine <select id="engine"><option value="educational">Rust educational · scalar</option><option value="optimized">Rust optimized · portable lanes</option></select></label>
+  <button id="initialize">Initialize</button>
+  <p id="route">BF16 graph stores · FP32 master parameters and optimizer · AdamW32</p>
+  <label>Steps <input id="steps" type="number" min="1" max="10000" value="64"></label>
+  <button id="train" disabled>Train</button><button id="pause" disabled>Pause</button>
+  <p id="status" role="status" data-state="idle">Initialize a reproducible two-example session to begin.</p>
+  <div class="metrics"><label>Completed steps<br><output id="completed">0</output></label><label>Mean squared error<br><output id="loss">—</output></label></div>
+  <svg viewBox="0 0 800 200" role="img" aria-label="Observed mean squared error over training"><polyline id="curve" fill="none" stroke="#245f4a" stroke-width="3" points=""></polyline></svg>
+</section>
+<section>
+  <h2>Keep your experiment</h2>
+  <button id="save" disabled>Save session</button><a id="download" hidden download="kamerton-session.json">Download session</a>
+  <label>Open a saved file <input id="file" type="file" accept="application/json,.json"></label>
+  <details><summary>Session bytes</summary><textarea id="session" aria-label="Saved session JSON"></textarea></details>
+  <button id="load" disabled>Load session</button>
+  <small>These are replayable sessions, not arbitrary checkpoints. Load replays the same initial seed and step count in a fresh instance of the exact saved module, then verifies every saved parameter/optimizer/initialization artifact. Training itself does not replay or reload state. Load with the same engine and module.</small>
+</section>
+<section>
+  <h2>What this demonstrates</h2>
+  <p>Both modules execute their own Rust engine. The optimized browser route accumulates products in order but rounds the FP32 multiplication before adding, so results can differ from a fused multiply-add. A scalar choice is shown as one lane.</p>
+  <small>This small BF16 demonstration is not a benchmark or complete numerical qualification. FP32 transcendental results can differ across platforms; unresolved canonical judgments remain no evidence. No GPU, threading within Rust, inference service or deployment recommendation is implied.</small>
+</section>
+<script type="module" src="./page.mjs"></script>
+</body>
+</html>

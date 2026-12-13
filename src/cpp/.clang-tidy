@@ -1,0 +1,61 @@
+Checks: >
+  -*,
+  bugprone-*,
+  performance-*,
+  misc-*,
+  misc-unused-parameters,
+  misc-unused-using-decls,
+  misc-unused-alias-decls,
+  readability-*,
+  cppcoreguidelines-*,
+  modernize-*,
+  -modernize-use-trailing-return-type,
+  -cppcoreguidelines-pro-bounds-avoid-unchecked-container-access,
+  -cppcoreguidelines-pro-bounds-pointer-arithmetic,
+  -cppcoreguidelines-pro-bounds-constant-array-index,
+  -readability-identifier-length,
+  -readability-magic-numbers,
+  -cppcoreguidelines-avoid-magic-numbers,
+  -modernize-use-auto,
+  -modernize-return-braced-init-list,
+  -modernize-raw-string-literal,
+  -modernize-avoid-c-arrays,
+  -cppcoreguidelines-avoid-c-arrays,
+  -misc-non-private-member-variables-in-classes,
+  -modernize-use-std-format,
+  -modernize-use-std-print
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*/(include|source)/.*'
+# Complexity counts control statements, not McCabe paths. Function length counts code lines in
+# the quality tools' source audit (source_audit_cpp), so no native physical line threshold.
+CheckOptions:
+  misc-include-cleaner.IgnoreHeaders: 'Kokkos_.*;hip/.*;hipblaslt/.*;rocblas/.*;rocm.*'
+  misc-include-cleaner.MissingIncludes: 'false'
+  misc-include-cleaner.UnusedIncludes: 'true'
+  readability-function-size.BranchThreshold: '10'
+  # Naming-convention casing: a finding is fixed by renaming, never
+  # suppressed. The ignored aliases are the standard library's protocol names.
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.UnionCase: CamelCase
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.ConceptCase: CamelCase
+  readability-identifier-naming.TypeAliasCase: CamelCase
+  readability-identifier-naming.TypeAliasIgnoredRegexp: '^(value_type|element_type|size_type|difference_type|iterator_category|iterator_concept|reference|pointer)$'
+  readability-identifier-naming.TypedefCase: CamelCase
+  readability-identifier-naming.TemplateParameterCase: CamelCase
+  readability-identifier-naming.NamespaceCase: lower_case
+  readability-identifier-naming.FunctionCase: lower_case
+  readability-identifier-naming.FunctionIgnoredRegexp: '^__real_'
+  readability-identifier-naming.MethodCase: lower_case
+  readability-identifier-naming.VariableCase: lower_case
+  readability-identifier-naming.ParameterCase: lower_case
+  readability-identifier-naming.MemberCase: lower_case
+  readability-identifier-naming.PrivateMemberCase: lower_case
+  readability-identifier-naming.PrivateMemberSuffix: '_'
+  readability-identifier-naming.ProtectedMemberCase: lower_case
+  readability-identifier-naming.ProtectedMemberSuffix: '_'
+  readability-identifier-naming.EnumConstantCase: lower_case
+  readability-identifier-naming.ConstexprVariableCase: lower_case
+  readability-identifier-naming.GlobalConstantCase: lower_case
+  readability-identifier-naming.MacroDefinitionCase: UPPER_CASE

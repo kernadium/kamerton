@@ -1,0 +1,18 @@
+{
+  "schema": "kamerton.benchmark-comparison-anchors/v1",
+  "anchors": [
+    {
+      "engine_id": "python_pytorch",
+      "backend_id": "pytorch",
+      "provider_id": "torch",
+      "name": "PyTorch",
+      "ranked": false,
+      "configurations": [
+        {"configuration_id": "pytorch_cpu_fp32", "target_id": "cpu", "compute_dtype": "fp32", "execution_mode": "eager"},
+        {"configuration_id": "pytorch_cpu_bf16", "target_id": "cpu", "compute_dtype": "bf16", "execution_mode": "eager"},
+        {"configuration_id": "pytorch_rocm_fp32", "target_id": "rocm", "compute_dtype": "fp32", "execution_mode": "eager"},
+        {"configuration_id": "pytorch_rocm_bf16", "target_id": "rocm", "compute_dtype": "bf16", "execution_mode": "eager"}
+      ]
+    }
+  ]
+}

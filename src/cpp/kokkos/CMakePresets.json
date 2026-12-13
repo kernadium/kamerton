@@ -1,0 +1,145 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 28,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "rocm10-gfx1151-strict",
+      "displayName": "Kokkos 5.3.1 ROCm 10.2.0 gfx1151 strict checkpoint",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../../../build/cpp-kokkos/rocm10-gfx1151-strict-clang24",
+      "cacheVariables": {
+        "BUILD_TESTING": "ON",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "GPU_TARGETS": "gfx1151",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../configuration/cmake/rocm_toolchain.cmake"
+      }
+    },
+    {
+      "name": "rocm10-gfx1151-release",
+      "inherits": "rocm10-gfx1151-strict",
+      "displayName": "Kokkos gfx1151 optimized Release qualification",
+      "binaryDir": "${sourceDir}/../../../build/cpp-kokkos/gate-device-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "KAMERTON_ENABLE_CLANG_TIDY": "OFF"
+      }
+    },
+    {
+      "name": "gate-device",
+      "inherits": "rocm10-gfx1151-strict",
+      "displayName": "Pinned C++ family gates (device tests require GO)",
+      "binaryDir": "${sourceDir}/../../../build/cpp-kokkos/gate-device",
+      "cacheVariables": {
+        "KAMERTON_ENABLE_CLANG_TIDY": "ON"
+      }
+    },
+    {
+      "name": "openmp-cpu-strict",
+      "displayName": "Kokkos 5.3.1 OpenMP CPU strict Debug",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../../../build/cpp-kokkos/openmp-cpu-strict",
+      "cacheVariables": {
+        "BUILD_TESTING": "ON",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_COMPILER": "g++",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "KAMERTON_ENABLE_CLANG_TIDY": "OFF",
+        "KAMERTON_KOKKOS_EXECUTION_SPACE": "OpenMP"
+      }
+    },
+    {
+      "name": "openmp-cpu-release",
+      "inherits": "openmp-cpu-strict",
+      "displayName": "Kokkos 5.3.1 OpenMP CPU optimized Release",
+      "binaryDir": "${sourceDir}/../../../build/cpp-kokkos/openmp-cpu-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "rocm10-gfx1151-strict",
+      "configurePreset": "rocm10-gfx1151-strict",
+      "jobs": 10
+    },
+    {
+      "name": "rocm10-gfx1151-release",
+      "configurePreset": "rocm10-gfx1151-release",
+      "jobs": 10
+    },
+    {
+      "name": "gate-device",
+      "configurePreset": "gate-device",
+      "jobs": 10
+    },
+    {
+      "name": "openmp-cpu-strict",
+      "configurePreset": "openmp-cpu-strict",
+      "jobs": 10
+    },
+    {
+      "name": "openmp-cpu-release",
+      "configurePreset": "openmp-cpu-release",
+      "jobs": 10
+    },
+    {
+      "name": "format",
+      "configurePreset": "gate-device",
+      "targets": [
+        "cpp_kokkos_format_check"
+      ],
+      "jobs": 10
+    },
+    {
+      "name": "lint",
+      "configurePreset": "gate-device",
+      "targets": [
+        "cpp_kokkos_tidy_check"
+      ],
+      "jobs": 10
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "rocm10-gfx1151-strict",
+      "configurePreset": "rocm10-gfx1151-strict",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "rocm10-gfx1151-release",
+      "configurePreset": "rocm10-gfx1151-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "gate-device",
+      "configurePreset": "gate-device",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "openmp-cpu-strict",
+      "configurePreset": "openmp-cpu-strict",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "openmp-cpu-release",
+      "configurePreset": "openmp-cpu-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

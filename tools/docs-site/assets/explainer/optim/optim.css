@@ -1,0 +1,120 @@
+/* Optimizer chapter scenes. Colours come only from the site's tokens, so both themes work.
+   Semantic roles: weights = --viz-2, gradients = --viz-4, optimizer state and updates = --viz-5,
+   loss = --viz-6, inputs = --viz-1. Optimizer identity (race only): AdamW --viz-1, Adam --viz-5,
+   Muon --viz-3, SGD --viz-6 (slot order validated for adjacent CVD separation in both themes). */
+.optim-root {
+  --o-w: var(--viz-2, oklch(70% 0.14 252));
+  --o-g: var(--viz-4, oklch(78% 0.15 152));
+  --o-s: var(--viz-5, oklch(82% 0.14 78));
+  --o-l: var(--viz-6, oklch(72% 0.16 15));
+  --o-x: var(--viz-1, oklch(72% 0.16 293));
+  --o-ink: var(--fg, currentColor);
+  --o-muted: var(--fg-muted, currentColor);
+  --o-subtle: var(--fg-subtle, currentColor);
+  --o-line: color-mix(in oklab, var(--fg, currentColor) 26%, transparent);
+  --o-hair: color-mix(in oklab, var(--fg, currentColor) 11%, transparent);
+  --o-wash: color-mix(in oklab, var(--fg, currentColor) 5%, transparent);
+  --o-node: var(--xp-screen, var(--viz-node, transparent));
+  --o-node-top: var(--viz-node-top, transparent);
+  --o-surface: var(--xp-screen, var(--bg, transparent));
+  --op-adamw: var(--viz-1); --op-adam: var(--viz-5); --op-muon: var(--viz-3); --op-sgd: var(--viz-6);
+  font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "cv11" 1;
+  fill: var(--o-ink);
+}
+.optim-root text { fill: var(--o-ink); dominant-baseline: alphabetic; }
+.optim-root .o-mono { font-family: var(--font-mono, ui-monospace, monospace); font-feature-settings: "tnum" 1, "zero" 0; }
+.optim-root .o-muted { fill: var(--o-muted); }
+.optim-root .o-subtle { fill: var(--o-subtle); }
+.optim-root .o-strong { font-weight: 640; }
+.optim-root .o-title { font-size: 30px; font-weight: 680; letter-spacing: -0.025em; }
+.optim-root .o-h { font-size: 22px; font-weight: 620; letter-spacing: -0.015em; }
+.optim-root .o-lab { font-size: 19px; font-weight: 520; }
+.optim-root .o-small { font-size: 17px; }
+.optim-root .o-tiny { font-size: 15px; }
+.optim-root .o-caps { font-size: 14px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; fill: var(--o-subtle); }
+.optim-root .o-num { font-size: 26px; font-weight: 500; }
+.optim-root .o-num-l { font-size: 30px; font-weight: 560; letter-spacing: -0.01em; }
+.optim-root .o-num-s { font-size: 19px; }
+.optim-root .o-num-xs { font-size: 15px; }
+
+/* role hooks: set --r, then shapes read it */
+.optim-root .r-w { --r: var(--o-w); }
+.optim-root .r-g { --r: var(--o-g); }
+.optim-root .r-s { --r: var(--o-s); }
+.optim-root .r-l { --r: var(--o-l); }
+.optim-root .r-x { --r: var(--o-x); }
+.optim-root .r-n { --r: var(--o-muted); }
+.optim-root .r-adamw { --r: var(--op-adamw); }
+.optim-root .r-adam { --r: var(--op-adam); }
+.optim-root .r-muon { --r: var(--op-muon); }
+.optim-root .r-sgd { --r: var(--op-sgd); }
+
+/* cells: tinted, rounded, 1px role border, soft shadow */
+.optim-root .o-cell-bg { fill: color-mix(in oklab, var(--r) var(--xp-tint, 13%), var(--o-node)); stroke: color-mix(in oklab, var(--r) 72%, transparent); stroke-width: 1.5; }
+.optim-root .o-cell-hi { fill: none; stroke: var(--r); stroke-width: 2.5; }
+.optim-root .o-cell-shadow { filter: drop-shadow(0 6px 14px oklch(0% 0 0 / 0.18)); }
+.optim-root .o-chip-bg { fill: color-mix(in oklab, var(--r) 14%, transparent); stroke: color-mix(in oklab, var(--r) 50%, transparent); stroke-width: 1.25; }
+.optim-root .o-card { fill: color-mix(in oklab, var(--o-ink) 3.5%, var(--o-node)); stroke: var(--o-hair); stroke-width: 1.25; }
+.optim-root .o-dot { fill: var(--r); }
+.optim-root .o-fill { fill: var(--r); }
+.optim-root .o-fill-soft { fill: color-mix(in oklab, var(--r) 20%, transparent); }
+.optim-root .o-bar-out { fill: color-mix(in oklab, var(--r) 20%, transparent); stroke: var(--r); stroke-width: 2; }
+.optim-root .o-fill-wash { fill: color-mix(in oklab, var(--r) 10%, transparent); }
+.optim-root .o-stroke { fill: none; stroke: var(--r); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.optim-root .o-stroke-thin { fill: none; stroke: var(--r); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.optim-root .o-head { fill: var(--r); }
+.optim-root .o-track { fill: var(--o-wash); stroke: var(--o-hair); stroke-width: 1; }
+.optim-root .o-axis { stroke: var(--o-line); stroke-width: 1.25; fill: none; }
+.optim-root .o-grid { stroke: var(--o-hair); stroke-width: 1; fill: none; }
+.optim-root .o-zero { stroke: var(--o-line); stroke-width: 1.5; }
+.optim-root .o-dash { stroke-dasharray: 7 6; }
+.optim-root .o-dot-ring { stroke: var(--o-surface); stroke-width: 3; }
+.optim-root .o-band { fill: color-mix(in oklab, var(--o-s) 16%, transparent); }
+.optim-root .o-band-edge { stroke: color-mix(in oklab, var(--o-s) 55%, transparent); stroke-width: 1.25; stroke-dasharray: 4 5; fill: none; }
+.optim-root .o-dim { opacity: 0.32; }
+
+/* provenance badge */
+.optim-root .o-prov-ref { --r: var(--o-w); }
+.optim-root .o-prov-derived { --r: var(--o-l); }
+.optim-root .o-warn-bg { fill: color-mix(in oklab, var(--o-l) 12%, transparent); stroke: color-mix(in oklab, var(--o-l) 45%, transparent); stroke-width: 1.25; }
+.optim-root .o-ghost { opacity: 0.6; }
+.optim-root .o-ghost .o-fill, .optim-root .o-ghost .o-head { fill: color-mix(in oklab, var(--r) 70%, transparent); }
+.optim-root .o-lens { fill: var(--o-node); filter: drop-shadow(0 18px 40px oklch(0% 0 0 / 0.35)); }
+.optim-root .o-pdot { fill: none; stroke: var(--o-muted); stroke-width: 2; stroke-dasharray: 3 3; }
+
+/* The honesty line over the board (Guided, AdamW). */
+.optim-root .o-toy { fill: color-mix(in oklab, var(--o-l) 9%, var(--o-node)); stroke: color-mix(in oklab, var(--o-l) 50%, transparent); stroke-width: 1.5; filter: drop-shadow(0 16px 34px oklch(0% 0 0 / 0.3)); }
+
+/* The learning chapter. One sequential scale for every map and dot: predicted (or made-up) sleepiness from 0
+   to 1, one hue light to dark on light surfaces and dark to light on dark ones; grey with a hatch below 0,
+   outside the scale. */
+.optim-learning {
+  --l-lo: oklch(31% 0.06 293); --l-hi: oklch(91% 0.11 293);
+  --l-below: oklch(57% 0.003 260); --l-hatch: oklch(36% 0.003 260);
+}
+:root[data-theme="light"] .optim-learning { --l-lo: oklch(96% 0.025 293); --l-hi: oklch(42% 0.2 293); --l-below: oklch(87% 0.002 260); --l-hatch: oklch(62% 0.002 260); }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]):not([data-theme="light"]) .optim-learning { --l-lo: oklch(96% 0.025 293); --l-hi: oklch(42% 0.2 293); --l-below: oklch(87% 0.002 260); --l-hatch: oklch(62% 0.002 260); }
+}
+/* (below 0 keeps its hatch pattern, set as the cell's fill attribute) */
+.optim-root .l-cell:not(.l-below) { fill: color-mix(in oklch, var(--l-hi) calc(var(--v, 0) * 100%), var(--l-lo)); }
+.optim-root .l-dot { fill: color-mix(in oklch, var(--l-hi) calc(var(--v, 0) * 100%), var(--l-lo)); stroke: var(--o-surface); stroke-width: 1; }
+.optim-root .l-hatch-bg { fill: var(--l-below); }
+.optim-root .l-hatch-line { stroke: var(--l-hatch); stroke-width: 2.6; }
+.optim-root .l-indent { transform: translateX(18px); }
+.optim-root .l-map-frame { fill: none; stroke: var(--o-line); stroke-width: 1; }
+.optim-root .l-plot { fill: color-mix(in oklab, var(--o-ink) 3%, var(--o-node)); stroke: var(--o-hair); stroke-width: 1; }
+.optim-root .l-card { filter: drop-shadow(0 16px 36px oklch(0% 0 0 / 0.26)); }
+.optim-root .l-illus { fill: var(--illus, var(--o-l)); }
+.optim-root .l-formula { font-size: 17px; }
+.optim-root .l-strong { font-weight: 650; }
+.optim-root .l-loss { stroke-width: 2.5; }
+.optim-root .l-ring { fill: none; stroke: var(--o-ink); stroke-width: 2.5; }
+.optim-root .l-badge { fill: var(--o-ink); }
+.optim-root text.l-badge-t { fill: var(--o-surface); font-size: 11px; font-weight: 750; }
+.optim-root .l-num { font-weight: 750; fill: var(--o-x); }
+.optim-root .l-col { fill: none; stroke: var(--o-s); stroke-width: 2.5; stroke-dasharray: 5 4; }
+.optim-root .l-ss-after { fill: var(--o-x); stroke: var(--o-surface); stroke-width: 0.6; }
+.optim-root .l-ss-rule { fill: none; stroke: color-mix(in oklab, var(--o-l) 70%, transparent); stroke-width: 1; }

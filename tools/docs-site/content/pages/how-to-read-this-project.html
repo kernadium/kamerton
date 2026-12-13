@@ -1,0 +1,53 @@
+<!-- page: {"title": "How to read this project", "summary": "Why the docs have two reading levels, why Educational engines exist beside fast ones, and why every piece of code uses long, full-word names."} -->
+<div data-level="simple">
+<p>Open this project for the first time and three things stand out right away. Most pages are written in two ways. Some engines are slow on purpose so you can read them step by step. And the code uses long, spelled-out words instead of short labels.</p>
+<p>None of those choices are accidents. Each one helps any reader follow the maths, the code, and the checks without guessing.</p>
+</div>
+<div data-level="expert">
+<p>Three structural design choices shape both the documentation and the codebase: dual reading levels with build-checked content parity, separate educational and optimized engine tracks, and a single full-word cross-language vocabulary (<code>VOCAB-001</code>). This page records the reasoning and trade-offs behind all three.</p>
+</div>
+
+<h2 id="two-reading-levels">Why two reading levels</h2>
+<div data-level="simple">
+<p>Picture visiting a science museum with a curious teen and a working chip engineer. Both want to understand the same machine, and neither should miss a single real fact.</p>
+<p>Some readers are brand new to neural networks. Others build chips and check rounding rules. One site serves both without talking down to anyone or burying them in symbols.</p>
+<p><strong>Guided</strong> puts an everyday picture first and uses short, plain sentences. Any equation stays tucked behind a button with a plain reading right under it. <strong>Expert</strong> writes the exact same equations inline with formal technical terms.</p>
+<p>The two tracks are written to give the same facts. On every page that has both, the build checks that every number in the expert track also appears in the guided one. It also checks that neither track is missing a chart, table or warning. What is said only in words is checked by people. The few known differences are listed. Switch tracks in the header at any time.</p>
+</div>
+<div data-level="expert">
+<p>Readers of this repository span curious newcomers, practitioners, framework maintainers, and GPU hardware or compiler engineers. Maintaining two tracks on one site lets every page serve both audiences without talking down to anyone or gating entry behind inline notation.</p>
+<p><strong>Guided</strong> leads with concrete intuition, short sentences, and collapsible equations paired with plain-English readings; <strong>Expert</strong> presents formal definitions, inline formulas, and contract citations directly. Both tracks are written to carry the same facts. On every page that has both, the build's parity checks compare the facts filled in from the project's data; the number of figures, interactive labs, tables, disclosures and warnings; and, section by section, every number stated in the expert text. Known differences are kept in a published list that the build only lets shrink. Facts stated only in prose are reviewed by people.</p>
+</div>
+
+<h2 id="educational-and-optimized">Why Educational and Optimized engines</h2>
+<div data-level="simple">
+<p>Think of a clear plastic clock next to a racing stopwatch. You look inside the clear clock to see every gear turn, and you use the stopwatch for top speed.</p>
+<p>Kamerton includes {{fact:kp.engine_count|count_word}} engines across {{fact:kp.family_count|count_word}} language groups. They are {{fact:kp.family_list}}.</p>
+<p>{{fact:kp.educational_engines_clause}} They follow the rules step by step in plain, single-thread code. You can read each add, scale, and weight step in order without speed tricks. They are still ordinary engines checked against the stored answers like every other engine. The reference implementation is the check.</p>
+<p>{{fact:kp.optimized_engines_clause}} Fast engines compute the same maths using vector instructions (SIMD), tiling, and many cores. They must give the same answers within the published <a href="tolerances.html">tolerances</a>. {{fact:kp.side_by_side_clause}} See the full list on <a href="engines.html">Choose an engine</a>.</p>
+</div>
+<div data-level="expert">
+<p>Kamerton registers {{fact:kp.engine_count|int}} engines across {{fact:kp.family_count|int}} language families ({{fact:kp.family_list}}). {{fact:kp.educational_engines_clause}} {{fact:kp.optimized_engines_clause}}</p>
+<p>Educational engines follow the specification line by line in straightforward, single-threaded scalar code so a reader can learn exactly how the network computes and trains without optimization noise. They are engines themselves, checked against the stored answers just like every other engine; the reference implementation is the check.</p>
+<p>Optimized engines compute the same mathematics fast (SIMD vector instructions, tiling, and many cores) and must produce the same answers within the published <a href="tolerances.html">tolerances</a>. {{fact:kp.side_by_side_clause}} Browse the shipped roster on <a href="engines.html">Choose an engine</a>.</p>
+</div>
+
+<h2 id="long-names">Why long, full-word names</h2>
+<div data-level="simple">
+<p>Think of road signs across different countries all using the same clear icons instead of local slang. Once you learn a name in one place, you know it everywhere.</p>
+<p>This codebase spans {{fact:kp.family_count|count_word}} language families ({{fact:kp.family_list}}). One shared word list defines {{fact:vocab.concept_count|int}} concepts with {{fact:vocab.stem_count|int}} full-word stems across {{fact:vocab.casing_surface_count|int}} naming styles. It allows {{fact:vocab.alias_count|count_word}} shortcut aliases and bans {{fact:vocab.forbidden_alias_count|int}} common short forms.</p>
+<p>A value like <code>{{fact:vocab.example_stem}}</code> keeps the exact same words in every engine, changing only letter case for each language. You can follow a number from one engine to another with no short codes to guess. Full words are also easy to search and read clearly in a debugger.</p>
+<p>Long names do have a real cost. A researcher expects <code>W</code> for a weight table, and a programmer expects <code>i</code> in a loop. Spelled-out words feel longer at first, and even one-letter loop names are forbidden here. Code is read far more often than it is written, so we pay that cost once. Use the <a href="glossary.html#maths-symbols">glossary</a> to map our names to the usual maths symbols, and see <a href="decisions.html#vocab-001">Decisions (<code>VOCAB-001</code>)</a> for the full rule.</p>
+</div>
+<div data-level="expert">
+<p>Under <code>VOCAB-001</code>, a single semantic registry defines {{fact:vocab.concept_count|int}} concepts and {{fact:vocab.stem_count|int}} canonical full-word stems projected mechanically across {{fact:vocab.casing_surface_count|int}} casing surfaces (wire format, language runtimes, and compiler artifacts), with {{fact:vocab.alias_count|int}} permitted aliases and {{fact:vocab.forbidden_alias_count|int}} explicitly forbidden short aliases. Across all {{fact:kp.family_count|int}} language families ({{fact:kp.family_list}}), a value such as <code>{{fact:vocab.example_stem}}</code> carries the same words in every engine, adapting only casing so a reader can follow it from one engine to another.</p>
+<p>Full-word names remove abbreviations to guess, stay searchable across languages, and read cleanly in debuggers and stack traces. That choice has a real cost: a researcher expects <code>W</code> for a weight matrix, and a programmer expects <code>i</code> as a loop counter, yet single-character identifiers are forbidden everywhere. Because code is read far more often than it is written, the project accepts that cost up front. The <a href="glossary.html#maths-symbols">glossary</a> maps our canonical names to the usual mathematical symbols, and <a href="decisions.html#vocab-001">Decisions (<code>VOCAB-001</code>)</a> states the full rule.</p>
+</div>
+
+<h2 id="read-next">Read next</h2>
+<div class="cards">
+<a class="card" href="start-here.html"><span class="card-kicker">Paths</span><h3>Start here</h3><p>Pick a short reading path matched to what you want to learn or check.</p></a>
+<a class="card" href="engines.html"><span class="card-kicker">Engines</span><h3>Choose an engine</h3><p>See every registered engine, grouped by lineage.</p></a>
+<a class="card" href="glossary.html#maths-symbols"><span class="card-kicker">Symbols</span><h3>Glossary symbol map</h3><p>See how Kamerton's full-word names map to usual maths symbols and loop letters.</p></a>
+<a class="card" href="decisions.html#vocab-001"><span class="card-kicker">Rule</span><h3>Decisions (VOCAB-001)</h3><p>The full cross-language vocabulary and naming contract.</p></a>
+</div>

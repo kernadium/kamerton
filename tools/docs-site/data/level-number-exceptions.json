@@ -1,0 +1,9 @@
+{
+  "schema": "kamerton.docs-level-number-exceptions/v1",
+  "about": "Reviewed, shrink-only list of numeric tokens that appear in Expert prose for a section without an equivalent number in Guided prose. Every entry requires a reason. Adding a new missing number fails the build; fixing a listed one requires removing it here.",
+  "exceptions": {
+    "rounding :: Round to nearest, ties to even": {
+      "3.4e+38": "Guided prose omits raw scientific notation ('3.4e38') under readability-policy.json and states overflow past BF16's top limit in plain words; exact maximum values appear on format-comparison.html."
+    }
+  }
+}

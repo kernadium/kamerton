@@ -1,0 +1,76 @@
+<!-- page: {"title": "Why two losses, and how they differ", "summary": "Why Kamerton implements both mean squared error and softmax cross-entropy, why MSE on probabilities stalls on confident errors, and how scenarios 1a, 2a, 2b and 3 use them."} -->
+<h2 id="two-jobs">Two different jobs, two losses</h2>
+<div data-level="simple">
+<p>Imagine two different games. In the first game, you guess a height or a temperature. Being off by twice as much is twice as far from the answer. In the second game, you pick one door out of many and state your chance for each door.</p>
+<p>Kamerton's contract defines exactly {{fact:concept.loss_count|count_word}} losses for those two jobs, with no default:</p>
+<ul>
+<li><strong>Mean squared error</strong> predicts numbers. Its push grows in a straight line as your guess drifts away from the target number.</li>
+<li><strong>Softmax cross-entropy</strong> chooses between classes. First, softmax turns raw scores into probabilities that add up to one. Then cross-entropy scores how much probability landed on the single right class.</li>
+</ul>
+<p>When a model puts tiny chance on the right class, cross-entropy hits it very hard. After softmax, each class gets a clean push. Just take its guessed chance minus the right answer, then divide by batch size.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">L_{\mathrm{MSE}} = \frac{1}{B\,O}\sum_{b,o}(p_{bo}-t_{bo})^2,\qquad L_{\mathrm{CE}} = -\frac{1}{B}\sum_{b=1}^{B}\ln q_{b,c_b}</div>
+<p>In plain words: squared error averages squared gaps over all rows and outputs. Cross-entropy scores each row from the log of the chance put on the true class.</p>
+</details>
+</div>
+<div data-level="expert">
+<p><a href="decisions.html#graph-001">GRAPH-001</a> defines a closed registry of exactly {{fact:concept.loss_count}} workload-selected losses (<code>workload_configuration.loss_identity</code>; no default, and <code>null</code> only for prediction without loss):</p>
+<div class="tex-display">L_{\mathrm{MSE}} = \frac{1}{B\,O}\sum_{b=1}^{B}\sum_{o=1}^{O}(p_{bo} - t_{bo})^2,\qquad L_{\mathrm{CE}} = \frac{1}{B}\sum_{b=1}^{B}\left(m_b + \ln\sum_{k=1}^{O} e^{z_{bk} - m_b} - z_{b,c_b}\right)</div>
+<p>where <span class="tex">m_b = \max_j z_{bj}</span>. Note the exact contract differences in <a href="decisions.html#graph-001">GRAPH-001</a>:</p>
+<ul>
+<li><strong>Mean squared error (<code>mean_squared_error</code>):</strong> head output role is <code>prediction</code> <span class="tex">[B, O]</span>; <code>target</code> is floating-point <span class="tex">[B, O]</span>; denominator is <span class="tex">B \cdot O</span>; gradient is <span class="tex">\partial L / \partial p_{bo} = 2(p_{bo} - t_{bo}) / (B\,O)</span>. Enabling <code>output_bias</code> is recommended because a bias-free trunk satisfies <span class="tex">f(0) = 0</span>.</li>
+<li><strong>Softmax cross-entropy (<code>softmax_cross_entropy</code>):</strong> head output role is <code>logits</code> <span class="tex">[B, O]</span>; <code>class_index</code> is <code>uint32</code> <span class="tex">[B]</span> with <span class="tex">0 \le c_b \lt O</span> checked before indexing; row-maximum-subtracted log-sum-exp is mandatory (unstabilized <span class="tex">\exp(z)</span> is forbidden); denominator is <span class="tex">B</span> (not <span class="tex">B \cdot O</span>); gradient is <span class="tex">\partial L / \partial z_{bo} = (q_{bo} - \mathbf{1}[o = c_b]) / B</span>.</li>
+</ul>
+</div>
+
+<h2 id="why-mse-stalls">Why MSE on probabilities stalls when confidently wrong</h2>
+<div data-level="simple">
+<p>Why not keep squared error for classes too? You could compare each softmax chance against one for the right class and zero for the rest.</p>
+<p>Picture a light switch that dims smoothly from zero to one. Near the middle, turning the dial changes the brightness fast. Near completely off or completely on, the dial barely changes the brightness at all.</p>
+<p>Softmax behaves the exact same way. When a network is confidently wrong — say it puts only {{fact:concept.loss.probs.p001.p_pct|f0}} percent chance ({{fact:concept.loss.probs.p001.p|f2}}) on the right class — softmax sits on a nearly flat shelf. Squared error multiplies the miss by that flat slope, so the learning push shrinks to almost nothing.</p>
+<p>Check a two-class example at {{fact:concept.loss.probs.p001.p_pct|f0}}% chance on the right class. Cross-entropy gives a loss of {{fact:concept.loss.probs.p001.ce_loss|f2}} and a strong push of {{fact:concept.loss.probs.p001.ce_grad_mag|f3}}. Squared error on the probabilities gives a loss of {{fact:concept.loss.probs.p001.mse_loss|f2}} and a tiny push of {{fact:concept.loss.probs.p001.mse_grad_mag|f4}}. Cross-entropy pushes {{fact:concept.loss.probs.p001.grad_ratio|f1}} times harder right when the mistake is worst.</p>
+<p>Even at {{fact:concept.loss.probs.p010.p_pct|f0}}% chance ({{fact:concept.loss.probs.p010.p|f2}}), cross-entropy pushes {{fact:concept.loss.probs.p010.ce_grad_mag|f2}} against {{fact:concept.loss.probs.p010.mse_grad_mag|f3}} for squared error. Cross-entropy cancels out softmax's flat slope so confident mistakes get corrected fast.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">\left|\frac{\partial L_{\mathrm{CE}}}{\partial z}\right| = 1 - p,\qquad \left|\frac{\partial L_{\mathrm{MSE,prob}}}{\partial z}\right| = 2\,p\,(1 - p)^2</div>
+<p>In plain words: cross-entropy pushes harder as the guessed chance drops to zero. Squared error multiplies by that tiny chance, so its push dies away.</p>
+</details>
+</div>
+<div data-level="expert">
+<p>For a two-class logit difference <span class="tex">z</span> with true-class probability <span class="tex">p = \sigma(z)</span> and wrong-class probability <span class="tex">1 - p</span>, the mean squared error over the two probabilities against <span class="tex">(1, 0)</span> equals <span class="tex">((p - 1)^2 + (1 - p)^2)/2 = (1 - p)^2</span>. Differentiating with respect to <span class="tex">z</span> applies the softmax Jacobian factor <span class="tex">p(1 - p)</span>:</p>
+<div class="tex-display">\frac{\partial L_{\mathrm{CE}}}{\partial z} = p - 1,\qquad \frac{\partial L_{\mathrm{MSE,prob}}}{\partial z} = 2\,(p - 1)\,p\,(1 - p) = -2\,p\,(1 - p)^2</div>
+<p>In cross-entropy, the <span class="tex">1/p</span> derivative of <span class="tex">-\ln p</span> cancels the <span class="tex">p</span> factor from softmax, leaving a linear push <span class="tex">|p - 1|</span> that peaks as <span class="tex">p \to 0</span>. In squared error, the extra <span class="tex">p(1 - p)</span> factor vanishes as <span class="tex">p \to 0</span>:</p>
+<ul>
+<li>At <span class="tex">p</span> = {{fact:concept.loss.probs.p001.p|f2}} ({{fact:concept.loss.probs.p001.p_pct|f0}}%): <span class="tex">L_{\mathrm{CE}}</span> = {{fact:concept.loss.probs.p001.ce_loss|f3}}, <span class="tex">|\partial L_{\mathrm{CE}}/\partial z|</span> = {{fact:concept.loss.probs.p001.ce_grad_mag|f3}}, whereas <span class="tex">L_{\mathrm{MSE,prob}}</span> = {{fact:concept.loss.probs.p001.mse_loss|f4}} and <span class="tex">|\partial L_{\mathrm{MSE,prob}}/\partial z|</span> = {{fact:concept.loss.probs.p001.mse_grad_mag|f6}} (a {{fact:concept.loss.probs.p001.grad_ratio|f1}}× weaker gradient).</li>
+<li>At <span class="tex">p</span> = {{fact:concept.loss.probs.p010.p|f2}} ({{fact:concept.loss.probs.p010.p_pct|f0}}%): <span class="tex">|\partial L_{\mathrm{CE}}/\partial z|</span> = {{fact:concept.loss.probs.p010.ce_grad_mag|f2}} versus {{fact:concept.loss.probs.p010.mse_grad_mag|f3}}.</li>
+</ul>
+</div>
+
+<figure class="figure">
+<div class="figure-stage" data-figure="concept-two-losses"></div>
+<figcaption><strong>Strong wrong guesses stall MSE on chances.</strong> Slide the true class chance toward zero. Watch MSE lose its push while cross-entropy stays near full strength.</figcaption>
+<noscript><p>At p = {{fact:concept.loss.probs.p001.p|f2}}, cross-entropy has loss {{fact:concept.loss.probs.p001.ce_loss|f3}} and push {{fact:concept.loss.probs.p001.ce_grad_mag|f3}}, whereas MSE on probabilities has loss {{fact:concept.loss.probs.p001.mse_loss|f4}} and push {{fact:concept.loss.probs.p001.mse_grad_mag|f6}}.</p></noscript>
+</figure>
+
+<h2 id="our-scenarios">How Kamerton's test scenarios use both losses</h2>
+<div data-level="simple">
+<p>Kamerton checks every engine on small fixed test cases from <a href="decisions.html#scen-001">SCEN-001</a> and reports their status in <a href="limitations.html">What is verified, and known limits</a>. Every golden case uses a batch of {{fact:concept.scen.1a.batch_size}} rows, main width {{fact:concept.scen.1a.model_width}}, and inner width {{fact:concept.scen.1a.intermediate_width}}.</p>
+<p>In scenario 1a, the test runs mean squared error with output bias on. It checks one forward pass and one backward pass over {{fact:concept.scen.1a.mse_denominator}} scores. In scenario 2a, the bias is off, and a third middle block joins for {{fact:concept.apply_count|count_word}} AdamW32 updates (with freeze, unfreeze, and a reset).</p>
+<p>In scenario 2b, the test uses softmax cross-entropy with {{fact:concept.scen.2b.output_width}} classes over {{fact:concept.apply_count|count_word}} AdamW32 updates. That gives {{fact:concept.scen.2b.output_matrix_elements|int}} output weights — just under the {{fact:opt.q8_threshold|int}}-weight line for 8-bit state. In scenario 3, the same inputs, targets, and {{fact:concept.scen.3.output_width}} classes run under 8-bit hybrid AdamW. Step one matches scenario 2b, and 8-bit rounding starts on step two.</p>
+<p>Read <a href="limitations.html">What is verified, and known limits</a> for claim rules. Training case 2a, case 2b, and case 3 are not claimed.</p>
+</div>
+<div data-level="expert">
+<p>The <a href="decisions.html#scen-001">SCEN-001</a> golden roster exercises both losses across both <code>output_bias</code> settings (all sharing <span class="tex">B = {{fact:concept.scen.1a.batch_size}}</span>, <span class="tex">I = D = {{fact:concept.scen.1a.model_width}}</span>, <span class="tex">F = {{fact:concept.scen.1a.intermediate_width}}</span>; see <a href="limitations.html">What is verified, and known limits</a> for per-scenario claim status, where training case 2a, case 2b and case 3 are not claimed). In scenario 1a, the MSE denominator is <span class="tex">B \cdot O</span> = {{fact:concept.scen.1a.mse_denominator}}. In scenario 2b, <span class="tex">O = {{fact:concept.scen.2b.output_width}}</span> yields an output matrix of {{fact:concept.scen.2b.output_matrix_elements|int}} elements, deliberately below the {{fact:opt.q8_threshold|int}}-element 8-bit threshold; scenario 3 reuses scenario 2b's exact inputs, {{fact:concept.scen.3.output_width}} classes, and targets across {{fact:concept.apply_count}} updates under <code>hybrid_blockwise_adamw8bit</code> so apply one matches scenario 2b before 8-bit storage loss enters at apply two.</p>
+<p>Scenario <code>1-adv</code> also uses <code>softmax_cross_entropy</code> with hostile logits to prove that row-max-subtracted log-sum-exp stays finite where unstabilized exponentials overflow.</p>
+</div>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">Scenario</th><th scope="col">Loss</th><th scope="col">Output bias</th><th scope="col">Blocks / Outputs</th><th scope="col">Scope</th></tr></thead>
+<tbody>
+<tr><td><code>{{fact:concept.scen.1a.roster_id}}</code></td><td><code>{{fact:concept.scen.1a.loss_identity}}</code></td><td><code>{{fact:concept.scen.1a.output_bias}}</code></td><td>{{fact:concept.scen.1a.block_count}} / {{fact:concept.scen.1a.output_width}}</td><td>Forward and backward-from-cache</td></tr>
+<tr><td><code>{{fact:concept.scen.2a.roster_id}}</code></td><td><code>{{fact:concept.scen.2a.loss_identity}}</code></td><td><code>{{fact:concept.scen.2a.output_bias}}</code></td><td>{{fact:concept.scen.2a.block_count}} / {{fact:concept.scen.2a.output_width}}</td><td>{{fact:concept.apply_count}} AdamW32 updates with interior middle block</td></tr>
+<tr><td><code>{{fact:concept.scen.2b.roster_id}}</code></td><td><code>{{fact:concept.scen.2b.loss_identity}}</code></td><td><code>{{fact:concept.scen.2b.output_bias}}</code></td><td>{{fact:concept.scen.2b.block_count}} / {{fact:concept.scen.2b.output_width}}</td><td>{{fact:concept.apply_count}} AdamW32 updates ({{fact:concept.scen.2b.output_width}} × {{fact:concept.scen.2b.model_width}} = {{fact:concept.scen.2b.output_matrix_elements|int}} output weights)</td></tr>
+<tr><td><code>{{fact:concept.scen.3.roster_id}}</code></td><td><code>{{fact:concept.scen.3.loss_identity}}</code></td><td><code>{{fact:concept.scen.3.output_bias}}</code></td><td>{{fact:concept.scen.3.block_count}} / {{fact:concept.scen.3.output_width}}</td><td>Same inputs and targets as scenario 2b under <code>{{fact:concept.scen.3.optimizer_variant}}</code></td></tr>
+</tbody>
+</table></div>
+<aside class="callout" data-kind="tip"><p><strong>Next step.</strong> Read <a href="what-backward-keeps.html">What the backward pass keeps</a> to see which numbers from the forward pass must stay in memory so gradients can be computed.</p></aside>

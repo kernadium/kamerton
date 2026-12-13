@@ -1,0 +1,92 @@
+/* gpu-bits: FP32 / BF16 bit explorer. Field hues: sign viz-4, exponent viz-5, fraction viz-6. */
+.gb { container-type: inline-size; display: grid; gap: 16px; font-variant-numeric: tabular-nums; }
+.gb p { margin: 0; }
+.gb-title { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+.gb-sub, .gb-why { font-size: 13px; color: color-mix(in oklch, currentColor 74%, transparent); }
+.gb-controls { display: grid; gap: 8px; }
+.gb-controls label { font-size: 13px; font-weight: 600; }
+.gb input[type=text] {
+  font: inherit; font-family: var(--font-mono, ui-monospace, monospace); font-size: 18px; color: inherit;
+  padding: 10px 14px; border-radius: 12px; width: 100%; box-sizing: border-box;
+  border: 1px solid color-mix(in oklch, currentColor 18%, transparent);
+  background: color-mix(in oklch, currentColor 4%, transparent);
+  transition: border-color .18s ease-out, box-shadow .18s ease-out;
+}
+.gb input[type=text]:focus-visible { outline: none; border-color: var(--viz-5, currentColor); box-shadow: 0 0 0 3px color-mix(in oklch, var(--viz-5, currentColor) 30%, transparent); }
+.gb input[aria-invalid=true] { border-color: var(--viz-4, currentColor); }
+.gb-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.gb-presets button {
+  font: inherit; font-size: 13px; color: inherit; cursor: pointer; padding: 5px 10px; border-radius: 10px;
+  border: 1px solid color-mix(in oklch, currentColor 16%, transparent);
+  background: color-mix(in oklch, currentColor 4%, transparent);
+  transition: background-color .18s ease-out;
+}
+.gb-presets button:hover { background: color-mix(in oklch, currentColor 10%, transparent); }
+.gb-presets button:focus-visible { outline: 2px solid var(--viz-5, currentColor); outline-offset: 2px; }
+.gb-bits { display: grid; gap: 6px; }
+.gb-lab { font-size: 12px; font-weight: 600; display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+.gb-chip {
+  font-family: var(--font-mono, ui-monospace, monospace); font-weight: 500; font-size: 11.5px;
+  padding: 1px 7px; border-radius: 999px; border: 1px solid color-mix(in oklch, currentColor 16%, transparent);
+}
+.gb-cells { display: grid; grid-template-columns: repeat(32, minmax(0, 1fr)); gap: 3px; }
+.gb-cell {
+  --hue: currentColor;
+  display: grid; place-items: center; aspect-ratio: 3 / 4; min-width: 0; border-radius: 5px;
+  font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; line-height: 1;
+  border: 1px solid color-mix(in oklch, var(--hue) 45%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklch, var(--hue) 10%, transparent), color-mix(in oklch, var(--hue) 4%, transparent));
+  transition: background-color .2s ease-out, color .2s ease-out;
+}
+.gb-cell.on {
+  background: linear-gradient(180deg, color-mix(in oklch, var(--hue) 70%, transparent), color-mix(in oklch, var(--hue) 52%, transparent));
+  font-weight: 700;
+}
+.f-sign { --hue: var(--viz-4, currentColor); }
+.f-exp { --hue: var(--viz-5, currentColor); }
+.f-frac { --hue: var(--viz-6, currentColor); }
+.gb-cell.is-drop { opacity: .55; border-style: dashed; }
+.gb-cell.is-half { box-shadow: inset 0 -3px 0 color-mix(in oklch, currentColor 45%, transparent); }
+.gb-cell.is-tie { opacity: 1; outline: 2px solid currentColor; outline-offset: 1px; }
+.gb-cell.changed { outline: 2px solid var(--viz-4, currentColor); outline-offset: 1px; }
+.gb-cell.flip { animation: gb-flip .35s ease-out; }
+@keyframes gb-flip { 0% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.gb-keep { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; font-size: 11.5px; }
+.gb-keep span { padding-top: 4px; border-top: 2px solid color-mix(in oklch, currentColor 30%, transparent); opacity: .8; }
+.gb-keep span + span { border-top-style: dashed; text-align: right; }
+.gb-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; padding: 0; margin: 0; font-size: 12px; }
+.gb-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.gb-sw { width: 12px; height: 12px; border-radius: 3px; background: color-mix(in oklch, var(--hue) 65%, transparent); }
+.gb-sw.f-drop { background: none; border: 1px dashed color-mix(in oklch, currentColor 50%, transparent); }
+.gb-line { display: block; width: 100%; height: auto; overflow: visible; }
+.gb-line.is-off { opacity: .35; }
+.gb-t { font-size: 13px; fill: currentColor; }
+.gb-strong { font-weight: 600; }
+.gb-muted { fill: color-mix(in oklch, currentColor 60%, transparent); }
+.gb-axis { stroke: color-mix(in oklch, currentColor 35%, transparent); stroke-width: 1.5; }
+.gb-mid { stroke: color-mix(in oklch, currentColor 40%, transparent); stroke-dasharray: 3 3; }
+.gb-tick { stroke: color-mix(in oklch, currentColor 55%, transparent); stroke-width: 2; stroke-linecap: round; transition: stroke .2s ease-out; }
+.gb-tick.is-pick { stroke: var(--viz-5, currentColor); stroke-width: 4; }
+.gb-arc { fill: none; stroke: var(--viz-5, currentColor); stroke-width: 2; }
+.gb-ah { fill: var(--viz-5, currentColor); }
+.gb-x { fill: var(--viz-6, currentColor); stroke: var(--surface, Canvas); stroke-width: 2.5; }
+.gb-read { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.gb-read > div {
+  padding: 10px 12px; border-radius: 12px;
+  border: 1px solid color-mix(in oklch, currentColor 12%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklch, currentColor 5%, transparent), transparent);
+}
+.gb-read dt { font-size: 12px; opacity: .72; }
+.gb-read dd { margin: 4px 0 0; font-size: 16px; font-weight: 650; overflow-wrap: anywhere; }
+.gb-formula { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; opacity: .85; }
+.gb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@container (max-width: 620px) {
+  .gb-cells { grid-template-columns: repeat(16, minmax(0, 1fr)); }
+  .gb-keep { grid-template-columns: 1fr; }
+  .gb-keep span + span { text-align: left; }
+  .gb-read { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gb-t { font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gb *, .gb *::before { transition: none !important; animation: none !important; }
+}

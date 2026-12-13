@@ -1,0 +1,537 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kamerton:hardware-limits:rocm:report:1.0",
+  "title": "Standalone diagnostic ROCm full-output verified hardware limits",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "policy_id",
+    "evidence_kind",
+    "session_id",
+    "execution_binding",
+    "measurement_binding",
+    "compute",
+    "memory_bandwidth"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "2.0"
+    },
+    "policy_id": {
+      "const": "diagnostic_rocm_roofs_v1"
+    },
+    "evidence_kind": {
+      "const": "executed_probe"
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "execution_binding": {
+      "$ref": "#/$defs/executionBinding"
+    },
+    "measurement_binding": {
+      "$ref": "#/$defs/measurementBinding"
+    },
+    "compute": {
+      "$ref": "#/$defs/computeProbe"
+    },
+    "memory_bandwidth": {
+      "$ref": "#/$defs/bandwidthProbe"
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "decimalInteger": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "positiveDecimalInteger": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "executable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "executed_repository_relative_path",
+        "evidence_repository_relative_path",
+        "sha256",
+        "byte_count"
+      ],
+      "properties": {
+        "executed_repository_relative_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_repository_relative_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "byte_count": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        }
+      }
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ordinal",
+        "name",
+        "architecture",
+        "pci_bus_id",
+        "total_global_memory_bytes",
+        "l2_cache_bytes"
+      ],
+      "properties": {
+        "ordinal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "architecture": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pci_bus_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "total_global_memory_bytes": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "l2_cache_bytes": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hip_runtime_version",
+        "hip_driver_version",
+        "rocblas_version",
+        "compiler_id",
+        "compiler_version",
+        "build_type",
+        "kernel_release",
+        "byte_order",
+        "hip_library",
+        "rocblas_library"
+      ],
+      "properties": {
+        "hip_runtime_version": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "hip_driver_version": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "rocblas_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "compiler_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192
+        },
+        "compiler_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192
+        },
+        "build_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192
+        },
+        "kernel_release": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8192
+        },
+        "byte_order": {
+          "enum": [
+            "little",
+            "big"
+          ]
+        },
+        "hip_library": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "loaded_absolute_path",
+            "sha256",
+            "byte_count"
+          ],
+          "properties": {
+            "loaded_absolute_path": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 8192,
+              "pattern": "^/"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "byte_count": {
+              "$ref": "#/$defs/positiveDecimalInteger"
+            }
+          }
+        },
+        "rocblas_library": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "loaded_absolute_path",
+            "sha256",
+            "byte_count"
+          ],
+          "properties": {
+            "loaded_absolute_path": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 8192,
+              "pattern": "^/"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "byte_count": {
+              "$ref": "#/$defs/positiveDecimalInteger"
+            }
+          }
+        }
+      }
+    },
+    "executionBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "sha256",
+        "executable",
+        "device",
+        "runtime",
+        "source"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "sha256-nul-delimited-v1"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "executable": {
+          "$ref": "#/$defs/executable"
+        },
+        "device": {
+          "$ref": "#/$defs/device"
+        },
+        "runtime": {
+          "$ref": "#/$defs/runtime"
+        },
+        "source": {
+          "$ref": "source-fields.schema.json"
+        }
+      }
+    },
+    "measurementBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "sha256"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "sha256-nul-delimited-v1"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "rawSamples": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "warmup_iterations",
+        "iterations_per_sample",
+        "sample_durations_nanoseconds",
+        "samples_per_second",
+        "median_per_second"
+      ],
+      "properties": {
+        "warmup_iterations": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "iterations_per_sample": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sample_durations_nanoseconds": {
+          "type": "array",
+          "minItems": 8,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/positiveDecimalInteger"
+          }
+        },
+        "samples_per_second": {
+          "type": "array",
+          "minItems": 8,
+          "maxItems": 64,
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "median_per_second": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "computeProbe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "probe_id",
+        "kind",
+        "execution_binding_sha256",
+        "measurement_binding_sha256",
+        "synchronization",
+        "datatype",
+        "matrix_order",
+        "transpose_left",
+        "transpose_right",
+        "alpha",
+        "beta",
+        "dimensions",
+        "operations_per_iteration",
+        "correctness_witness",
+        "raw_samples",
+        "accumulation_datatype",
+        "output_datatype"
+      ],
+      "properties": {
+        "probe_id": {
+          "const": "rocm-rocblas-gemm-v2"
+        },
+        "kind": {
+          "const": "synchronized_rocblas_gemm"
+        },
+        "execution_binding_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "measurement_binding_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "synchronization": {
+          "description": "Host elapsed time through stream completion measured with CLOCK_MONOTONIC_RAW.",
+          "const": "host_monotonic_raw_clock_with_stream_sync"
+        },
+        "datatype": {
+          "enum": [
+            "bf16",
+            "fp32"
+          ]
+        },
+        "matrix_order": {
+          "const": "column_major"
+        },
+        "transpose_left": {
+          "const": false
+        },
+        "transpose_right": {
+          "const": false
+        },
+        "alpha": {
+          "const": 1
+        },
+        "beta": {
+          "const": 0
+        },
+        "dimensions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rows",
+            "columns",
+            "contraction"
+          ],
+          "properties": {
+            "rows": {
+              "$ref": "#/$defs/positiveDecimalInteger"
+            },
+            "columns": {
+              "$ref": "#/$defs/positiveDecimalInteger"
+            },
+            "contraction": {
+              "$ref": "#/$defs/positiveDecimalInteger"
+            }
+          }
+        },
+        "operations_per_iteration": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "correctness_witness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "poison_all_output_elements",
+            "expected_output_sha256",
+            "observed_output_sha256",
+            "validated_sample_count"
+          ],
+          "properties": {
+            "kind": {
+              "const": "complete_dense_ones_output_sha256"
+            },
+            "poison_all_output_elements": {
+              "const": true
+            },
+            "expected_output_sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "observed_output_sha256": {
+              "type": "array",
+              "minItems": 8,
+              "maxItems": 64,
+              "items": {
+                "$ref": "#/$defs/sha256"
+              }
+            },
+            "validated_sample_count": {
+              "type": "integer",
+              "minimum": 8,
+              "maximum": 64
+            }
+          }
+        },
+        "raw_samples": {
+          "$ref": "#/$defs/rawSamples"
+        },
+        "accumulation_datatype": {
+          "const": "fp32"
+        },
+        "output_datatype": {
+          "enum": [
+            "bf16",
+            "fp32"
+          ]
+        }
+      }
+    },
+    "bandwidthProbe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "probe_id",
+        "kind",
+        "execution_binding_sha256",
+        "measurement_binding_sha256",
+        "synchronization",
+        "copy_direction",
+        "source_and_destination_disjoint",
+        "buffer_bytes",
+        "read_bytes_per_iteration",
+        "written_bytes_per_iteration",
+        "transferred_bytes_per_iteration",
+        "correctness_witness",
+        "raw_samples"
+      ],
+      "properties": {
+        "probe_id": {
+          "const": "rocm-device-copy-bandwidth-v1"
+        },
+        "kind": {
+          "const": "synchronized_device_to_device_copy"
+        },
+        "execution_binding_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "measurement_binding_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "synchronization": {
+          "description": "Host elapsed time through stream completion measured with CLOCK_MONOTONIC_RAW.",
+          "const": "host_monotonic_raw_clock_with_stream_sync"
+        },
+        "copy_direction": {
+          "const": "same_device_device_to_device"
+        },
+        "source_and_destination_disjoint": {
+          "const": true
+        },
+        "buffer_bytes": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "read_bytes_per_iteration": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "written_bytes_per_iteration": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "transferred_bytes_per_iteration": {
+          "$ref": "#/$defs/positiveDecimalInteger"
+        },
+        "correctness_witness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "poison_all_destination_bytes",
+            "expected_output_sha256",
+            "observed_output_sha256",
+            "validated_sample_count"
+          ],
+          "properties": {
+            "kind": {
+              "const": "complete_copy_sha256"
+            },
+            "poison_all_destination_bytes": {
+              "const": true
+            },
+            "expected_output_sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "observed_output_sha256": {
+              "type": "array",
+              "minItems": 8,
+              "maxItems": 64,
+              "items": {
+                "$ref": "#/$defs/sha256"
+              }
+            },
+            "validated_sample_count": {
+              "type": "integer",
+              "minimum": 8,
+              "maximum": 64
+            }
+          }
+        },
+        "raw_samples": {
+          "$ref": "#/$defs/rawSamples"
+        }
+      }
+    }
+  }
+}

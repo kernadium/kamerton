@@ -1,0 +1,66 @@
+<!-- page: {"title": "AdamW", "summary": "How the optimizer turns each gradient into a step of about the learning rate, with decoupled weight decay and per-neuron memory."} -->
+<h2 id="idea">The idea</h2>
+<div data-level="simple">
+<p>Picture walking down a bumpy hill in the dark. You do not leap wildly on steep patches or freeze on flat ones. Instead, you take steady, safe steps.</p>
+<p>After the backward pass gives every weight a gradient (a blame score showing which way raised the error), AdamW steps against it and picks a safe size. It keeps two short memories for each weight. One tracks the usual gradient direction: factor {{fact:story.optimizers.adamw32.beta_one|f1}} keeps most of the old memory and mixes in a small share of the new gradient. The other tracks how big gradients usually are, keeping even more of its old memory (factor {{fact:story.optimizers.adamw32.beta_two|f2}}).</p>
+<p>AdamW divides the usual direction by the usual size, plus a tiny safety number ({{fact:story.optimizers.adamw32.optimizer_epsilon|sig1}}) so it never divides by zero. Then it multiplies by a step-size knob called the learning rate ({{fact:story.optimizers.adamw32.learning_rate|f2}}) and steps opposite the gradient. So a weight with a clear gradient moves by about {{fact:story.optimizers.adamw32.learning_rate|f2}}, whether its gradient is huge or tiny. It also gently shrinks each old FP32 master weight directly with weight decay ({{fact:story.optimizers.adamw32.weight_decay|f1}}) before the gradient step.</p>
+<p>The numbers below use real gradients from our <strong>made-up film story</strong>.</p>
+<details class="maths-disclosure">
+<summary>Show me the maths</summary>
+<div class="tex-display">m \leftarrow \beta_1 m + (1 - \beta_1)\,g,\qquad v \leftarrow \beta_2 v + (1 - \beta_2)\,g^2,\qquad w \leftarrow w\,(1 - \eta\lambda) - \eta\,\frac{\hat m}{\sqrt{\hat v} + \varepsilon}</div>
+<p>In plain words: blend the new gradient into the direction memory and its square into the size memory. Divide both memories by a warm-up factor (the hat symbols) so early steps are not held back by starting from zero. Then shrink the old weight slightly and step by the learning rate times the balanced push.</p>
+</details>
+</div>
+<div data-level="expert">
+<div class="tex-display">m \leftarrow \beta_1 m + (1 - \beta_1)\,g,\qquad v \leftarrow \beta_2 v + (1 - \beta_2)\,g^2,\qquad w \leftarrow w\,(1 - \eta\lambda) - \eta\,\frac{\hat m}{\sqrt{\hat v} + \varepsilon}</div>
+<p>with <span class="tex">\hat m = m/(1 - P_1)</span> and <span class="tex">\hat v = v/(1 - P_2)</span>, where <span class="tex">P_1</span> and <span class="tex">P_2</span> are the update cohort's running binary32 products of <span class="tex">\beta_1</span> and <span class="tex">\beta_2</span>, updated as <span class="tex">P \leftarrow \mathrm{fl}_{32}(P\,\beta)</span> before each update: <span class="tex">\beta^{k}</span> in real arithmetic, possibly different in the last bit. The tiny profile uses <span class="tex">\eta</span> = {{fact:story.optimizers.adamw32.learning_rate|f2}}, <span class="tex">\beta_1</span> = {{fact:story.optimizers.adamw32.beta_one|f1}}, <span class="tex">\beta_2</span> = {{fact:story.optimizers.adamw32.beta_two|f2}}, <span class="tex">\varepsilon</span> = {{fact:story.optimizers.adamw32.optimizer_epsilon|pow10}} and <span class="tex">\lambda</span> = {{fact:story.optimizers.adamw32.weight_decay|f1}}, each stored as binary32. Decay is decoupled: it multiplies the old FP32 master weight before the gradient step. The examples use the tiny network's reference gradients for the film story's two fictional, illustrative evenings.</p>
+</div>
+<figure class="figure">
+<div class="figure-stage" data-figure="nn-adamw"></div>
+<figcaption><strong>An explorable AdamW step.</strong> The presets load real starting weights and their gradients from the two evenings; move the sliders to see the step recomputed. Steps after the first assume the same gradient every time.</figcaption>
+<noscript><p>Bias of the enjoyment score: weight {{fact:story.train.init.output_projection.bias.0|num}}, gradient {{fact:story.train.grad.output_projection.bias.0|f3}}, no decay: the weight becomes {{fact:story.train.adamw_step1.output_projection.bias.0|f4}}. Final normalization scale: weight {{fact:story.train.init.final_normalization.normalization_scale.0|num}}, gradient {{fact:story.train.grad.final_normalization.normalization_scale.0|f3}}: decay, then a step of {{fact:story.optimizers.adamw32.learning_rate|f2}} downwards, give {{fact:story.train.adamw_step1.final_normalization.normalization_scale.0|f3}}. Plain gradient descent would instead move each weight by the learning rate times its gradient.</p></noscript>
+</figure>
+
+<h2 id="normalized-step">Why every step is about the same size</h2>
+<div data-level="simple">
+<p>Plain gradient descent multiplies the learning rate straight by the gradient. So a weight with a huge gradient jumps far, while a weight with a tiny gradient barely budges.</p>
+<p>AdamW evens out those steps by dividing by the usual push size first. Take two real weights in our tiny network after both evenings.</p>
+<p>Take one final output weight. It starts at {{fact:story.train.init.output_projection.weight.1.1|f3}} and gets a big negative gradient of {{fact:story.train.grad.output_projection.weight.1.1|f3}}. Moving against that negative gradient lifts the weight up to {{fact:story.train.adamw_step1.output_projection.weight.1.1|f3}}.</p>
+<p>Now take one down-table weight from the block. It starts at {{fact:story.train.init.blocks.00000000.down_projection.weight.1.1|f3}} and gets a tiny negative gradient of {{fact:story.train.grad.blocks.00000000.down_projection.weight.1.1|f3}}. Moving against it lifts the weight to {{fact:story.train.adamw_step1.blocks.00000000.down_projection.weight.1.1|f3}}. Even though the first gradient is far larger, AdamW moves both weights by about {{fact:story.optimizers.adamw32.learning_rate|f2}}.</p>
+</div>
+<div data-level="expert">
+<p>On the first step from zero moments, <span class="tex">\hat m_1 = g</span> and <span class="tex">\hat v_1 = g^2</span> in real arithmetic, so the gradient term is <span class="tex">\eta\,g/(|g| + \varepsilon)</span>: a step of <span class="tex">\eta</span> for <span class="tex">|g| \gg \varepsilon</span>, which shrinks towards zero only once <span class="tex">|g|</span> is no longer large compared with <span class="tex">\varepsilon</span>. Example: the output weight <span class="tex">W_{\mathrm{out}}[2,2]</span>, from the second evened-out (final-normalized) running value to the sleepiness score, starts at {{fact:story.train.init.output_projection.weight.1.1|f7}} with gradient {{fact:story.train.grad.output_projection.weight.1.1|f7}} and becomes {{fact:story.train.adamw_step1.output_projection.weight.1.1|f7}}; the down weight <span class="tex">W_{\mathrm{down}}[2,2]</span>, one of the second hidden neuron's outgoing weights, starts at {{fact:story.train.init.blocks.00000000.down_projection.weight.1.1|f7}} with gradient {{fact:story.train.grad.blocks.00000000.down_projection.weight.1.1|f7}} and becomes {{fact:story.train.adamw_step1.blocks.00000000.down_projection.weight.1.1|f7}}. Both are <span class="tex">(1 - \eta\lambda)\,w + \eta</span>, although their gradients differ greatly in size.</p>
+</div>
+
+<h2 id="bias-correction">Bias correction, per neuron</h2>
+<div data-level="simple">
+<p>Both running memories start at zero. On step one, they only soak up a small share of the first push, so they look too tiny.</p>
+<p>Bias correction scales them back up based on how many updates that group has seen. We track age per neuron group, called an update cohort. Each cohort holds one neuron's up row, gate row, and outgoing down column.</p>
+<p>A frozen neuron is skipped completely — no weight decay and no memory update — and keeps its age. A <a href="neuron-reset.html">reset neuron</a> clears its memories and starts counting again from zero.</p>
+</div>
+<div data-level="expert">
+<p>Bias correction uses each update cohort's own running products of <span class="tex">\beta_1</span> and <span class="tex">\beta_2</span> instead of a global step count. A cohort is one neuron's up row, gate row and down column; frozen cohorts are skipped entirely (no decay, no moment update) and keep their age; a cohort restarted with fresh weights has its moments zeroed and <a href="neuron-reset.html">both products reset to one</a>, so its age starts again from zero. All arithmetic is FP32 with one rounding per operation:</p>
+</div>
+<figure class="codeblock" data-lang="python" data-file="canonical-reference/src/kamerton_canonical/optimizer/update/update.py" data-anchor="@np.errstate(over=&quot;ignore&quot;, invalid=&quot;ignore&quot;, divide=&quot;ignore&quot;)" data-count="80"><figcaption><span class="code-symbol">_update_parameter</span></figcaption><pre><code></code></pre></figure>
+
+<h2 id="decay">Weight decay, and what is exempt</h2>
+<div data-level="simple">
+<p>Think of gentle friction that stops weights from growing huge for no reason. Before each gradient step, weight decay shrinks every old FP32 master weight directly using the learning rate ({{fact:story.optimizers.adamw32.learning_rate|f2}}) and decay rate ({{fact:story.optimizers.adamw32.weight_decay|f1}}). Because it stays separate (decoupled) from the gradient, the size memory does not rescale it.</p>
+<p>The output bias (the single constant offset added to each final score) skips weight decay completely. So on step one, the enjoyment bias moves from {{fact:story.train.init.output_projection.bias.0|num}} straight to {{fact:story.train.adamw_step1.output_projection.bias.0|f4}}.</p>
+</div>
+<div data-level="expert">
+<p><span class="tex">w \leftarrow w(1 - \eta\lambda)</span> is applied to every trainable tensor except <span class="tex">b_{\mathrm{out}}</span>, whose decay factor is one: on the first step, <span class="tex">b_{\mathrm{out}}[1]</span> goes from {{fact:story.train.init.output_projection.bias.0|num}} to {{fact:story.train.adamw_step1.output_projection.bias.0|f10}}, binary32 <span class="tex">\eta</span>. Because decay is decoupled from the moments, it is not rescaled by <span class="tex">1/\sqrt{\hat v}</span> as L2 regularization through the gradient would be.</p>
+</div>
+
+<!-- engine-code:adamw_update -->
+
+<h2 id="eight-bit">Optimizer memory in eight bits</h2>
+<div data-level="simple">
+<p>Keeping two 32-bit memories per weight takes twice the memory of the weights themselves. For large weight tables with at least {{fact:opt.q8_threshold|int}} values, we can compress those memories into one-byte (8-bit) codes.</p>
+<p>Each block of {{fact:opt.block_size}} values shares one FP32 absmax scale (the biggest size in that block). Each entry stores one of {{fact:opt.q8_codes}} lookup codes from the bitsandbytes code map. On each step, the engine unpacks each byte back into FP32 using that scale. It runs the update in FP32, then packs the new memories back into bytes. That shrinks big tables nearly four times. Our tiny network sits far below that cutoff, so it stays in 32-bit state.</p>
+</div>
+<div data-level="expert">
+<p>Hybrid blockwise AdamW8bit stores the moments of matrices with at least {{fact:opt.q8_threshold|int}} elements as 8-bit codes from the bitsandbytes dynamic map ({{fact:opt.q8_codes}} codes), with one FP32 absmax scale per block of {{fact:opt.block_size}} elements. Each step decodes the stored codes to FP32, computes the new moments, uses those for the update, and re-encodes them. The tiny network's matrices are far below the threshold, so it always uses 32-bit state.</p>
+</div>
+
+<aside class="callout" data-kind="note"><p><strong>Another optimizer: Muon.</strong> Muon is optional, in both a 32-bit and an 8-bit blockwise form. The reference program and {{fact:kp.muon_engine_list}} offer both. Every other engine trains with 32-bit and 8-bit AdamW. See <a href="optimizers.html">Muon and the optimizer family</a>.</p></aside>

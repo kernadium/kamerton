@@ -1,0 +1,50 @@
+/* Watch: training. Scene styles; the player and kit styles come from the explainer folder. */
+@import url("../explainer/player.css");
+@import url("../explainer/optim/guide.css");
+
+.xt .xt-hero { font-size: 64px; font-weight: 700; letter-spacing: -0.035em; }
+.xt .xt-panel { fill: var(--xp-screen-2); stroke: color-mix(in oklch, var(--xp-ink) 14%, transparent); stroke-width: 4; }
+.xt .xt-l1bg { fill: var(--xp-screen-2); stroke: color-mix(in oklch, var(--xp-act) 60%, transparent); stroke-width: 15; }
+.xt .xt-l2bg { fill: var(--xp-screen); }
+.xt .xt-hidden { display: none; }
+.xt .xt-vlabel { font-size: 60px; font-style: italic; font-weight: 520; fill: var(--xp-ink); }
+.xt .xt-val { font-size: 32px; font-weight: 600; fill: var(--xp-ink); }
+.xt .xt-gval { fill: var(--xp-ink); }
+.xt .xt-ghead { font-size: 40px; font-weight: 560; fill: var(--xp-ink); }
+.xt .xt-big { font-size: 64px; font-weight: 700; letter-spacing: -0.02em; fill: var(--xp-ink); }
+.xt .xt-big-l { font-style: italic; fill: var(--xp-loss); }
+.xt .xt-cache { font-size: 30px; fill: var(--xp-muted); }
+.xt .xt-badge { fill: color-mix(in oklch, var(--xp-grad) 20%, var(--xp-screen)); stroke: var(--xp-grad); stroke-width: 3; }
+.xt .xt-badge-t { font-size: 26px; font-weight: 650; fill: var(--xp-ink); font-style: italic; }
+.xt .xt-plus { fill: color-mix(in oklch, var(--xp-act) var(--xp-tint), var(--xp-screen)); stroke: color-mix(in oklch, var(--xp-act) 72%, transparent); stroke-width: 4; }
+.xt .xt-plus-x { stroke: var(--xp-ink); stroke-width: 6; stroke-linecap: round; }
+.xt .xt-col { font-size: 34px; font-weight: 540; fill: var(--xp-muted); }
+.xt .xt-op { font-size: 52px; fill: var(--xp-muted); }
+.xt .xt-rule { stroke: var(--xp-line); stroke-width: 4; stroke-linecap: round; }
+.xt .xt-sum-l { font-size: 40px; font-weight: 560; fill: var(--xp-ink); }
+.xt .xt-meter { fill: color-mix(in oklch, var(--xp-ink) 5%, var(--xp-screen)); stroke: color-mix(in oklch, var(--role) 55%, transparent); stroke-width: 3; }
+.xt .xt-meter-fill { fill: color-mix(in oklch, var(--role) 75%, transparent); }
+.xt .xt-num { font-size: 40px; }
+.xt .xt-zero { stroke: var(--xp-muted); stroke-width: 3; stroke-dasharray: 6 6; }
+.xt .xt-curve { fill: none; stroke: var(--xp-act); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.xk-role-ink { --role: color-mix(in oklch, var(--xp-ink) 45%, transparent); }
+
+/* Optimizer selector (above the screen) */
+.xp-opt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 10px; padding: 4px; border-radius: 12px; width: fit-content; max-width: 100%;
+  background: var(--kbd-bg, transparent); border: 1px solid var(--border, transparent); }
+.xp-opt-l { padding: 0 8px 0 6px; font: 650 11.5px/1 var(--font-sans, system-ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-subtle); }
+.xp-opt-b { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border-radius: 8px; font: 600 13px/1 var(--font-sans, system-ui); color: var(--fg-muted);
+  transition: background 150ms, color 150ms; }
+.xp-opt-b:hover { color: var(--fg); }
+.xp-opt-b[aria-checked="true"] { color: var(--fg); background: var(--surface-hover); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--border-strong); }
+.xp-opt-b:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.xp-opt-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.xp-opt-ours { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); padding: 2px 5px; border-radius: 5px; background: var(--accent-soft); }
+.xp-opt-cmp { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--illus); padding: 2px 5px; border-radius: 5px; border: 1px dashed color-mix(in oklch, var(--illus) 55%, transparent); }
+@media (max-width: 560px) {
+  .xp-opt { width: 100%; justify-content: space-between; gap: 2px; }
+  .xp-opt-l, .xp-opt-cmp, .xp-opt-ours { display: none; }
+  .xp-opt-b { padding: 0 9px; font-size: 12.5px; }
+  .xp-opt-b:not([data-opt="adamw"]) { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--illus) 35%, transparent); }
+  .xp-opt-b[aria-checked="true"]:not([data-opt="adamw"]) { box-shadow: var(--shadow-1), inset 0 0 0 1px color-mix(in oklch, var(--illus) 60%, transparent); }
+}

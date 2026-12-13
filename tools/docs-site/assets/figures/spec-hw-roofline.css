@@ -1,0 +1,22 @@
+/* spec-hw-roofline: schematic roofline. Main roof --viz-2, workload --viz-6, advertised --viz-5 (dashed). */
+.hrf .hrf-slider { display: grid; grid-template-columns: auto auto minmax(120px, 1fr) auto; align-items: center; gap: 10px; font-size: 13px; }
+.hrf .hrf-region.is-mem { fill: color-mix(in oklch, var(--sf-3) 7%, transparent); }
+.hrf .hrf-region.is-comp { fill: color-mix(in oklch, var(--sf-1) 6%, transparent); }
+.hrf .hrf-axis { stroke: var(--sf-line); stroke-width: 1.5; }
+.hrf .hrf-arrow { fill: none; stroke: var(--sf-line); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.hrf .hrf-roof { fill: none; stroke-linecap: round; stroke-linejoin: round; transition: d 220ms ease-out; }
+.hrf .hrf-roof.is-main { stroke: var(--sf-2); stroke-width: 3; }
+.hrf .hrf-roof.is-other { stroke: var(--sf-line); stroke-width: 2; }
+.hrf .hrf-roof.is-adv { stroke: var(--sf-5); stroke-width: 2; stroke-dasharray: 7 6; }
+.hrf .hrf-ridge { stroke: var(--sf-line); stroke-width: 1; stroke-dasharray: 2 4; }
+.hrf .hrf-room { stroke: var(--sf-muted); stroke-width: 1.5; stroke-dasharray: 2 3; }
+.hrf .hrf-work { fill: var(--sf-6); }
+.hrf .hrf-zone { font-size: 11.5px; letter-spacing: 0.02em; }
+.hrf .hrf-legend i.hrf-dash { background: repeating-linear-gradient(90deg, var(--k) 0 5px, transparent 5px 8px); height: 2px; }
+.hrf .hrf-legend i.hrf-dot { background: repeating-linear-gradient(90deg, var(--k) 0 2px, transparent 2px 5px); height: 2px; }
+.hrf .hrf-read { min-height: 3.4em; }
+@container (max-width: 560px) {
+  .hrf .hrf-slider { grid-template-columns: auto 1fr; }
+  .hrf .hrf-slider .sf-note { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .hrf .hrf-roof { transition: none; } }

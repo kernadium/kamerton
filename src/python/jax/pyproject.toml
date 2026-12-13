@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kamerton-jax"
+version = "0.1.0"
+description = "Preview Kamerton JAX engine operations"
+requires-python = ">=3.14,<3.15"
+dependencies = []
+
+[project.urls]
+Documentation = "https://kamerton.kernadium.dev/"
+
+[project.scripts]
+kamerton-engine-python_jax = "kamerton_jax.runner.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "truthy-bool", "deprecated"]
+explicit_package_bases = true
+mypy_path = ["src"]
+
+[tool.pytest.ini_options]
+addopts = "--strict-config --strict-markers -ra"
+filterwarnings = ["error"]
+markers = ["rocm: requires the physical JAX ROCm execution route"]
+python_classes = ["When*"]
+python_functions = ["should_*", "test_should_*"]
+pythonpath = ["src", "tests", "../../../tools/test-harness/tests", "../../../tools/test-harness/src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = [
+  "A", "ANN", "ARG", "B", "C4", "C90", "E", "F", "I", "N", "PERF",
+  "PGH004", "PIE", "PL", "PT011", "PT012", "PTH", "RET503", "RET504",
+  "RUF", "SIM", "UP", "W",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.isort]
+known-first-party = ["kamerton_jax"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["PLR2004"]
+# A function-local static import keeps host contract collection independent of JAX runtime
+# initialization while remaining visible to the ARCH-001 optimizer-device AST scanner.
+"**/kamerton_jax/_internal/optimizer_reset_adapter.py" = ["PLC0415"]
+"**/kamerton_jax/_internal/optimizer_step_adapter.py" = ["PLC0415"]

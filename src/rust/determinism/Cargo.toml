@@ -1,0 +1,15 @@
+[package]
+name = "kamerton-determinism"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+rust-version.workspace = true
+
+[features]
+test-support = []
+
+[dev-dependencies]
+rstest.workspace = true
+
+[lints]
+workspace = true

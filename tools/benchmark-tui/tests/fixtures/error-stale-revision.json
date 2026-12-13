@@ -1,0 +1,1 @@
+{"command":"queue.add","data":null,"errors":[{"code":"BENCH_QUEUE_REVISION","message":"expected revision 0, observed 2"}],"schema":"kamerton.benchmark-command-envelope/v1","status":"error"}

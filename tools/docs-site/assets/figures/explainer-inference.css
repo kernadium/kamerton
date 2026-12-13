@@ -1,0 +1,62 @@
+/* Watch: inference. Scene styles; the player and kit styles come from the explainer folder. */
+@import url("../explainer/player.css");
+@import url("../explainer/optim/guide.css");
+
+.xi .xi-hero { font-size: 64px; font-weight: 700; letter-spacing: -0.035em; }
+.xi .xi-l1bg { fill: var(--xp-screen-2); stroke: color-mix(in oklch, var(--xp-act) 60%, transparent); stroke-width: 15; }
+.xi .xi-l2bg { fill: var(--xp-screen); }
+.xi .xi-key { fill: color-mix(in oklch, var(--role) 30%, var(--xp-screen)); stroke: var(--role); stroke-width: 3; }
+.xi .xi-plus { fill: color-mix(in oklch, var(--xp-act) var(--xp-tint), var(--xp-screen)); stroke: color-mix(in oklch, var(--xp-act) 72%, transparent); stroke-width: 4; }
+.xi .xi-plus-x { stroke: var(--xp-ink); stroke-width: 6; stroke-linecap: round; }
+.xi .xi-vlabel { font-size: 60px; font-style: italic; font-weight: 520; fill: var(--xp-ink); }
+.xi .xi-vlabel-s { font-size: 46px; font-style: italic; font-weight: 520; fill: var(--xp-muted); }
+.xi .xi-area-lab { font-size: 34px; font-weight: 560; fill: var(--xp-ink); }
+.xi .xi-hidden { display: none; }
+.xi .xi-dim { fill: none; stroke: var(--xp-act); stroke-width: 4; stroke-linecap: round; }
+.xi .xi-big { font-size: 64px; font-weight: 680; letter-spacing: -0.02em; fill: var(--xp-ink); }
+.xi .xi-big-op { fill: var(--xp-act); }
+.xi .xi-times { font-size: 52px; font-weight: 500; fill: var(--xp-muted); }
+.xi .xi-sum { font-size: 40px; font-weight: 520; fill: var(--xp-muted); }
+.xi .xi-sum-v { fill: var(--xp-ink); font-weight: 680; }
+.xi .xi-axis-lab { font-size: 34px; font-style: italic; fill: var(--xp-muted); }
+.xi .xi-pt-lab { font-size: 32px; font-weight: 520; fill: var(--xp-muted); }
+.xi .xi-pt-strong { fill: var(--xp-ink); font-weight: 650; }
+.xi .xi-col-lab { font-size: 36px; font-weight: 520; fill: var(--xp-muted); }
+.xi .xi-plus-sign { font-size: 72px; font-weight: 400; fill: var(--xp-muted); }
+.xi .xi-rule { stroke: var(--xp-line); stroke-width: 4; stroke-linecap: round; }
+.xi .xi-prod .xk-cell-body { stroke-dasharray: 8 8; }
+.xi .xi-times-s { font-size: 40px; font-weight: 500; fill: var(--xp-muted); }
+
+/* The story card: two made-up evenings. */
+.xi .xi-illus { fill: var(--illus, var(--xp-loss)); }
+.xi .xi-ev-bg { fill: color-mix(in oklch, var(--xp-act) 6%, var(--xp-screen-2)); stroke: color-mix(in oklch, var(--xp-act) 38%, transparent); stroke-width: 2.5; filter: drop-shadow(0 14px 30px oklch(0% 0 0 / 0.22)); }
+.xi .xi-ev-v { font-size: 44px; font-weight: 680; letter-spacing: -0.02em; fill: var(--xp-ink); font-variant-numeric: tabular-nums; }
+.xi .xi-bar-track { fill: color-mix(in oklch, var(--xp-ink) 9%, transparent); }
+.xi .xi-bar-fill { fill: color-mix(in oklch, var(--xp-act) 78%, transparent); }
+.xi .xi-ev-foot { font-size: 28px; fill: var(--xp-muted); font-weight: 560; }
+.xi .xi-note .xk-tag-bg { fill: color-mix(in oklch, var(--xp-gate) 14%, var(--xp-screen)); stroke: color-mix(in oklch, var(--xp-gate) 60%, transparent); }
+.xi .xi-note .xk-tag-t { font-weight: 620; }
+/* The 0-to-1 target scale beside a score. */
+.xi .xi-scale-band { fill: color-mix(in oklch, var(--xp-loss) 22%, transparent); stroke: color-mix(in oklch, var(--xp-loss) 60%, transparent); stroke-width: 2; }
+.xi .xi-scale-t { font-size: 24px; font-weight: 600; fill: var(--xp-subtle); }
+.xi .xi-scale-v { font-size: 28px; font-weight: 650; fill: var(--xp-ink); }
+/* Neuron views: the running values leaving as a band; the gated neuron's capsule, ports and flows. */
+.xi .xi-band { fill: color-mix(in oklch, var(--xp-act) 30%, transparent); stroke: color-mix(in oklch, var(--xp-act) 70%, transparent); stroke-width: 2.5; }
+.xi .xi-band-link { fill: none; stroke: color-mix(in oklch, var(--xp-act) 60%, transparent); stroke-width: 10; stroke-linecap: round; }
+.xi .xi-band-t { font-size: 27px; font-weight: 650; fill: var(--xp-ink); }
+.xi .xi-cap { fill: color-mix(in oklch, var(--xp-gate) 7%, var(--xp-screen-2)); stroke: color-mix(in oklch, var(--xp-gate) 55%, transparent); stroke-width: 3; filter: drop-shadow(0 12px 26px oklch(0% 0 0 / 0.2)); }
+.xi .xi-port { fill: var(--role); stroke: var(--xp-screen); stroke-width: 3; }
+.xi .xi-port-t { font-size: 22px; font-weight: 650; fill: var(--xp-subtle); letter-spacing: 0.01em; }
+.xi .xi-flow { fill: none; stroke: color-mix(in oklch, var(--xp-ink) 40%, transparent); stroke-width: 3.5; stroke-linecap: round; }
+.xi .xi-glyph { fill: none; stroke: var(--xp-gate); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.xi .xi-junction { fill: color-mix(in oklch, var(--xp-gate) 16%, var(--xp-screen)); stroke: color-mix(in oklch, var(--xp-gate) 70%, transparent); stroke-width: 2.5; }
+.xi .xi-junction-t { font-size: 26px; font-weight: 700; fill: var(--xp-ink); }
+.xi .xi-sum-s { font-size: 30px; }
+.xi .xi-glyph-bg { fill: color-mix(in oklch, var(--xp-gate) 12%, var(--xp-screen)); stroke: color-mix(in oklch, var(--xp-gate) 55%, transparent); stroke-width: 2; }
+.xi .xi-readout { font-size: 25px; }
+.xi .xi-idx { fill: var(--xp-gate); stroke: var(--xp-screen); stroke-width: 3; }
+.xi .xi-idx-t { font-size: 22px; font-weight: 750; fill: var(--xp-screen); }
+.xi .xi-upright { font-style: normal; }
+.xi .xi-note-bar { fill: var(--xp-gate); }
+.xi .xi-note-t { font-size: 30px; font-weight: 640; fill: color-mix(in oklch, var(--xp-gate) 55%, var(--xp-ink)); letter-spacing: -0.01em; }
+.xi .xi-ptr-halo { fill: color-mix(in oklch, var(--xp-gate) 20%, transparent); stroke: color-mix(in oklch, var(--xp-gate) 70%, transparent); stroke-width: 2.5; }

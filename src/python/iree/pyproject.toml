@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kamerton-iree"
+version = "0.1.0"
+description = "Preview Kamerton StableHLO/IREE engine"
+requires-python = ">=3.14,<3.15"
+dependencies = []
+
+[project.urls]
+Documentation = "https://kamerton.kernadium.dev/"
+
+[project.scripts]
+kamerton-engine-python_iree = "kamerton_iree.runner.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "truthy-bool", "deprecated"]
+explicit_package_bases = true
+mypy_path = ["src"]
+
+[[tool.mypy.overrides]]
+# Follow the pinned vendor's real Python modules despite its absent PEP 561 marker;
+# engine-owned admission still narrows the borrowed exports to the existing typed ports.
+module = ["iree", "iree.*"]
+follow_untyped_imports = true
+
+[tool.pytest.ini_options]
+addopts = "--strict-config --strict-markers -ra"
+filterwarnings = ["error"]
+pythonpath = [
+  "src", "../shared/src", "../../../canonical-reference/src",
+  "../../../tools/test-harness/tests", "../../../tools/test-harness/src",
+]
+markers = ["rocm: requires the physical IREE HIP execution route"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+  "A", "ANN", "ARG", "B", "C4", "C90", "E", "F", "I", "N", "PERF",
+  "PGH004", "PIE", "PL", "PT011", "PT012", "PTH", "RET503", "RET504",
+  "RUF", "SIM", "UP", "W",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+# Rule PLC0415: version-checked static local SDK imports keep CPU collection SDK-free and remain
+# visible to the optimizer-device AST scanner.
+# Refusal controls: tests/test_runtime_api_boundary.py (wrong pins and cached SDK imports).
+"**/kamerton_iree/_internal/iree_compiler_api.py" = ["PLC0415"]
+"**/kamerton_iree/_internal/iree_hal_api.py" = ["PLC0415"]
+"**/kamerton_iree/_internal/iree_runtime_api.py" = ["PLC0415"]
+"**/tests/**/*.py" = ["PLR2004"]

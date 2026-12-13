@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Photographic Memory · Kamerton docs</title>
+<meta name="description" content="Watch two tiny networks learn to paint a picture from pixel addresses: one sees plain coordinates, the other also sees waves.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="target.png">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="photo.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../../index.html" aria-label="Kamerton docs home">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><defs><linearGradient id="lg-h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset=".55" stop-color="#3b82f6"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs><rect x="1" y="1" width="30" height="30" rx="9" fill="url(#lg-h)"/><g fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".95"><path d="M9 10.5c4 0 5 5.5 7 5.5s3-5.5 7-5.5M9 21.5c4 0 5-5.5 7-5.5s3 5.5 7 5.5"/></g><g fill="#fff"><circle cx="9" cy="10.5" r="2"/><circle cx="9" cy="21.5" r="2"/><circle cx="16" cy="16" r="2.3"/><circle cx="23" cy="10.5" r="2"/><circle cx="23" cy="21.5" r="2"/></g></svg></span>
+      <span class="brand-name">Kamerton</span>
+      <span class="brand-tag">Docs</span>
+    </a>
+    <div class="header-actions">
+      <div class="level-switch" role="radiogroup" aria-label="Reading level" data-level-switch>
+        <span class="level-thumb" aria-hidden="true"></span>
+        <button type="button" role="radio" data-level-choice="simple" aria-checked="true">Guided</button>
+        <button type="button" role="radio" data-level-choice="expert" aria-checked="false">Expert</button>
+      </div>
+      <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label="Toggle colour theme">
+        <svg class="icon i-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="icon i-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.99 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.79 9.8z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="main photo-main" tabindex="-1">
+<article class="doc photo-doc">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="../../index.html">Docs</a></li>
+      <li><svg class="icon crumb-sep" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span>Learn</span></li>
+      <li><svg class="icon crumb-sep" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span aria-current="page">Photographic Memory</span></li>
+    </ol>
+  </nav>
+
+  <header class="doc-head">
+    <p class="doc-eyebrow">Learn · Interactive study</p>
+    <h1>Photographic Memory</h1>
+    <p class="doc-summary">Can a network paint a picture from its pixel addresses alone? Two tiny networks learn the same colours: one sees plain coordinates, the other also sees waves. Watch what each one remembers, and how many bytes its weights take.</p>
+    <p class="level-note"><span class="badge badge-level">Both levels</span><span>This page has a <strong>Guided</strong> and an <strong>Expert</strong> explanation. Switch in the header.</span></p>
+  </header>
+
+  <div class="prose">
+    <section id="idea" aria-labelledby="idea-title">
+      <h2 id="idea-title">Two networks, one picture</h2>
+      <div data-level="simple">
+        <p>Every pixel in a picture has a horizontal and a vertical address. Both networks get an address and must guess that pixel’s colour. Pixel by pixel, the picture ends up stored inside their weights.</p>
+      </div>
+      <div data-level="expert">
+        <p>Both arms train Kamerton’s resident SwiGLU MLP in WebAssembly on identical shuffled pixel batches and seeds. Photos keep their aspect ratio and are shrunk to about the grid side squared in pixels; a grid side of 512 gives the measured 262,144-pixel browser memory cap.</p>
+      </div>
+
+      <div class="photo-arms">
+        <div class="photo-arm" data-arm="plain">
+          <svg class="photo-arm-art" viewBox="0 0 120 72" aria-hidden="true">
+            <path class="photo-art-grid" d="M10 8v56M30 8v56M50 8v56M70 8v56M90 8v56M110 8v56M10 8h100M10 26h100M10 46h100M10 64h100"/>
+            <path class="photo-art-axis" d="M10 64h100M10 64V8"/>
+            <circle class="photo-art-dot" cx="70" cy="26" r="4.5"/>
+            <path class="photo-art-guide" d="M70 26v38M70 26H10"/>
+          </svg>
+          <div>
+            <p class="photo-arm-kicker">Plain</p>
+            <p class="photo-arm-title">Sees only the pixel’s address</p>
+            <p class="photo-arm-text" data-level="simple">Where the pixel sits across and down, and nothing else.</p>
+            <p class="photo-arm-text" data-level="expert">Input <code>(x, y, 1)</code> on <code>[-1, 1]</code>.</p>
+          </div>
+        </div>
+        <div class="photo-arm" data-arm="waves">
+          <svg class="photo-arm-art" viewBox="0 0 120 72" aria-hidden="true">
+            <path class="photo-art-axis" d="M10 64h100M10 64V8"/>
+            <path class="photo-art-wave" d="M10 36c5-16 15-16 20 0s15 16 20 0 15-16 20 0 15 16 20 0 15-16 20 0"/>
+            <path class="photo-art-wave is-fine" d="M10 36c2.5-10 7.5-10 10 0s7.5 10 10 0 7.5-10 10 0 7.5 10 10 0 7.5-10 10 0 7.5 10 10 0 7.5-10 10 0 7.5 10 10 0 7.5-10 10 0 7.5 10 10 0"/>
+            <circle class="photo-art-dot" cx="70" cy="36" r="4.5"/>
+          </svg>
+          <div>
+            <p class="photo-arm-kicker">Waves</p>
+            <p class="photo-arm-title">Sees the address plus ripples</p>
+            <p class="photo-arm-text" data-level="simple">Smooth ripples that repeat across the picture.</p>
+            <p class="photo-arm-text" data-level="expert">Appends <code>sin(pi f u), cos(pi f u)</code> per axis below the Nyquist cutoff <code>2 f &lt; N</code>.</p>
+          </div>
+        </div>
+      </div>
+      <p data-level="simple">Watching both draw side by side shows why networks struggle with sharp edges unless their inputs carry fine detail.</p>
+    </section>
+
+    <section id="static" aria-labelledby="static-title">
+      <h2 id="static-title">The reference run</h2>
+      <p>Here is the reference run on the starter picture after 500 batches.</p>
+      <div class="photo-easel">
+        <figure class="photo-canvas" data-arm="target">
+          <div class="photo-frame"><img src="target.png" width="96" height="96" alt="Checkerboard with a pink circle"></div>
+          <figcaption><span class="photo-arm-name">Target</span><span class="photo-arm-note">Starter picture</span></figcaption>
+        </figure>
+        <figure class="photo-canvas" data-arm="plain">
+          <div class="photo-frame"><img src="plain.png" width="96" height="96" alt="A blurred circle with no distinct checks"></div>
+          <figcaption><span class="photo-arm-name">Plain</span><span class="photo-arm-note">Pixel address</span></figcaption>
+        </figure>
+        <figure class="photo-canvas" data-arm="waves">
+          <div class="photo-frame"><img src="waves.png" width="96" height="96" alt="Distinct checks and a textured circle"></div>
+          <figcaption><span class="photo-arm-name">Waves</span><span class="photo-arm-note">Address and ripples</span></figcaption>
+        </figure>
+      </div>
+      <div class="callout" data-kind="note">
+        <p id="availability">To train live, serve the documentation over HTTP with its browser engine. This example stays readable from disk.</p>
+      </div>
+    </section>
+
+    <section id="experiment" aria-labelledby="experiment-title" hidden>
+      <h2 id="experiment-title">At the easel</h2>
+      <p>Check the settings, then press <strong>Train</strong> and watch both networks paint. Each batch shows both networks the same few pixels of the target, in the same order.</p>
+
+      <details class="maths-disclosure photo-settings">
+        <summary><span class="photo-settings-title">Settings</span><span class="photo-glance" id="settings-glance"></span><span class="photo-settings-open">Change</span></summary>
+        <p class="photo-settings-intro">Both networks always share these settings. <span data-level="simple">Guided shows the few worth trying first; switch to Expert for every setting.</span></p>
+        <div class="photo-settings-body">
+        <fieldset class="photo-fieldset">
+          <legend>Picture and pixel order</legend>
+          <div class="photo-settings-grid">
+            <label>Grid side (pixels)<input type="number" id="size" min="16" max="512" step="1" required></label>
+            <label>Base wave cycles<input type="number" id="scale" min="1" max="16" step="1" list="wave-presets" required></label>
+            <datalist id="wave-presets"><option value="1">Low · 1 / 2 / 4</option><option value="2">Middle · 2 / 4 / 8</option><option value="4">High · 4 / 8 / 16</option></datalist>
+            <label data-level="expert">Pixels per batch<input type="number" id="batch" min="1" max="256" step="1" required></label>
+            <label data-level="expert">Pixel shuffle seed<input type="number" id="sampleSeed" min="0" max="4294967295" step="1" required></label>
+            <label>Colour<select id="channels"><option value="3">RGB</option><option value="1">Greyscale</option></select></label>
+          </div>
+          <p class="photo-hint">Grid side sets the picture size: patterns are drawn at side × side pixels, and photos are shrunk to about as many pixels, keeping their shape. Wave bands at or above half an axis length are left out.</p>
+        </fieldset>
+
+        <fieldset class="photo-fieldset">
+          <legend>Network</legend>
+          <div class="photo-settings-grid">
+            <label>Architecture preset<select id="shape"><option value="standard">Standard</option><option value="small">Small</option><option value="wide">Wide expansion</option><option value="deep">Deep</option><option value="custom">Custom</option></select></label>
+            <label data-level="expert">Model width<input type="number" id="width" min="1" max="64" step="1" required></label>
+            <label data-level="expert">Intermediate width<input type="number" id="expansion" min="1" max="128" step="1" required></label>
+            <label data-level="expert">Number of blocks<input type="number" id="depth" min="1" max="4" step="1" required></label>
+            <label data-level="expert">RMS normalization epsilon<input type="number" id="rmsEpsilon" min="1e-12" max="0.1" step="any" required></label>
+            <label data-level="expert">Parameter seed (unsigned decimal)<input type="text" id="initSeed" inputmode="numeric" maxlength="20" required></label>
+            <label data-level="expert">Number format<select id="dtype"><option value="fp32">FP32</option><option value="bf16">BF16</option></select></label>
+            <label class="photo-check" data-level="expert"><input type="checkbox" id="bias"> Output bias</label>
+          </div>
+          <p class="photo-hint" data-level="expert">Standard makes the intermediate width about eight thirds of the model width. The wide and deep presets have the same number of parameters for a given input encoding. Edit a dimension to switch to Custom.</p>
+        </fieldset>
+
+        <fieldset class="photo-fieldset">
+          <legend>Optimizer</legend>
+          <div class="photo-settings-grid">
+            <label data-level="expert">Update rule<select id="optimizer"><option value="adamw32">AdamW32</option><option value="hybrid_blockwise_adamw8bit">Hybrid blockwise AdamW 8-bit</option></select></label>
+            <label>Learning rate<input type="number" id="rate" min="0.000001" max="0.1" step="any" required></label>
+            <label data-level="expert">Weight decay<input type="number" id="decay" min="0" max="1" step="any" required></label>
+            <label data-level="expert">First-moment beta<input type="number" id="beta1" min="0" max="1" step="any" required></label>
+            <label data-level="expert">Second-moment beta<input type="number" id="beta2" min="0" max="1" step="any" required></label>
+            <label data-level="expert">Optimizer epsilon<input type="number" id="epsilon" min="1e-12" max="0.1" step="any" required></label>
+          </div>
+          <p class="photo-hint" data-level="expert">Muon is not supported in this browser session. Each beta must stay below one after rounding.</p>
+        </fieldset>
+        </div>
+
+        <div class="photo-settings-actions">
+          <button class="btn btn-primary photo-btn" id="apply" type="button">Apply settings · restart</button>
+          <button class="btn btn-ghost photo-btn" id="defaults" type="button">Restore default settings</button>
+          <p class="photo-hint">Applying restarts both networks from the start with these settings.</p>
+        </div>
+        <p class="photo-error" id="settings-error" role="alert"></p>
+        <div class="photo-run" data-level="expert">
+          <p class="photo-run-title">Current run</p>
+          <p id="model-info"></p>
+          <p class="photo-hint">The constant in <code>(x, y, 1)</code> helps distinguish points along the same ray. Wave inputs add weights to the input projection. The models otherwise share their shape, seed, pixel order, and step size.</p>
+        </div>
+      </details>
+
+      <div class="photo-lab" data-state="loading">
+        <div class="photo-easel">
+          <figure class="photo-canvas" data-arm="target">
+            <div class="photo-frame"><canvas id="target" aria-label="Target picture"></canvas></div>
+            <figcaption><span class="photo-arm-name">Target</span><span class="photo-arm-note" id="target-size">Original colours</span></figcaption>
+            <p class="photo-credit" id="source-credit"></p>
+          </figure>
+          <figure class="photo-canvas" data-arm="plain">
+            <div class="photo-frame"><canvas id="plain" aria-label="Plain coordinate prediction"></canvas></div>
+            <figcaption><span class="photo-arm-name">Plain</span><span class="photo-arm-note">Pixel address</span><span class="photo-trend" id="plain-trend"></span></figcaption>
+            <output class="photo-score" id="plain-score" data-level="expert"></output>
+            <p class="photo-plain-score" data-level="simple"><span class="photo-plain-error" id="plain-error"></span><span class="photo-bar" aria-hidden="true"><i id="plain-bar"></i></span><span class="photo-plain-change" id="plain-change"></span></p>
+            <p class="photo-edges" id="plain-edges"></p>
+          </figure>
+          <figure class="photo-canvas" data-arm="waves">
+            <div class="photo-frame"><canvas id="waves" aria-label="Wave coordinate prediction"></canvas></div>
+            <figcaption><span class="photo-arm-name">Waves</span><span class="photo-arm-note">Address and ripples</span><span class="photo-trend" id="waves-trend"></span></figcaption>
+            <output class="photo-score" id="waves-score" data-level="expert"></output>
+            <p class="photo-plain-score" data-level="simple"><span class="photo-plain-error" id="waves-error"></span><span class="photo-bar" aria-hidden="true"><i id="waves-bar"></i></span><span class="photo-plain-change" id="waves-change"></span></p>
+            <p class="photo-edges" id="waves-edges"></p>
+          </figure>
+        </div>
+
+        <p class="photo-error-legend" id="error-legend" hidden><span class="photo-error-scale" aria-hidden="true"></span><span>Error map of the last full picture: dark is close to the target colour, bright is far from it.</span></p>
+
+        <div class="photo-notices">
+          <div class="callout" data-kind="note" id="grid-info-wrap" hidden><p id="grid-info"></p></div>
+          <div class="callout" data-kind="warning" id="bf16-warning-wrap" hidden><p id="bf16-warning"></p></div>
+        </div>
+
+        <div class="photo-controls" role="group" aria-label="Training controls">
+          <div class="photo-split">
+            <button class="btn btn-primary photo-train" type="button" data-count="500"><svg class="icon" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5Z"/></svg>Train 500<span class="photo-wide-only"> batches</span></button>
+            <button class="btn btn-primary photo-train photo-train-on" type="button" id="train-on" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12c-2-2.7-3.6-4-5.5-4a4 4 0 0 0 0 8c1.9 0 3.5-1.3 5.5-4Zm0 0c2 2.7 3.6 4 5.5 4a4 4 0 0 0 0-8c-1.9 0-3.5 1.3-5.5 4Z"/></svg><span class="photo-train-on-label">Keep training</span></button>
+          </div>
+          <div class="photo-control-group">
+            <button class="btn btn-ghost photo-btn" type="button" id="pause"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>Pause</button>
+            <button class="btn btn-ghost photo-btn" type="button" data-count="1">Step</button>
+            <button class="btn btn-ghost photo-btn" type="button" data-count="10">+10</button>
+            <button class="btn btn-ghost photo-btn" type="button" id="reset"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Reset</button>
+          </div>
+          <div class="photo-custom" data-level="expert">
+            <label for="count">Batches</label>
+            <input id="count" type="number" min="1" max="2000" step="1" value="100">
+            <button class="btn btn-ghost photo-btn" id="run-count" type="button">Train</button>
+          </div>
+        </div>
+
+        <div class="photo-status-row">
+          <p class="photo-status"><span class="photo-pulse" aria-hidden="true"></span><span id="status" role="status">Preparing the browser engine…</span></p>
+          <label class="photo-toggle"><input id="overlay" type="checkbox" role="switch"><span class="photo-toggle-track" aria-hidden="true"></span>Show last batch on target</label>
+          <label class="photo-toggle"><input id="error-map" type="checkbox" role="switch"><span class="photo-toggle-track" aria-hidden="true"></span>Show error map</label>
+        </div>
+
+        <div class="callout photo-limit" data-kind="tip" id="limit-note" hidden>
+          <p><strong>This run has reached its 10,000-batch limit,</strong> so training stops here. Press <strong>Start again</strong> to train both networks from the beginning, or choose another picture or other settings.</p>
+          <p><button class="btn btn-ghost photo-btn" type="button" id="limit-reset">Start again</button></p>
+        </div>
+
+        <div class="photo-chart" aria-labelledby="curve-title">
+          <div class="photo-chart-head">
+            <p class="photo-chart-title" id="curve-title">Whole-picture error</p>
+            <ul class="photo-legend" aria-hidden="true">
+              <li data-arm="plain"><i></i>Plain <b id="curve-plain"></b></li>
+              <li data-arm="waves"><i class="is-dashed"></i>Waves <b id="curve-waves"></b></li>
+            </ul>
+            <span class="photo-chart-step" id="curve-step" aria-hidden="true"></span>
+          </div>
+          <div class="photo-curve" id="curve" role="img" aria-label="Whole-image error versus training batches for both networks"></div>
+          <p class="photo-stall" id="stall-note" data-level="simple" aria-live="polite" hidden></p>
+          <p class="photo-chart-caption"><span data-level="simple">How far each picture is from the target over all its pixels; lower is better. The solid line is Plain, the dashed line is Waves. Hover or drag across the chart to read any batch.</span><span data-level="expert">Mean squared error over every pixel, measured at each full picture; lower is better. The error axis is logarithmic. A dotted line marks where a network levelled off (its error improved by less than 1% per 100 batches over the last 200) or started getting worse (it rose by more than 2% per 100 batches). On a large picture the panels show a quicker, coarser preview between full pictures; the scores, the chart and saved runs use full pictures only. Hover or drag across the chart to read any batch.</span></p>
+        </div>
+
+        <p class="photo-hint">Train 500 batches at a time, or keep training until you press Pause. Each run stops at 10,000 batches.</p>
+      </div>
+
+      <h3 id="pick-title">Choose a picture</h3>
+      <p>Start with a pattern, try a Wikimedia Commons picture, or open your own PNG or JPEG. Photos keep their shape and are shrunk to about the grid size in the settings. A new picture restarts both networks.</p>
+      <div class="photo-picker" aria-labelledby="pick-title">
+        <p class="photo-pick-label">Patterns <span class="badge badge-soft">Offline</span></p>
+        <div class="photo-pick-grid" id="pattern-cards"></div>
+        <p class="photo-pick-label">Wikimedia Commons <span class="badge badge-soft">Downloads one thumbnail</span></p>
+        <p class="photo-hint">Choosing a Commons picture and pressing its download button contacts Wikimedia, which then sees your IP address.</p>
+        <div class="photo-pick-grid" id="commons-cards"></div>
+        <div class="photo-pick-confirm" id="commons-confirm" hidden>
+          <p id="commons-choice"></p>
+          <button class="btn btn-primary photo-btn" id="starter" type="button">Use selected picture</button>
+        </div>
+        <select id="picture-choice" hidden aria-hidden="true" tabindex="-1"></select>
+        <p class="photo-pick-label">Your own picture <span class="badge badge-soft">Stays in this browser</span></p>
+        <label class="photo-upload" id="upload-card">
+          <input type="file" id="photo" accept="image/png,image/jpeg">
+          <svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          <span><strong>Use your own photo</strong><span class="photo-upload-note">PNG or JPEG. Choose a file or drop it here; it is never sent anywhere.</span></span>
+        </label>
+      </div>
+
+      <h3 id="size-title">Size comparison</h3>
+      <section class="photo-size-section" id="size-readout" aria-labelledby="size-title">
+        <div data-level="simple">
+          <p>A neural network stores the picture inside its weights instead of a pixel list. Compare the raw uncompressed picture, lossless PNG, the closest browser JPEG at matching visual quality, and each network’s raw weight payload.</p>
+        </div>
+        <div data-level="expert">
+          <p>JPEG quality is measured by encoding and decoding the exact displayed target RGB grid through the browser’s codec and picking the closest 8-bit clipped RGB PSNR to each arm. Network bytes count raw weight payloads only (4 B/param for FP32 or 2 B/param for BF16 in the active run’s precision), excluding architecture metadata, wave recipe, and shared decoder; 8-bit optimizer state is never counted as weight compression.</p>
+        </div>
+        <div class="table-wrap">
+          <table class="photo-size-table">
+            <thead>
+              <tr>
+                <th scope="col">Representation</th>
+                <th scope="col" class="num">Bytes</th>
+                <th scope="col" class="num">Displayed RGB PSNR</th>
+                <th scope="col">Notes</th>
+              </tr>
+            </thead>
+            <tbody id="size-rows"></tbody>
+          </table>
+        </div>
+        <p class="photo-hint" id="size-note">Compare wide vs deep (or plain vs waves) by bytes at comparable RGB PSNR, not dB divided by bytes. Weight payloads are not standalone files.</p>
+      </section>
+
+      <h3 id="saved-title">Compare a saved run</h3>
+      <p>Export the settings, both error curves and the two predictions, then open the file later to compare. These previews can reveal your picture. Nothing is stored automatically, and a comparison is not a resumable training session.</p>
+      <div class="photo-saved-actions">
+        <button class="btn btn-ghost photo-btn" id="save" type="button"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>Export run</button>
+        <label class="btn btn-ghost photo-btn photo-file-btn"><input id="compare" type="file" accept=".json,application/json"><svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/></svg>Open comparison</label>
+      </div>
+      <div id="saved" class="photo-saved"></div>
+    </section>
+
+    <section id="notice" aria-labelledby="notice-title">
+      <h2 id="notice-title">What to notice</h2>
+      <ol class="steps">
+        <li><strong>The circle’s edge.</strong> Plain coordinates recover the soft circle; waves help reveal the checkerboard.</li>
+        <li><strong>The checks.</strong> The eight checks along each side make four repeats, and a default wave crosses zero at each check boundary, so the circle is the fairer test.</li>
+        <li><strong>The bytes.</strong> Compare wide vs deep (or plain vs waves) by bytes at comparable RGB PSNR, not dB divided by bytes.</li>
+      </ol>
+    </section>
+  </div>
+
+  <nav class="pager" aria-label="Previous and next pages">
+    <a class="pager-card pager-prev" href="../../watch-training.html" rel="prev"><span class="pager-label">Previous</span><span class="pager-title">Watch: training</span><span class="pager-section">Learn</span></a>
+    <a class="pager-card pager-next" href="../../why-a-loss.html" rel="next"><span class="pager-label">Next</span><span class="pager-title">Why training needs a loss</span><span class="pager-section">Learn</span></a>
+  </nav>
+</article>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-brand"><span>Kamerton · Photographic Memory</span></div>
+    <p>Inspired by <a href="https://cs.stanford.edu/people/karpathy/convnetjs/demo/image_regression.html">ConvNetJS Image Painting</a>, the <a href="https://bmild.github.io/fourfeat/">Fourier Features</a> paper, <a href="https://arxiv.org/abs/2103.03123">COIN (Compression with Implicit Neural Representations)</a>, and <a href="https://playground.tensorflow.org/">TensorFlow Playground</a>. Runs Kamerton’s own network locally in WebAssembly.</p>
+  </div>
+</footer>
+<script defer src="start.js"></script>
+</body>
+</html>

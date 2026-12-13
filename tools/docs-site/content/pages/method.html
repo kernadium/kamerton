@@ -1,0 +1,87 @@
+<!-- page: {"title": "How Kamerton checks its engines", "summary": "One network, one reference, fixed test cases and limits set in advance: how every engine is judged, and what counts as evidence."} -->
+<div data-level="simple">
+<p class="lead">Imagine baking the same cake in {{fact:kp.engine_count|count_word}} kitchens and tasting every one against the same rulebook. Kamerton builds one neural network design {{fact:kp.engine_count|count_word}} times, in {{fact:kp.family_count|count_word}} coding languages. Each build is called an <em>engine</em>. Each engine counts once, even when it runs on both a CPU and a GPU.</p>
+<p>You pick the network size, from a tiny test up to what fits in one chip's memory. See the <a href="model-calculator.html">model calculator</a> to test sizes. Every rule on this page lives in a written rule file. Follow the links to the <a href="decisions.html">decisions page</a> for plain summaries.</p>
+<p>There are {{fact:kp.routes.benchmark_routes|int}} named benchmark routes in all. {{fact:kp.routes.both|count_word_cap}} engines have routes on both CPU and GPU. {{fact:kp.routes.gpu_only|count_word_cap}} have GPU routes only, and {{fact:kp.routes.cpu_only|count_word}} have CPU routes only. A route is just a way to run an engine, not proof it passes every check. NVIDIA hardware is not tested; all results come from one AMD test machine.</p>
+</div>
+<div data-level="expert">
+<p class="lead">{{fact:kp.engine_count|int}} engines in {{fact:kp.family_count|int}} language families implement one closed graph and are judged against one reference under rules fixed before any engine is tested. Correctness (conformance), repeatability and speed are separate questions with separate evidence. The governing files are in <code>spec/decisions/</code>; each step below links to its summary.</p>
+<p>Registered benchmark routes (<code>benchmarks/route-names.json</code>): {{fact:kp.routes.both|int}} engines with CPU and GPU routes, {{fact:kp.routes.gpu_only|int}} GPU only, {{fact:kp.routes.cpu_only|int}} CPU only, {{fact:kp.routes.benchmark_routes|int}} routes in all. Each engine counts once; its CPU and GPU routes belong to one implementation. NVIDIA hardware is not tested. All machine results come from one AMD machine; <a href="limitations.html">What is verified, and known limits</a> lists the routes per device.</p>
+</div>
+
+<h2 id="goal">The goal</h2>
+<div data-level="simple">
+<p>We want to build a modern deep network cleanly and test it honestly. Its parts follow a modern design for this kind of model. You can read each rule on the <a href="decisions.html">decisions page</a>.</p>
+<p>It uses residual blocks with RMSNorm and a SwiGLU gate (<a href="decisions.html#graph-001">GRAPH-001</a>). It trains with AdamW and a smaller 8-bit form (<a href="decisions.html#opt-state-001">OPT-STATE-001</a>). It keeps BF16 working values, FP32 sums, and FP32 master weights (<a href="decisions.html#numerics-001">NUMERICS-001</a>). Starting weights scale by one over the square root of the input count, with one extra depth shrink on down weights (<a href="decisions.html#prng-001">PRNG-001</a>).</p>
+<p>We hold three things to a high bar: the design, the code quality, and the tests. Speed claims come only from measured runs, never from guesses.</p>
+</div>
+<div data-level="expert">
+<p>The current state of the art for a deep residual MLP, as recorded in the decisions: GRAPH-001 (pre-RMSNorm residual SwiGLU blocks), OPT-STATE-001 (AdamW32 and hybrid blockwise AdamW8bit), NUMERICS-001 (BF16 storage, FP32 accumulation floor, FP32 masters and optimizer), PRNG-001 (Philox4x32-10, 1/√fan-in normal initialization with 1/√block_count on down projections). The founding goal holds the design, the engineering and the measurement to that bar. The design is state of the art; every speed or result claim comes only from measurement under the protocol below.</p>
+</div>
+
+<h2 id="one-network">One network design, built many times</h2>
+<div data-level="simple">
+<p>Every engine builds the exact same network. That means the same blocks and the same weights. It also uses the same two error rules: mean squared error (for scores) and softmax cross-entropy (for classes) (<a href="decisions.html#graph-001">GRAPH-001</a>).</p>
+<p>We judge each engine against one shared reference, never against another engine. Engines in the same language share helper code where it fits. Each engine keeps its own maths code, because that is the part it tunes for speed (<a href="decisions.html#arch-001">how the code is organised</a>).</p>
+</div>
+<div data-level="expert">
+<p>GRAPH-001 fixes the graph, its parameter inventory and both losses; ARCH-001 fixes the same concern areas in every language. Code that would otherwise be copied between engines of one language is written once and shared; maths stays with the engine code that runs and tunes it. Every engine is judged against the reference, never against another engine.</p>
+</div>
+
+<h2 id="one-reference">One reference computes the expected answers</h2>
+<div data-level="simple">
+<p>Think of a master answer key written by hand for a maths exam. We have one slow, super-clear reference program. It works out every test answer with high precision and saves it once.</p>
+<p>Engines never make the answer key. We also never take an average of the engines as the answer. If most engines made the same bug, a vote would call the bug right (<a href="decisions.html#numerics-001">what counts as the same result</a>).</p>
+</div>
+<div data-level="expert">
+<p>NUMERICS-001: a pinned float64 reference over rounded-in operands generates the goldens once under a recorded profile; engines may fuse, reorder or contract, but each logical graph-operator output is rounded once at its declared store. The engine-mean reference is rejected as circular.</p>
+</div>
+
+<h2 id="test-cases">Small, hostile test cases</h2>
+<div data-level="simple">
+<p>Our test cases are small, but tricky on purpose. They push softmax (probability scoring) and RMSNorm to their edges. They test deep stacks with a first, middle, and last block.</p>
+<p>They also test frozen neurons, neuron resets, and 8-bit compression groups that are only partly filled (<a href="decisions.html#scen-001">the test cases</a>). One shared random tool gives every engine the exact same start (<a href="decisions.html#prng-001">where random numbers come from</a>).</p>
+</div>
+<div data-level="expert">
+<p>SCEN-001 fixes a finite roster with BF16 goldens and a paired FP32 diagnostic set, plus one goldenless case at measured library-dispatch sizes. PRNG-001 fixes Philox4x32-10 streams and the initializer, so inputs and starting states are bit-identical across engines.</p>
+</div>
+
+<h2 id="judging">How an engine is judged</h2>
+<div data-level="simple">
+<p>We check every single number an engine outputs against the reference. Shapes, counts, names, and 8-bit codes must match bit for bit.</p>
+<p>Floating-point numbers can differ in their last few digits when sums happen in a new order. A small, fixed limit says how close is close enough (<a href="decisions.html#tol-001">how close is close enough</a>). We set each limit ahead of time against a high-precision baseline, never from the engine being judged. The limit comes from {{fact:tol.legal_variant_count|count_word}} legal FP32 orders: <strong>A</strong> (separate multiplies and adds in order), <strong>P</strong> (paired sums of those products), and <strong>F</strong> (fused multiply-adds).</p>
+<p>Each checker must also prove it can catch mistakes by failing a broken test file. Last, each engine runs twice on the same chip with the same inputs, and both runs must match.</p>
+</div>
+<div data-level="expert">
+<p>TOL-001 calibrates per-tensor limits from {{fact:tol.legal_variant_count|count_word}} legal variants, A (separate FP32 products and adds in ascending order), P (adjacent pairwise sums of the same rounded products) and F (fused multiply-adds), against an independent high-precision baseline; exact equality for structural fields and q8 codes. Every checker has a known-good fixture and an adjacent mutation it must reject. Repeatability is a separate, route-local property: every conformance run compares two independent executions; a match is evidence, not proof, and makes no cross-engine bit claim.</p>
+</div>
+
+<h2 id="outcomes">Four possible outcomes</h2>
+<div data-level="simple">
+<p>Every check in a plan ends in one of four clear labels. <strong>Passed</strong> means every check meets its limit. <strong>Failed</strong> means a result is wrong.</p>
+<p><strong>Refused</strong> means the engine honestly said this chip or route cannot run the request. <strong>No evidence</strong> means the check did not run or checked nothing. A missing check or a refusal never counts as a pass (<a href="decisions.html#protocol-001">how the harness talks to an engine</a>).</p>
+</div>
+<div data-level="expert">
+<p>PROTOCOL-001 cell states: <code>passed</code>, <code>failed</code>, <code>capability_refused</code>, <code>no_evidence</code>; outside the plan, <code>not_planned</code>. A refusal needs the refusal exit code, a valid report, a stable reason code and the capability predicate that evaluated false. Zero comparisons, an empty plan or an unconsumed artifact is <code>no_evidence</code>.</p>
+</div>
+
+<h2 id="speed">Speed is a separate question</h2>
+<div data-level="simple">
+<p>Think of a track race with one official stopwatch. Only our shared test harness times an engine and checks its memory, never the engine itself. An engine can enter a speed chart only after passing the exact same correctness checks.</p>
+<p>Both forward passes and training steps use {{fact:meas.starts_per_point|count_word}} fresh scored starts, each timing {{fact:meas.intervals_per_start|count_word}} steady bursts of real work after warm-up ({{fact:meas.interval_count|count_word}} intervals total) from outside. Load and build time stay out of the score.</p>
+<p>Forward runs check memory in a separate untimed run after timing finishes. Training runs also record the wrap-up step against a short run to watch for work left after the clock stops, without changing any score or rank.</p>
+<p>During a timed training run, the harness checks peak memory from outside. Main memory is the top peak the system logs for that job. GPU memory comes from checks on the graphics driver. That GPU count also holds spare memory the runtime keeps for later use. The two numbers stay apart and are never added.</p>
+<p>When comparing two setups on one machine, they take turns back to back so heat or drift cancels out. Each run is scored by its middle value (median), and pair speed ratios combine only by geometric mean (multiplying ratios and taking the root). Rankings stay separate per device and never mix CPU with GPU or FP32 with BF16. A failed run is never hidden or scored as zero (<a href="measuring-speed.html">how speed is measured</a>). This page explains the method and carries no speed scores.</p>
+</div>
+<div data-level="expert">
+<p>MEAS-001: both forward timings (<code>ordinary_forward_session_completed_work_v1</code>) and training timings (<code>ordinary_train_session_completed_work_v1</code> with <code>kamerton.train-sequence-control/v1</code>) use the completed-work session protocol across {{fact:meas.starts_per_point|count_word}} fresh scored <code>OPEN</code>/<code>READY</code>/<code>RUN</code>/<code>FINISH</code> starts of {{fact:meas.intervals_per_start|count_word}} consecutive intervals each ({{fact:meas.interval_count|count_word}} timed intervals total), scoring external <code>elapsed_ns / completed_work</code> by the median of the starts' medians while reporting <code>load_to_ready</code> and <code>FINISH</code> publication separately. Forward runs report no finish-growth value and collect memory in a separate untimed run after timing finishes. Training runs count only scored intervals toward the scored-time limit, report <code>FINISH</code> duration growth against a short-session reference to watch for post-clock work without changing any outcome, label, or ranking, keep completed intervals from finished starts as partial points when a limit stops a point early, and measure steady-step main memory (<code>VmHWM</code>) and sampled GPU memory (<code>fdinfo</code>, reporting the memory the process holds including runtime pool memory) separately during <code>RUN</code> without summing. Comparisons run strictly adjacent A,B pairs in one lock-held session, score each run by its median and aggregate pair ratios by geometric mean only. Same-computation attestation precedes timing; rankings are per device and never pool CPU with GPU or FP32 with BF16 (<a href="measuring-speed.html">how speed is measured</a>).</p>
+</div>
+
+<h2 id="status">Where things stand</h2>
+<div data-level="simple">
+<p>{{fact:kp.preview_status_clause}} Check the <a href="limitations.html">limits page</a> to see which checks each engine passes.</p>
+<p>Our checks also document hardware quirks, such as how matrix units treat tiny numbers. Those notes live on the <a href="findings.html">findings page</a>.</p>
+</div>
+<div data-level="expert">
+<p>Registry status (<code>spec/engines.json</code>): {{fact:kp.preview_status_clause}} Missing role evidence stays <code>no_evidence</code>; a passed route never establishes acceptance of another route. Hardware observations, with exact versions and scope, are on the <a href="findings.html">findings page</a>.</p>
+</div>

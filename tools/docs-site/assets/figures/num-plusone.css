@@ -1,0 +1,38 @@
+/* Keep adding 1 (num-plusone.js): a counter card, the whole numbers near the limit, and the table of limits. */
+@import url("kit.css");
+.nf-plus-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.nf-plus-card { display: grid; gap: 14px; padding: 18px 20px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); }
+.nf-plus-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.nf-plus-num { font-size: clamp(34px, 6cqi, 52px); font-weight: 720; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--fg); transition: color var(--dur-2); }
+.nf-plus-value.is-stuck .nf-plus-num { color: var(--warn); }
+.nf-plus-in { font-size: 13px; color: var(--fg-subtle); }
+.nf-plus-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.nf-plus-add { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px 0 13px; border-radius: 10px; font-size: 14px; font-weight: 650;
+  color: var(--surface); background: var(--accent); box-shadow: var(--shadow-1); }
+.nf-plus-add svg { width: 15px; height: 15px; }
+.nf-plus-add:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.nf-plus-add:focus-visible, .nf-plus-again:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.nf-plus-again { height: 40px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; font-weight: 600; color: var(--fg); background: var(--surface-2); border: 1px solid var(--border-strong); }
+.nf-plus-line { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; padding-top: 4px; }
+.nf-plus-tick { display: grid; justify-items: center; gap: 4px; min-width: 0; }
+.nf-plus-tick i { width: 12px; height: 12px; border-radius: 50%; border: 1.6px solid var(--border-strong); background: none; }
+.nf-plus-tick.is-stored i { background: var(--nf-mark); border-color: var(--nf-mark); }
+.nf-plus-tick.is-limit i { box-shadow: 0 0 0 3px color-mix(in oklch, var(--warn) 35%, transparent); }
+.nf-plus-tick.is-here i { outline: 2px solid var(--fg); outline-offset: 2px; }
+.nf-plus-tick b { font-size: 11px; font-weight: 550; color: var(--fg-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nf-plus-tick.is-here b { color: var(--fg); font-weight: 700; }
+.nf-plus-log { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; font-size: 13px; color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.nf-plus-log b { color: var(--fg); }
+.nf-plus-log li.is-stuck { color: var(--warn); }
+.nf-plus-log li.is-stuck b { color: var(--warn); }
+.nf-plus-log span { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
+.nf-plus-status { font-size: 13.5px; line-height: 1.55; color: var(--fg-muted); max-width: 80ch; }
+.nf-plus-tbl { width: auto; min-width: min(100%, 26rem); }
+.nf-plus-log li { margin: 0; }
+.nf-plus-tbl caption { text-align: left; font-size: 13px; font-weight: 650; color: var(--fg); padding-bottom: 6px; }
+.nf-plus-tbl tr.is-current th { color: var(--accent); }
+@container (max-width: 520px) {
+  .nf-plus-line { grid-template-columns: repeat(13, minmax(0, 1fr)); }
+  .nf-plus-tick b { font-size: 9px; writing-mode: vertical-rl; transform: rotate(180deg); }
+}
+@media (prefers-reduced-motion: reduce) { .nf-plus-num { transition: none; } }

@@ -1,0 +1,1021 @@
+{
+  "generator_receipt": {
+    "argv": [
+      "/usr/bin/python3.14",
+      "-B",
+      "-S",
+      "{root}/numerics/src/generate_strict_math_kats.py",
+      "{root}/numerics/inputs/reference-vectors.json",
+      "{root}/numerics/inputs/strict-math-kat-inputs.json"
+    ],
+    "cwd": "{scratch}",
+    "dynamic_dependency_closure": [
+      {
+        "path": "/usr/lib64/libmpfr.so.6.2.2",
+        "sha256": "d9cd83626df4c3962e5ade80d901763a1952ef43a26a0403a28e6cbf27decfb2"
+      },
+      {
+        "path": "/usr/lib64/libgmp.so.10.5.0",
+        "sha256": "47e2550d2f19c8c87886d82db6ed4896db9342e3f26f6d992911c4f037b6ef5d"
+      },
+      {
+        "path": "/usr/lib64/libc.so.6",
+        "sha256": "01cccbe278d898add05282986a9346d4dda4b3d2b84bc496f9c04c66016528db"
+      },
+      {
+        "path": "/usr/lib64/ld-linux-x86-64.so.2",
+        "sha256": "f0949392f14253241540dfeb152f5bd3cbd75f8a3e4f8d3fabc286a2daa27a68"
+      },
+      {
+        "identity": "kernel-provided virtual DSO; no filesystem bytes",
+        "path": "linux-vdso.so.1"
+      }
+    ],
+    "method": "MPFR 4.2.2 at 256-bit precision with MPFR_RNDN/direct mpfr_get_flt, including binary32 division; every written non-transcendental add/multiply/subtract primitive rounded to binary32 ties-to-even Portable namespace/workspace-path projection of the exact retained fixture with SHA-256 7dfb26763f22857afde08775205a49e8722f8784eab5b9d5f81a3c073021d1a3; not a new generator execution.",
+    "mpfr_path": "/usr/lib64/libmpfr.so.6.2.2",
+    "mpfr_sha256": "d9cd83626df4c3962e5ade80d901763a1952ef43a26a0403a28e6cbf27decfb2",
+    "python_startup": {
+      "absent_path_exists": false,
+      "default_encoding": "utf-8",
+      "dont_write_bytecode": true,
+      "filesystem_encoding": "utf-8",
+      "hash_kat": -7580784973652022442,
+      "hash_randomization": 0,
+      "no_site": 1,
+      "pythonpath": null,
+      "site_autoimported": false,
+      "standard_streams": {
+        "stderr": {
+          "encoding": "utf-8",
+          "errors": "backslashreplace"
+        },
+        "stdin": {
+          "encoding": "utf-8",
+          "errors": "surrogateescape"
+        },
+        "stdout": {
+          "encoding": "utf-8",
+          "errors": "surrogateescape"
+        }
+      },
+      "sys_path": [
+        "{root}/numerics/src",
+        "/usr/lib64/python314.zip",
+        "/usr/lib64/python3.14",
+        "/usr/lib64/python3.14/lib-dynload"
+      ],
+      "utf8_mode": 1
+    }
+  },
+  "marsaglia_polar": [
+    {
+      "div_flags": 0,
+      "id": "symmetric_half",
+      "log_flags": 0,
+      "log_s_bits": "bf317218",
+      "multiplier_bits": "3fd5224d",
+      "negative_two_log_bits": "3fb17218",
+      "quotient_bits": "40317218",
+      "s_bits": "3f000000",
+      "sqrt_flags": 0,
+      "v1_bits": "3f000000",
+      "v1_square_bits": "3e800000",
+      "v2_bits": "3f000000",
+      "v2_square_bits": "3e800000",
+      "z0_bits": "3f55224d",
+      "z1_bits": "3f55224d"
+    },
+    {
+      "div_flags": 0,
+      "id": "asymmetric_quarter_half",
+      "log_flags": 0,
+      "log_s_bits": "bf94e220",
+      "multiplier_bits": "402e9e1a",
+      "negative_two_log_bits": "4014e220",
+      "quotient_bits": "40ee369a",
+      "s_bits": "3ea00000",
+      "sqrt_flags": 0,
+      "v1_bits": "3e800000",
+      "v1_square_bits": "3d800000",
+      "v2_bits": "bf000000",
+      "v2_square_bits": "3e800000",
+      "z0_bits": "3f2e9e1a",
+      "z1_bits": "bfae9e1a"
+    },
+    {
+      "div_flags": 0,
+      "id": "signed_small",
+      "log_flags": 0,
+      "log_s_bits": "bf4aa576",
+      "multiplier_bits": "3fef41e4",
+      "negative_two_log_bits": "3fcaa576",
+      "quotient_bits": "405f9c18",
+      "s_bits": "3ee80000",
+      "sqrt_flags": 0,
+      "v1_bits": "be800000",
+      "v1_square_bits": "3d800000",
+      "v2_bits": "3f200000",
+      "v2_square_bits": "3ec80000",
+      "z0_bits": "beef41e4",
+      "z1_bits": "3f95892e"
+    }
+  ],
+  "operation_order": {
+    "acceptance": "0<s<1; log32, div32, and sqrt32 flags must all be zero",
+    "marsaglia_polar": "v1_square=round32(v1*v1); v2_square=round32(v2*v2); s=round32(v1_square+v2_square); log_s=log32(s); negative_two_log=round32(-2*log_s); quotient=div32(negative_two_log,s) with direct binary32 RNE; multiplier=sqrt32(quotient); z0=round32(v1*multiplier); z1=round32(v2*multiplier)"
+  },
+  "operations": {
+    "div32": [
+      {
+        "denominator_bits": "40400000",
+        "expected": {
+          "bits": "3eaaaaab",
+          "class": "finite",
+          "flags": 0
+        },
+        "id": "one_third",
+        "numerator_bits": "3f800000"
+      },
+      {
+        "denominator_bits": "40400000",
+        "expected": {
+          "bits": "beaaaaab",
+          "class": "finite",
+          "flags": 0
+        },
+        "id": "negative_one_third",
+        "numerator_bits": "bf800000"
+      },
+      {
+        "denominator_bits": "40000000",
+        "expected": {
+          "bits": "00400000",
+          "class": "finite",
+          "flags": 0
+        },
+        "id": "min_normal_half",
+        "numerator_bits": "00800000"
+      },
+      {
+        "denominator_bits": "40000000",
+        "expected": {
+          "bits": "00000000",
+          "class": "finite",
+          "flags": 0
+        },
+        "id": "min_subnormal_half_tie_zero",
+        "numerator_bits": "00000001"
+      },
+      {
+        "denominator_bits": "40000000",
+        "expected": {
+          "bits": "00000002",
+          "class": "finite",
+          "flags": 0
+        },
+        "id": "three_min_subnormal_half_tie_even",
+        "numerator_bits": "00000003"
+      },
+      {
+        "denominator_bits": "3f000000",
+        "expected": {
+          "class": "positive_infinity",
+          "flags": 2
+        },
+        "id": "max_finite_over_half_overflows",
+        "numerator_bits": "7f7fffff"
+      },
+      {
+        "denominator_bits": "00000001",
+        "expected": {
+          "class": "positive_infinity",
+          "flags": 2
+        },
+        "id": "max_finite_over_min_subnormal_overflows",
+        "numerator_bits": "7f7fffff"
+      },
+      {
+        "denominator_bits": "40400000",
+        "expected": {
+          "bits": "80000000",
+          "class": "finite",
+          "flags": 0
+        },
+        "id": "negative_zero_preserved",
+        "numerator_bits": "80000000"
+      },
+      {
+        "denominator_bits": "00000000",
+        "expected": {
+          "class": "positive_infinity",
+          "flags": 3
+        },
+        "id": "one_over_zero",
+        "numerator_bits": "3f800000"
+      },
+      {
+        "denominator_bits": "00000000",
+        "expected": {
+          "class": "nan",
+          "flags": 3
+        },
+        "id": "zero_over_zero_domain",
+        "numerator_bits": "00000000"
+      }
+    ],
+    "exp32": [
+      {
+        "expected": {
+          "bits": "3f800000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "00000000"
+      },
+      {
+        "expected": {
+          "bits": "3f800000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "80000000"
+      },
+      {
+        "expected": {
+          "bits": "3f800000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "00000001"
+      },
+      {
+        "expected": {
+          "bits": "3f800000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "80000001"
+      },
+      {
+        "expected": {
+          "bits": "3fd3094c",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "3f000000"
+      },
+      {
+        "expected": {
+          "bits": "3f1b4598",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "bf000000"
+      },
+      {
+        "expected": {
+          "bits": "40000000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "3f317218"
+      },
+      {
+        "expected": {
+          "bits": "402df854",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "3f800000"
+      },
+      {
+        "expected": {
+          "bits": "3ebc5ab2",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "bf800000"
+      },
+      {
+        "expected": {
+          "bits": "402df856",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "3f800001"
+      },
+      {
+        "expected": {
+          "bits": "3ebc5ab0",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "bf800001"
+      },
+      {
+        "expected": {
+          "bits": "46ac14f9",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "41200001"
+      },
+      {
+        "expected": {
+          "bits": "383e6bc2",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "c1200001"
+      },
+      {
+        "expected": {
+          "bits": "7e7fffb4",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "42aeac4f"
+      },
+      {
+        "expected": {
+          "bits": "00800026",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "c2aeac4f"
+      },
+      {
+        "expected": {
+          "bits": "7f7fff84",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "42b17217"
+      },
+      {
+        "expected": {
+          "class": "positive_infinity",
+          "flags": 2
+        },
+        "input_bits": "42b17218"
+      },
+      {
+        "expected": {
+          "class": "positive_infinity",
+          "flags": 2
+        },
+        "input_bits": "42b17219"
+      },
+      {
+        "expected": {
+          "bits": "00000001",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "c2ce8ed0"
+      },
+      {
+        "expected": {
+          "bits": "00000001",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "c2cff1b4"
+      },
+      {
+        "expected": {
+          "bits": "00000000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "c2cff1b5"
+      },
+      {
+        "expected": {
+          "bits": "00000000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "c2cff1b6"
+      },
+      {
+        "expected": {
+          "class": "positive_infinity",
+          "flags": 2
+        },
+        "input_bits": "7f7fffff"
+      },
+      {
+        "expected": {
+          "bits": "00000000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "ff7fffff"
+      },
+      {
+        "expected": {
+          "class": "positive_infinity",
+          "flags": 2
+        },
+        "input_bits": "7f800000"
+      },
+      {
+        "expected": {
+          "bits": "00000000",
+          "class": "finite",
+          "flags": 2
+        },
+        "input_bits": "ff800000"
+      },
+      {
+        "expected": {
+          "class": "nan",
+          "flags": 2
+        },
+        "input_bits": "7fc00001"
+      }
+    ],
+    "log32": [
+      {
+        "expected": {
+          "class": "negative_infinity",
+          "flags": 3
+        },
+        "input_bits": "00000000"
+      },
+      {
+        "expected": {
+          "class": "negative_infinity",
+          "flags": 3
+        },
+        "input_bits": "80000000"
+      },
+      {
+        "expected": {
+          "bits": "c2ce8ed0",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "00000001"
+      },
+      {
+        "expected": {
+          "bits": "c2aeac50",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "007fffff"
+      },
+      {
+        "expected": {
+          "bits": "c2aeac50",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "00800000"
+      },
+      {
+        "expected": {
+          "bits": "c2aeac50",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "00800001"
+      },
+      {
+        "expected": {
+          "bits": "bf317218",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "3f000000"
+      },
+      {
+        "expected": {
+          "bits": "beb17219",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "3f3504f3"
+      },
+      {
+        "expected": {
+          "bits": "b3800000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "3f7fffff"
+      },
+      {
+        "expected": {
+          "bits": "00000000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "3f800000"
+      },
+      {
+        "expected": {
+          "bits": "33ffffff",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "3f800001"
+      },
+      {
+        "expected": {
+          "bits": "3f317218",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "40000000"
+      },
+      {
+        "expected": {
+          "bits": "40135d8e",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "41200001"
+      },
+      {
+        "expected": {
+          "bits": "42b17218",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "7f7fffff"
+      },
+      {
+        "expected": {
+          "class": "nan",
+          "flags": 3
+        },
+        "input_bits": "80000001"
+      },
+      {
+        "expected": {
+          "class": "nan",
+          "flags": 3
+        },
+        "input_bits": "bf800000"
+      },
+      {
+        "expected": {
+          "class": "positive_infinity",
+          "flags": 2
+        },
+        "input_bits": "7f800000"
+      },
+      {
+        "expected": {
+          "class": "nan",
+          "flags": 3
+        },
+        "input_bits": "ff800000"
+      },
+      {
+        "expected": {
+          "class": "nan",
+          "flags": 2
+        },
+        "input_bits": "7fc00001"
+      }
+    ],
+    "sqrt32": [
+      {
+        "expected": {
+          "bits": "00000000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "00000000"
+      },
+      {
+        "expected": {
+          "bits": "80000000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "80000000"
+      },
+      {
+        "expected": {
+          "bits": "1a3504f3",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "00000001"
+      },
+      {
+        "expected": {
+          "bits": "1fffffff",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "007fffff"
+      },
+      {
+        "expected": {
+          "bits": "20000000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "00800000"
+      },
+      {
+        "expected": {
+          "bits": "20000000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "00800001"
+      },
+      {
+        "expected": {
+          "bits": "3f3504f3",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "3f000000"
+      },
+      {
+        "expected": {
+          "bits": "3f7fffff",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "3f7fffff"
+      },
+      {
+        "expected": {
+          "bits": "3f800000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "3f800000"
+      },
+      {
+        "expected": {
+          "bits": "3f800000",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "3f800001"
+      },
+      {
+        "expected": {
+          "bits": "3fb504f3",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "40000000"
+      },
+      {
+        "expected": {
+          "bits": "3fddb3d7",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "40400000"
+      },
+      {
+        "expected": {
+          "bits": "5f7fffff",
+          "class": "finite",
+          "flags": 0
+        },
+        "input_bits": "7f7fffff"
+      },
+      {
+        "expected": {
+          "class": "nan",
+          "flags": 3
+        },
+        "input_bits": "80000001"
+      },
+      {
+        "expected": {
+          "class": "nan",
+          "flags": 3
+        },
+        "input_bits": "bf800000"
+      },
+      {
+        "expected": {
+          "class": "positive_infinity",
+          "flags": 2
+        },
+        "input_bits": "7f800000"
+      },
+      {
+        "expected": {
+          "class": "nan",
+          "flags": 2
+        },
+        "input_bits": "7fc00001"
+      }
+    ]
+  },
+  "philox_sampler": {
+    "cases": [
+      {
+        "N": {
+          "attempt_index": 1,
+          "attempts_used": 2,
+          "div_flags": 0,
+          "first_counter_number": "0000000000000000",
+          "first_lane": 2,
+          "first_word_bits": "4e4c7310",
+          "first_word_offset": "00000000000000002",
+          "log_flags": 0,
+          "log_s_bits": "be7d218b",
+          "multiplier_bits": "3f4baf01",
+          "negative_two_log_bits": "3efd218b",
+          "quotient_bits": "3f220f04",
+          "s_bits": "3f47eeb0",
+          "second_counter_number": "0000000000000000",
+          "second_lane": 3,
+          "second_word_bits": "e59d3cbb",
+          "second_word_offset": "00000000000000003",
+          "sqrt_flags": 0,
+          "status": "accepted",
+          "stream_identifier": "1800000000000000",
+          "v1_bits": "bec6ce34",
+          "v1_square_bits": "3e1a639f",
+          "v2_bits": "3f4b3a78",
+          "v2_square_bits": "3f2155c8",
+          "z1_bits": "3f21b24b",
+          "z_bits": "be9e2d6b"
+        },
+        "NT": {
+          "attempt_index": 1,
+          "attempts_used": 2,
+          "div_flags": 0,
+          "first_counter_number": "0000000000000000",
+          "first_lane": 2,
+          "first_word_bits": "4e4c7310",
+          "first_word_offset": "00000000000000002",
+          "log_flags": 0,
+          "log_s_bits": "be7d218b",
+          "multiplier_bits": "3f4baf01",
+          "negative_two_log_bits": "3efd218b",
+          "quotient_bits": "3f220f04",
+          "s_bits": "3f47eeb0",
+          "second_counter_number": "0000000000000000",
+          "second_lane": 3,
+          "second_word_bits": "e59d3cbb",
+          "second_word_offset": "00000000000000003",
+          "sqrt_flags": 0,
+          "status": "accepted",
+          "stream_identifier": "1800000000000000",
+          "v1_bits": "bec6ce34",
+          "v1_square_bits": "3e1a639f",
+          "v2_bits": "3f4b3a78",
+          "v2_square_bits": "3f2155c8",
+          "z1_bits": "3f21b24b",
+          "z_bits": "be9e2d6b"
+        },
+        "element_index": "0000000000000000",
+        "id": "seed0_ordinal0_element0",
+        "matrix_ordinal": 0,
+        "matrix_ordinal_hex": "0000000000000000",
+        "seed": "0000000000000000"
+      },
+      {
+        "N": {
+          "attempt_index": 1,
+          "attempts_used": 2,
+          "div_flags": 0,
+          "first_counter_number": "0000000000000001",
+          "first_lane": 2,
+          "first_word_bits": "dd0dfa81",
+          "first_word_offset": "00000000000000006",
+          "log_flags": 0,
+          "log_s_bits": "bf16c1a0",
+          "multiplier_bits": "3fba796e",
+          "negative_two_log_bits": "3f96c1a0",
+          "quotient_bits": "4007d4ad",
+          "s_bits": "3f0e10ab",
+          "second_counter_number": "0000000000000001",
+          "second_lane": 3,
+          "second_word_bits": "6b30eef3",
+          "second_word_offset": "00000000000000007",
+          "sqrt_flags": 0,
+          "status": "accepted",
+          "stream_identifier": "1800000000000080",
+          "v1_bits": "3f3a1bf4",
+          "v1_square_bits": "3f074ca2",
+          "v2_bits": "be267890",
+          "v2_square_bits": "3cd88127",
+          "z1_bits": "be72851e",
+          "z_bits": "3f879096"
+        },
+        "NT": {
+          "attempt_index": 1,
+          "attempts_used": 2,
+          "div_flags": 0,
+          "first_counter_number": "0000000000000001",
+          "first_lane": 2,
+          "first_word_bits": "dd0dfa81",
+          "first_word_offset": "00000000000000006",
+          "log_flags": 0,
+          "log_s_bits": "bf16c1a0",
+          "multiplier_bits": "3fba796e",
+          "negative_two_log_bits": "3f96c1a0",
+          "quotient_bits": "4007d4ad",
+          "s_bits": "3f0e10ab",
+          "second_counter_number": "0000000000000001",
+          "second_lane": 3,
+          "second_word_bits": "6b30eef3",
+          "second_word_offset": "00000000000000007",
+          "sqrt_flags": 0,
+          "status": "accepted",
+          "stream_identifier": "1800000000000080",
+          "v1_bits": "3f3a1bf4",
+          "v1_square_bits": "3f074ca2",
+          "v2_bits": "be267890",
+          "v2_square_bits": "3cd88127",
+          "z1_bits": "be72851e",
+          "z_bits": "3f879096"
+        },
+        "element_index": "0000000000000001",
+        "id": "seed1_ordinal1_element1",
+        "matrix_ordinal": 1,
+        "matrix_ordinal_hex": "0000000000000001",
+        "seed": "0000000000000001"
+      },
+      {
+        "N": {
+          "attempt_index": 0,
+          "attempts_used": 1,
+          "div_flags": 0,
+          "first_counter_number": "0000000000000000",
+          "first_lane": 0,
+          "first_word_bits": "89a19106",
+          "first_word_offset": "00000000000000000",
+          "log_flags": 0,
+          "log_s_bits": "c0913bdf",
+          "multiplier_bits": "41e92173",
+          "negative_two_log_bits": "41113bdf",
+          "quotient_bits": "44544de8",
+          "s_bits": "3c2f2018",
+          "second_counter_number": "0000000000000000",
+          "second_lane": 1,
+          "second_word_bits": "89135c28",
+          "second_word_offset": "00000000000000001",
+          "sqrt_flags": 0,
+          "status": "accepted",
+          "stream_identifier": "1800000000000000",
+          "v1_bits": "3d9a1910",
+          "v1_square_bits": "3bb98453",
+          "v2_bits": "3d9135c0",
+          "v2_square_bits": "3ba4bbde",
+          "z1_bits": "40043ce5",
+          "z_bits": "400c54f2"
+        },
+        "NT": {
+          "attempt_index": 1,
+          "attempts_used": 2,
+          "div_flags": 0,
+          "first_counter_number": "0000000000000000",
+          "first_lane": 2,
+          "first_word_bits": "731cc279",
+          "first_word_offset": "00000000000000002",
+          "log_flags": 0,
+          "log_s_bits": "bd702d1c",
+          "multiplier_bits": "3eb48d5d",
+          "negative_two_log_bits": "3df02d1c",
+          "quotient_bits": "3dfeae32",
+          "s_bits": "3f716bad",
+          "second_counter_number": "0000000000000000",
+          "second_lane": 3,
+          "second_word_bits": "fba1bf4f",
+          "second_word_offset": "00000000000000003",
+          "sqrt_flags": 0,
+          "status": "accepted",
+          "stream_identifier": "1800000000000000",
+          "v1_bits": "bdce33e0",
+          "v1_square_bits": "3c261787",
+          "v2_bits": "3f77437e",
+          "v2_square_bits": "3f6ed34f",
+          "z1_bits": "3eae63ff",
+          "z_bits": "bd116e57"
+        },
+        "element_index": "0000000000000000",
+        "id": "first_seed_ordinal0_element0_n_abs_gt2",
+        "matrix_ordinal": 0,
+        "matrix_ordinal_hex": "0000000000000000",
+        "seed": "0000000000000005"
+      },
+      {
+        "N": {
+          "attempt_index": 0,
+          "attempts_used": 1,
+          "div_flags": 0,
+          "first_counter_number": "ffffffffffffffff",
+          "first_lane": 0,
+          "first_word_bits": "60e27952",
+          "first_word_offset": "3fffffffffffffffc",
+          "log_flags": 0,
+          "log_s_bits": "bf678cee",
+          "multiplier_bits": "40074d7a",
+          "negative_two_log_bits": "3fe78cee",
+          "quotient_bits": "408f059c",
+          "s_bits": "3ecf3af1",
+          "second_counter_number": "ffffffffffffffff",
+          "second_lane": 1,
+          "second_word_bits": "34bee993",
+          "second_word_offset": "3fffffffffffffffd",
+          "sqrt_flags": 0,
+          "status": "accepted",
+          "stream_identifier": "18000008f0d18080",
+          "v1_bits": "be78ec38",
+          "v1_square_bits": "3d720a86",
+          "v2_bits": "bf16822e",
+          "v2_square_bits": "3eb0f9a0",
+          "z1_bits": "bf9f1866",
+          "z_bits": "bf038fe7"
+        },
+        "NT": {
+          "attempt_index": 0,
+          "attempts_used": 1,
+          "div_flags": 0,
+          "first_counter_number": "ffffffffffffffff",
+          "first_lane": 0,
+          "first_word_bits": "60e27952",
+          "first_word_offset": "3fffffffffffffffc",
+          "log_flags": 0,
+          "log_s_bits": "bf678cee",
+          "multiplier_bits": "40074d7a",
+          "negative_two_log_bits": "3fe78cee",
+          "quotient_bits": "408f059c",
+          "s_bits": "3ecf3af1",
+          "second_counter_number": "ffffffffffffffff",
+          "second_lane": 1,
+          "second_word_bits": "34bee993",
+          "second_word_offset": "3fffffffffffffffd",
+          "sqrt_flags": 0,
+          "status": "accepted",
+          "stream_identifier": "18000008f0d18080",
+          "v1_bits": "be78ec38",
+          "v1_square_bits": "3d720a86",
+          "v2_bits": "bf16822e",
+          "v2_square_bits": "3eb0f9a0",
+          "z1_bits": "bf9f1866",
+          "z_bits": "bf038fe7"
+        },
+        "element_index": "ffffffffffffffff",
+        "id": "seed_max_ordinal_max_element_max",
+        "matrix_ordinal": 300000001,
+        "matrix_ordinal_hex": "0000000011e1a301",
+        "seed": "ffffffffffffffff"
+      }
+    ],
+    "contract": {
+      "address_mapping": "counter_number=element_index uint64; stream=normal_stream_base+matrix_ordinal*128+floor(attempt_index/2); first_lane=2*(attempt_index mod 2), second_lane=first_lane+1; counter=(counter_number_low32,counter_number_high32,stream_low32,stream_high32)",
+      "maximum_attempts": 256,
+      "maximum_element_index": "ffffffffffffffff",
+      "maximum_matrix_ordinal": 300000001,
+      "multipliers": [
+        "d2511f53",
+        "cd9e8d57"
+      ],
+      "normal_acceptance": "first attempt with 0<s<1",
+      "normal_stream_base": "1800000000000000",
+      "normal_stream_formula": "normal_stream_base+matrix_ordinal*128+floor(attempt_index/2)",
+      "normal_stream_last": "18000008f0d180ff",
+      "parameter_stream_last": "1fffffffffffffff",
+      "philox_rounds": 10,
+      "truncated_acceptance": "first attempt with 0<s<1 and abs(z0)<=binary32(2.0), inclusive",
+      "uniform_mapping": "u01=round32((word>>8)*2^-24), v=round32(round32(2*u01)-1)",
+      "uniform_stream_first": "1000000000000000",
+      "uniform_stream_formula": "uniform_stream_first+matrix_ordinal",
+      "weyl": [
+        "9e3779b9",
+        "bb67ae85"
+      ]
+    }
+  },
+  "refusal_denominator": [
+    {
+      "id": "normal_matrix_ordinal_out_of_range",
+      "matrix_ordinal": 300000002,
+      "matrix_ordinal_hex": "0000000011e1a302",
+      "reason_id": "normal_matrix_ordinal_out_of_range",
+      "status": "refused"
+    },
+    {
+      "forced_word_pair": [
+        "00000000",
+        "00000000"
+      ],
+      "id": "forced_window_exhaustion",
+      "maximum_attempts": 256,
+      "reason_id": "normal_sampler_window_exhausted",
+      "status": "refused"
+    }
+  ],
+  "schema_version": "kamerton.strict-math-kats.v1"
+}
