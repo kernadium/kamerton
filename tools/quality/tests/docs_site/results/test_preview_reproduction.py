@@ -41,6 +41,14 @@ def test_should_render_reviewed_cli_and_heading_links_when_command_templates_ren
     # Then: only reviewed templates render with expected heading anchors, locks, and CLI flags.
     assert all(f'id="{template_anchor(template)}"' in html for template in (train, forward))
     assert "network-2-batch1.json" in markdown and "network-2-batch16384.json" not in markdown
+    assert "--skip-reference-check" in markdown
+    assert (
+        "does not change the timed result. "
+        "The range is the spread within that one run. A rerun on another day can fall outside it."
+        in markdown
+    )
+    assert 'bench reference-answer --state-root "$STATE_DIR"' in markdown
+    assert 'bench reference-check --state-root "$STATE_DIR"' in markdown
     assert "network_2_batch16384_adamw32" in markdown
     assert '"$MACHINE_LOCK"' in markdown and '"$GPU_DEVICE_PATH"' in markdown
     assert 'flock --exclusive "$KAMERTON_GPU_AUTHORITY" sh ./reproduce.sh' in markdown
@@ -56,21 +64,14 @@ def test_should_render_reviewed_cli_and_heading_links_when_command_templates_ren
         pytest.param("/sys/device with spaces", id="gpu-path-with-spaces"),
     ],
 )
-@pytest.mark.parametrize(
-    "batch",
-    [
-        pytest.param(1, id="batch-1"),
-        pytest.param(16384, id="batch-16384"),
-    ],
-)
-def test_should_pass_exact_posix_argv_when_forward_example_runs(
-    tmp_path: Path, device: str, batch: int
+def test_should_pass_exact_posix_argv_when_large_batch_forward_example_runs(
+    tmp_path: Path, device: str
 ) -> None:
-    # Given: a POSIX sh stub for ./kamerton and the rendered forward command template.
+    # Given: a POSIX sh stub for ./kamerton and the rendered batch-16384 forward template.
     stub = tmp_path / "kamerton"
     stub.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\n", encoding="utf-8")
     stub.chmod(0o700)
-    example = "\n".join(template_markdown({f"preview_forward_network2_batch{batch}_v1"}))
+    example = "\n".join(template_markdown({"preview_forward_network2_batch16384_v1"}))
     script = example.split("```sh\n", 1)[1].split("\n```", 1)[0]
     # When: the shell snippet executes under /bin/sh -u with spaced lock and device paths.
     result = subprocess.check_output(
@@ -91,7 +92,7 @@ def test_should_pass_exact_posix_argv_when_forward_example_runs(
         "/a lock",
         *gpu,
         "--workload-profile",
-        f"benchmarks/profiles/network-2-batch{batch}.json",
+        "benchmarks/profiles/network-2-batch16384.json",
         "--tuning-store",
         str(workspace / "tuning"),
         "--state-root",
@@ -259,7 +260,7 @@ def test_should_stop_before_run_when_training_admission_digest_or_add_fails(
 
 
 def test_should_require_exact_release_pin_when_verified_source_links_render(
-    checkout: Path,
+    checkout: Path, v010_root: Path
 ) -> None:
     # Given: a pinned result row recording HEAD's revision, root tree, and laptop power mode.
     revision = _git(ROOT, "rev-parse", "HEAD")
@@ -277,9 +278,9 @@ def test_should_require_exact_release_pin_when_verified_source_links_render(
     _put(checkout, canonical_json_bytes(document))
     pin = _pin(checkout)
     # When: preview results are read without, with matching, and with unavailable source pins.
-    without_source = read_preview_results(ROOT, pin).markdown()
+    without_source = read_preview_results(v010_root, pin).markdown()
     with_source = ResultsPin(checkout, pin.revision, revision)
-    preview = read_preview_results(ROOT, with_source)
+    preview = read_preview_results(v010_root, with_source)
     # Then: source links appear only when pinned and recorded tree renders alongside revision.
     assert "Code revision recorded (not pinned to release source)" in without_source
     assert f"Git tree `{tree}`" in without_source
@@ -304,7 +305,7 @@ def test_should_require_exact_release_pin_when_verified_source_links_render(
     assert "Git tree not recorded" in unrecorded_repro.markdown()
     assert "Separate framework runtime not applicable" in unrecorded_repro.markdown()
     with pytest.raises(ValueError, match="source commit is unavailable"):
-        read_preview_results(ROOT, ResultsPin(checkout, pin.revision, "f" * 40))
+        read_preview_results(v010_root, ResultsPin(checkout, pin.revision, "f" * 40))
 
 
 @pytest.mark.parametrize(
@@ -413,12 +414,12 @@ def test_should_render_machine_class_and_disclosed_known_defects_when_reviewed()
             "ids": ["julia_reactant_gpu_xla_tuning_off_gfx1151"],
         },
     }
-    # When: reproduction metadata renders to markdown and record form.
+    # When: reproduction metadata renders to markdown and record form for Julia GPU.
     rendered = reproduction(document, route="julia-gpu", released_code=None)
-    # Then: workstation class and the curated Julia defect appear without claiming zero defects.
+    # Then: workstation class and the curated Julia defect appear in limitations wording.
     assert "Workstation, power mode: performance" in rendered.markdown()
     assert (
-        "Known defects: Julia Reactant GPU runs with XLA tuning off on gfx1151"
+        "Known defects: Julia Reactant runs XLA with tuning switched off on gfx1151"
         in rendered.markdown()
     )
     assert "No known defects reported" not in rendered.markdown()

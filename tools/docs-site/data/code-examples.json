@@ -447,7 +447,7 @@
     },
     "bf16_round": {
       "title": "Round-to-nearest-even BF16 store",
-      "summary": "Each engine rounds results to BF16 once at the store, picking the even neighbour on ties. Bit-level kernels add 32,767 plus the kept bit before dropping the low 16 bits, while the reference rounds straight from 64-bit floats.",
+      "summary": "Each engine rounds results to BF16 once at the store, picking the even neighbor on ties. Bit-level kernels add 32,767 plus the kept bit before dropping the low 16 bits, while the reference rounds straight from 64-bit floats.",
       "variants": [
         {
           "lang": "python",

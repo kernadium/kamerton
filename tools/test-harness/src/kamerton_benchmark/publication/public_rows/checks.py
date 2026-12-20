@@ -24,6 +24,7 @@ from ..assessment import (
     has_blocked_fitness_failure,
     has_fitness_failure,
     refuse_changed_fitness_checks,
+    refuse_standalone_cpu_build,
 )
 from .check_notes import PreviewAdmissionRequest, evaluate_preview_admission
 from .measurement_validation import DID_NOT_FINISH_WITHIN_TIME_BUDGET_REASON
@@ -302,6 +303,7 @@ def check_preview_eligibility(
     """Verify preview eligibility; return optional failure code, check note, or labels."""
     resolved = options or PreviewEligibilityOptions()
     refuse_changed_fitness_checks(raw)
+    refuse_standalone_cpu_build(raw)
     blocked_hard, repeatability_codes, qualification_failed = _partition_failed_criteria(assessment)
     if blocked_hard:
         raise BenchmarkError(

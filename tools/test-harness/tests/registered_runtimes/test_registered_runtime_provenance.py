@@ -6,6 +6,7 @@ import copy
 import os
 import shutil
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -190,11 +191,16 @@ def test_should_bind_actual_cpu_launcher_identity_and_sources_when_real_reposito
     binding = _route_binding(query, producer, identity)
     verify_registered_runtime_binding(tmp_path, binding, identity)
     # Then: only the package loaded by the unified launcher comes from its bound Manifest.
+    julia_package_version = str(
+        tomllib.loads((_ROOT / "src/julia/Kamerton/Project.toml").read_text(encoding="utf-8"))[
+            "version"
+        ]
+    )
     assert identity["packages"] == [
         {
             "name": "Kamerton",
             "uuid": "74d842d5-42a7-4f1e-9ed8-6827a64f8740",
-            "version": (_ROOT / "VERSION").read_text(encoding="utf-8").strip(),
+            "version": julia_package_version,
         },
     ]
 

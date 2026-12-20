@@ -76,6 +76,9 @@ def test_should_use_real_child_directory_when_observer_worker_boundary_is_crosse
         _ping_worker(binary, storage.directory)
         storage.store.create_once_json(storage.store.root / "worker-boundary.json", _source())
 
+    monkeypatch.setattr(
+        runtime_observation, "require_rocm_preflight", lambda *_args, **_kwargs: None
+    )
     monkeypatch.setattr(runtime_observation, "query_runtime_identity", query)
     monkeypatch.setattr(runtime_observation, "_observe_python", python_probe)
     monkeypatch.setattr(runtime_observation, "_require_resident", lambda *_args: None)

@@ -425,12 +425,15 @@ def _dispatch_train_dtype[
         return _run_one_shot_train(
             request, _open_prepared_cpu_train_owner[dtype](setup^, inputs)
         )
-    return _run_one_shot_train(
-        request,
-        _open_prepared_gpu_train_owner[dtype](
-            resolved, request, setup^, inputs
-        ),
-    )
+    comptime if has_accelerator():
+        return _run_one_shot_train(
+            request,
+            _open_prepared_gpu_train_owner[dtype](
+                resolved, request, setup^, inputs
+            ),
+        )
+    else:
+        raise _unimplemented("max_gpu_accelerator_unavailable")
 
 
 def prepare_train_artifacts(

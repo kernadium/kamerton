@@ -14,8 +14,21 @@ from kamerton_smoke.input_ownership import (
     is_answer_input,
 )
 
-from ..jsonio import BenchmarkError, validate_relative_path
-from ..runtime.benchmark_source_tree import input_tree_file, input_tree_paths, tracked_input_paths
+from ..jsonio import (
+    BenchmarkError,
+    JsonObject,
+    require_array,
+    require_exact_fields,
+    require_object,
+    require_string,
+    validate_relative_path,
+)
+from ..runtime.benchmark_source_tree import (
+    input_tree_file,
+    input_tree_paths,
+    source_json,
+    tracked_input_paths,
+)
 from .dotnet_snapshot import (
     _CAS_ITEMS,
     _SNAPSHOT_ITEMS,
@@ -287,3 +300,81 @@ def dotnet_solution_inputs(
             raise BenchmarkError("BENCH_ENGINE_SOURCE", "registered build root is not a C# project")
         pending.append(project)
     return _project_closure(source, pending, inputs)
+
+
+def declared_dotnet_inputs(
+    root: Path,
+    engine_id: str,
+    declaration: JsonObject,
+    source_tree: str | None,
+    git_executable: Path | None,
+) -> tuple[str, ...]:
+    """Authenticate the declared build root(s) and exact registered build before discovery."""
+    if "dotnet_solution" in declaration:
+        require_exact_fields(
+            declaration,
+            frozenset({"dotnet_solution", "versions_path", "version_keys"}),
+            "consumed inputs",
+        )
+        solution = require_string(declaration["dotnet_solution"], "build solution root")
+        _verify_dotnet_build(root, engine_id, (solution,), source_tree, git_executable)
+        return dotnet_solution_inputs(
+            root, solution, source_tree=source_tree, git_executable=git_executable
+        )
+    require_exact_fields(
+        declaration,
+        frozenset({"dotnet_projects", "versions_path", "version_keys"}),
+        "consumed inputs",
+    )
+    projects = tuple(
+        require_string(value, "project")
+        for value in require_array(declaration["dotnet_projects"], "build project roots")
+    )
+    _verify_dotnet_build(root, engine_id, projects, source_tree, git_executable)
+    return dotnet_project_inputs(
+        root, projects, source_tree=source_tree, git_executable=git_executable
+    )
+
+
+def _verify_dotnet_build(
+    root: Path,
+    engine_id: str,
+    projects: tuple[str, ...],
+    tree: str | None,
+    git_executable: Path | None = None,
+) -> None:
+    registry = source_json(root, "spec/quality-gates.json", tree, git_executable)
+    row = next(
+        require_object(value, "source owner")
+        for value in require_array(registry["components"], "owners")
+        if require_object(value, "source owner")["component_id"] == engine_id
+    )
+    commands = require_array(require_object(row["gates"], "registered gates").get("build"), "build")
+    profile = [
+        "--configuration",
+        "Release",
+        "--nologo",
+        "-p:ContinuousIntegrationBuild=true",
+        "-p:Deterministic=true",
+        "-p:RunAnalyzers=true",
+        "-p:TreatWarningsAsErrors=true",
+        "-p:UseSharedCompilation=false",
+        "-nodeReuse:false",
+        "--no-restore",
+    ]
+    actual: list[str] = []
+    for value in commands:
+        command = require_array(value, "registered project build")
+        if (
+            len(command) != len(profile) + 3
+            or command[:2] != ["dotnet", "build"]
+            or command[3:] != profile
+        ):
+            raise BenchmarkError(
+                "BENCH_ENGINE_SOURCE", "registered build profile has unresolved input effects"
+            )
+        actual.append(require_string(command[2], "registered build project"))
+    if tuple(sorted(set(actual))) != projects or len(actual) != len(projects):
+        raise BenchmarkError(
+            "BENCH_ENGINE_SOURCE", "registered build no longer matches its exact input provider"
+        )

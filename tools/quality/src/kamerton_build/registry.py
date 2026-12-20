@@ -12,13 +12,9 @@ from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import Any, NoReturn, cast
 
-from .strict_json import (
-    DuplicateJsonKeyError,
-    NonFiniteJsonError,
-    StrictJsonError,
-    load_unique_json,
-)
-from .version_predicates import parse_predicate
+from . import strict_json
+from .validation.rust_test_isolation import validate_rust_release_test_isolation
+from .version_predicates import validate_family_tool_versions, validate_route_tool_scopes
 
 SCHEMA = "kamerton.build-command/v1"
 MANDATORY_SHARED_COMPONENT_KINDS: Mapping[str, str] = MappingProxyType(
@@ -59,12 +55,12 @@ def read_json(path: Path) -> dict[str, Any]:
     if path.is_symlink() or not path.is_file():
         raise BuildError(f"Registry must be a regular file: {path}", 2)
     try:
-        document = load_unique_json(path)
-    except DuplicateJsonKeyError as error:
+        document = strict_json.load_unique_json(path)
+    except strict_json.DuplicateJsonKeyError as error:
         raise BuildError(f"Duplicate registry field: {error}", 2) from error
-    except NonFiniteJsonError as error:
+    except strict_json.NonFiniteJsonError as error:
         raise BuildError(f"Non-finite registry value: {error}", 2) from error
-    except StrictJsonError as error:
+    except strict_json.StrictJsonError as error:
         raise BuildError(
             f"Invalid registry JSON: {path}; repair its UTF-8 JSON syntax: {error}", 2
         ) from error
@@ -102,6 +98,7 @@ def _validate_component(root: Path, row: dict[str, Any], families: dict[str, Any
     if development["route"] not in {"cpu", "gpu", "mixed"}:
         raise BuildError("Unknown registered gate route scope.", 2)
     _validate_command_routes(row, development)
+    _validate_standalone_cpu_gates(row, development)
     _validate_gpu_free_mark(row, development)
     _validate_gpu_time_limit(row, development)
     if development["runtime_lock"] is not None:
@@ -112,7 +109,7 @@ def _validate_component(root: Path, row: dict[str, Any], families: dict[str, Any
 
 # Optional fields of a row's development entry.
 OPTIONAL_DEVELOPMENT_FIELDS = frozenset(
-    {"command_routes", "proven_gpu_free", "gpu_time_limit_seconds"}
+    {"command_routes", "proven_gpu_free", "gpu_time_limit_seconds", "standalone_cpu_gates"}
 )
 
 
@@ -166,9 +163,9 @@ def _validate_command_routes(row: dict[str, Any], development: dict[str, Any]) -
     CPU-only preparation needed by either route uses "both_gpu_free"; an unmarked "both" command
     keeps its conservative device authority. A row that declares no split stays unfilterable.
     """
-    routes = development.get("command_routes")
-    if routes is None:
+    if "command_routes" not in development:
         return
+    routes = development["command_routes"]
     identifier = row["component_id"]
     if development["route"] != "mixed":
         raise BuildError(f"{identifier}: only a mixed row declares command routes.", 2)
@@ -190,6 +187,44 @@ def _validate_command_routes(row: dict[str, Any], development: dict[str, Any]) -
         raise BuildError(f"{identifier}: a split mixed row has both cpu and gpu commands.", 2)
 
 
+def _validate_standalone_cpu_gates(row: dict[str, Any], development: dict[str, Any]) -> None:
+    """Validate optional standalone CPU-only recipes declared outside ordinary gates."""
+    if "standalone_cpu_gates" not in development:
+        return
+    standalone = development["standalone_cpu_gates"]
+    identifier = row["component_id"]
+    if development["route"] != "mixed":
+        raise BuildError(f"{identifier}: only a mixed row declares standalone CPU gates.", 2)
+    if (
+        not isinstance(standalone, dict)
+        or not standalone
+        or not set(standalone) <= set(row["gates"])
+    ):
+        raise BuildError(
+            f"{identifier}: standalone_cpu_gates must be a nonempty subset of registered gates.", 2
+        )
+    if "command_routes" not in development and set(standalone) != set(row["gates"]):
+        raise BuildError(
+            f"{identifier}: standalone_cpu_gates without command_routes must name every "
+            "registered gate.",
+            2,
+        )
+    for gate, commands in standalone.items():
+        if not isinstance(commands, list) or not commands:
+            raise BuildError(
+                f"{identifier}: standalone_cpu_gates.{gate} must be a nonempty command list.", 2
+            )
+        for argv in commands:
+            if (
+                not isinstance(argv, list)
+                or not argv
+                or not all(isinstance(arg, str) and arg for arg in argv)
+            ):
+                raise BuildError(
+                    f"{identifier}: standalone_cpu_gates.{gate} commands must be nonempty argv.", 2
+                )
+
+
 def _family_error(root: Path, family: object, field: str) -> NoReturn:
     raise BuildError(
         f"Invalid frontdoor family {family!r} field {field} in {root / 'spec/quality-gates.json'}; "
@@ -199,29 +234,7 @@ def _family_error(root: Path, family: object, field: str) -> NoReturn:
 
 
 def _validate_tool_versions(root: Path, family: str, metadata: dict[str, Any]) -> None:
-    versions = metadata.get("tool_versions", {})
-    if not isinstance(versions, dict):
-        _family_error(root, family, "tool_versions")
-    for tool, requirement in versions.items():
-        if (
-            not isinstance(tool, str)
-            or tool not in metadata["tools"]
-            or not isinstance(requirement, str)
-        ):
-            _family_error(root, family, "tool_versions")
-        try:
-            parse_predicate(requirement)
-        except ValueError:
-            _family_error(root, family, "tool_versions")
-    reasons = metadata.get("tool_version_reasons", {})
-    if not isinstance(reasons, dict) or any(
-        not isinstance(tool, str)
-        or tool not in versions
-        or not isinstance(reason, str)
-        or not reason.strip()
-        for tool, reason in reasons.items()
-    ):
-        _family_error(root, family, "tool_version_reasons")
+    validate_family_tool_versions(metadata, lambda field: _family_error(root, family, field))
 
 
 def _validate_family(root: Path, family: object, metadata: object) -> None:
@@ -366,9 +379,14 @@ class Registry:
             raise BuildError("Duplicate component ID.", 2)
         for row in components:
             _validate_component(root, row, configuration["families"])
-        _validate_shared_and_anchor_census(
-            root, components, engines, configuration["shared_components"]
+        validate_route_tool_scopes(
+            configuration["families"],
+            components,
+            lambda family, field: _family_error(root, family, field),
         )
+        validate_rust_release_test_isolation(components, error_type=lambda msg: BuildError(msg, 2))
+        shared = configuration["shared_components"]
+        _validate_shared_and_anchor_census(root, components, engines, shared)
         return cls(root, components, configuration)
 
     def select(self, family: str | None, engine: str | None) -> tuple[dict[str, Any], ...]:

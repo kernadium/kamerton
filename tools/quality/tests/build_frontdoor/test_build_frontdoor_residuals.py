@@ -60,9 +60,11 @@ def test_should_bind_registered_cargo_inputs_when_native_rows_reach_the_child(
         components: Sequence[QualityComponent],
         caller: Mapping[str, str],
         fixed_image: bool,
+        *,
+        standalone_cpu_engines: frozenset[str] = frozenset(),
     ) -> dict[str, str]:
         assert root == tmp_path and caller["XDG_DATA_HOME"] == "/caller/value/for/admission"
-        assert not fixed_image
+        assert not fixed_image and standalone_cpu_engines == frozenset()
         requests.append(tuple(component.component_id for component in components))
         return bound
 
@@ -97,7 +99,7 @@ def test_should_refuse_cargo_launch_when_registered_native_inputs_reject_the_cal
     monkeypatch.setattr(execution, "require_tools", lambda *_args: None)
     monkeypatch.setattr(execution, "_quality_ready", lambda *_args: None)
 
-    def rejected(*_args: object) -> NoReturn:
+    def rejected(*_args: object, **_kwargs: object) -> NoReturn:
         raise coverage_rust_environment.RustSemanticOverrideError("caller ROCM_PATH differs")
 
     monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", rejected)

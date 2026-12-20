@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import shutil
 import subprocess
 from decimal import Decimal
 from pathlib import Path
@@ -49,7 +50,10 @@ from kamerton_benchmark.train_session.policy import (
 )
 from kamerton_benchmark.train_session.replay import verify_train_session_metadata
 from kamerton_benchmark.train_session.report import derive_train_session_report
-from kamerton_quality.coverage_execution.coverage_environment_hosts import selected_test_executable
+from kamerton_quality.coverage_execution.coverage_environment_hosts import (
+    selected_test_executable,
+    stage_test_git_executable,
+)
 from kamerton_quality.docs_site.results import ResultsPin, read_preview_results
 from meas_policy_test_support import synthetic_meas_normative
 from publication.test_public_result_bundle_export import ROOT
@@ -95,12 +99,22 @@ def _project_single_row_markdown(tmp_path: Path, row: JsonObject) -> tuple[str, 
     _git(checkout, "config", "user.email", "method-test@example.invalid")
     results_dir = checkout / "results"
     results_dir.mkdir()
-    payload = canonical_json_bytes(row)
+    live_version = (ROOT / "VERSION").read_text(encoding="ascii").strip()
+    assert row["kamerton_version"] == live_version
+    v010_row: JsonObject = {**row, "kamerton_version": "0.1.0"}
+    payload = canonical_json_bytes(v010_row)
     (results_dir / f"{hashlib.sha256(payload).hexdigest()}.json").write_bytes(payload)
     _git(checkout, "add", "results")
     _git(checkout, "commit", "-q", "-m", "Add synthetic method row")
     pin = ResultsPin(checkout, _git(checkout, "rev-parse", "HEAD"))
-    projected = read_preview_results(ROOT, pin)
+    v010_root = tmp_path / "v010-root"
+    v010_root.mkdir()
+    (v010_root / "VERSION").write_text("0.1.0\n", encoding="ascii")
+    for folder in ("benchmarks", "spec"):
+        shutil.copytree(ROOT / folder, v010_root / folder)
+    git_executable = Path(selected_test_executable(ROOT, "git")).resolve(strict=True)
+    stage_test_git_executable(v010_root, {"PATH": str(git_executable.parent)})
+    projected = read_preview_results(v010_root, pin)
     preview_row = next(item for item in projected.rows if item.status == "preview")
     return projected.markdown(), preview_row.record(pin.revision)
 

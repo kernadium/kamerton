@@ -125,12 +125,22 @@ def test_should_install_julia_projects_online_then_verify_offline_when_setup_run
     ]
     assert [argv[-2:] for argv, _, _ in checks if helper in argv] == [["verify", str(folder)]] * 2
     assert all(
-        not offline and inputs == {"JULIA_DEPOT_PATH": str(folder)} for _, offline, inputs in online
+        not offline
+        and inputs
+        == {
+            "JULIA_DEPOT_PATH": str(folder),
+            "JULIA_PKG_PRECOMPILE_AUTO": shared_tools.JULIA_SHARED_DEPOT_PRECOMPILE_AUTO,
+        }
+        for _, offline, inputs in online
     )
     work = tmp_path / shared_tools.JULIA_WORK_DEPOT
     assert all(
         offline
-        and inputs == {"JULIA_DEPOT_PATH": f"{work}:{folder}", "JULIA_PKG_PRECOMPILE_AUTO": "0"}
+        and inputs
+        == {
+            "JULIA_DEPOT_PATH": f"{work}:{folder}",
+            "JULIA_PKG_PRECOMPILE_AUTO": shared_tools.JULIA_SHARED_DEPOT_PRECOMPILE_AUTO,
+        }
         for _, offline, inputs in checks
     )
 

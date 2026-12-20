@@ -45,10 +45,16 @@ class RuntimeQuery:
 
 
 def source_identity(
-    root: Path, *, engine_id: str, git_executable: Path | None = None
+    root: Path,
+    *,
+    engine_id: str,
+    git_executable: Path | None = None,
+    standalone_cpu: bool = False,
 ) -> JsonObject:
     """Observe exact owner-declared consumed Git inputs, never an engine/env source echo."""
-    return capture_source_binding(root, engine_id, git_executable=git_executable)
+    return capture_source_binding(
+        root, engine_id, git_executable=git_executable, standalone_cpu=standalone_cpu
+    )
 
 
 def capture_launch_host(interpreter: Path) -> JsonObject:

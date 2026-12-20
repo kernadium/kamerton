@@ -9,7 +9,7 @@ from ..forward_session.time_budget import is_time_budget
 from ..jsonio import BenchmarkError, JsonObject, require_integer, require_object, require_string
 from ..machine.exclusive_gpu import require_exclusive_gpu_access
 from ..measurement.measurement_inputs import retain_route_inputs
-from ..measurement.measurement_routes import prepare_measurement_route
+from ..measurement.measurement_routes import preflight_route_rocm, prepare_measurement_route
 from ..measurement.measurement_work import PreparationContext, StorageContext, preflight_measurement
 from ..models import load_plan
 from ..storage.queue_authority import machine_lock
@@ -30,6 +30,7 @@ def diagnose_forward_plan(
     if cell.operation != "forward":
         raise BenchmarkError("BENCH_DIAGNOSTIC_SCOPE", "expected forward operation")
     preflight_measurement(root, plan, cell, store)
+    preflight_route_rocm(root, cell)
     if require_object(cell.route_binding, "route").get("gpu_device_path") is not None:
         require_exclusive_gpu_access("forward diagnostic")
     lock = Path(require_string(parameters["lock_identity"], "machine lock"))

@@ -9,10 +9,8 @@ from benchmark_measurement_support import reference
 from benchmark_support import FakeRepository
 from kamerton_benchmark.cli import COMMAND_SCHEMA
 from kamerton_benchmark.forward_session.parameters import SESSION_BASIS
-from kamerton_benchmark.forward_session.plan_preparation import (
-    _plan_document,
-    _prepared_workload,
-)
+from kamerton_benchmark.forward_session.plan_preparation import _prepared_workload
+from kamerton_benchmark.forward_session.settings import build_plan_document
 from kamerton_benchmark.forward_session.workload_profile import load_workload_profile
 from kamerton_benchmark.jsonio import (
     BenchmarkError,
@@ -48,7 +46,7 @@ def test_should_prepare_selected_network_when_route_and_sampling_must_not_change
         workload, profile_id = _prepared_workload(
             tmp_path, store, directory, settings, {"workload_profile": selected.reference}
         )
-        plan = _plan_document(
+        plan = build_plan_document(
             settings,
             {},
             workload,

@@ -1,6 +1,7 @@
 """Engine CPU time from procfs over real, short child processes; not a benchmark."""
 
 import os
+import select
 import signal
 import subprocess
 import sys
@@ -115,6 +116,26 @@ def test_should_count_every_thread_cpu_time_when_a_real_child_spins(
         assert abs(observed_ns - actual_process_cpu_ns) <= _TICK_SLACK_NS
 
 
+def _kill_descendant_and_read_after(root_pid: int, descendant: int) -> TreeReading:
+    deadline = time.monotonic() + _EXIT_WAIT_SECONDS
+    pidfd = os.pidfd_open(descendant)
+    try:
+        os.kill(descendant, signal.SIGKILL)
+        readable, _, _ = select.select([pidfd], [], [], max(0, deadline - time.monotonic()))
+    finally:
+        os.close(pidfd)
+    assert readable
+    after = read_engine_tree(root_pid)
+    while (
+        isinstance(after, TreeReading) and descendant in after.ticks and time.monotonic() < deadline
+    ):
+        time.sleep(_POLL_SECONDS)
+        after = read_engine_tree(root_pid)
+    assert isinstance(after, TreeReading)
+    assert root_pid in after.ticks and descendant not in after.ticks
+    return after
+
+
 @pytest.mark.parametrize(
     "case",
     [
@@ -125,21 +146,21 @@ def test_should_count_every_thread_cpu_time_when_a_real_child_spins(
 def test_should_record_unavailable_with_reason_when_a_process_exits_mid_interval(
     case: tuple[str, str],
 ) -> None:
-    # Given: an idle child whose engine root or descendant is alive at the first read.
+    # Given: an idle child whose engine root and descendant are both live at the first read.
     exiting, reason = case
     with _busy_child(0, "descendant") as (child, descendant):
         before = read_engine_tree(child.pid)
+        assert isinstance(before, TreeReading)
+        assert child.pid in before.ticks and descendant in before.ticks
         # When: that process exits before the second read.
+        after: TreeReading | str
         if exiting == "root":
             assert child.stdin is not None
             child.stdin.close()
             child.wait()
+            after = read_engine_tree(child.pid)
         else:
-            os.kill(descendant, signal.SIGKILL)
-            deadline = time.monotonic() + _EXIT_WAIT_SECONDS
-            while read_engine_tree(child.pid) == before and time.monotonic() < deadline:
-                time.sleep(_POLL_SECONDS)
-        after = read_engine_tree(child.pid)
+            after = _kill_descendant_and_read_after(child.pid, descendant)
     record = interval_cpu_time(before, after)
     # Then: the interval is unavailable with its reason, never a zero CPU time.
     assert record == {

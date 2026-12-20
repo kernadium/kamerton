@@ -310,7 +310,7 @@ def make_verified_cpu_probe_hooks(
     blas = add_discovery_files(sys_root, gpu_device, tmp_path)
     fixture = create_cpu_roof_probe_fixture(tmp_path / "e2e-cpu-probes")
     repo_root = fixture.repository_root
-    shutil.copy2(_REPO_ROOT / "VERSION", repo_root / "VERSION")
+    (repo_root / "VERSION").write_text("0.1.0\n", encoding="ascii")
     shutil.copytree(_REPO_ROOT / "benchmarks", repo_root / "benchmarks", dirs_exist_ok=True)
     shutil.copytree(_REPO_ROOT / "spec", repo_root / "spec", dirs_exist_ok=True)
     copy_hardware_config(repo_root)

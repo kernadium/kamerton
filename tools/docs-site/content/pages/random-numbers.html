@@ -6,7 +6,7 @@
 <p>Think of ours as a giant phone book nobody has to store. It uses Philox4x32-10 from the Random123 family (Salmon and team, 2011). Give it a 64-bit seed and an exact slot address, and it computes that slot directly. The same seed and slot give the exact same 32-bit number in every language and any order.</p>
 </div>
 <div data-level="expert">
-<p>The generator is Philox4x32-10, a counter-based permutation from the Random123 family (Salmon et al., 2011). Every output word is a pure function of <span class="tex">(\text{key}, \text{stream}, \text{block counter}, \text{lane})</span>, with the 64-bit parameter seed as the key. There is no mutable position and no cached word, so random access, parallel materialisation and resumption are exact by construction.</p>
+<p>The generator is Philox4x32-10, a counter-based permutation from the Random123 family (Salmon et al., 2011). Every output word is a pure function of <span class="tex">(\text{key}, \text{stream}, \text{block counter}, \text{lane})</span>, with the 64-bit parameter seed as the key. There is no mutable position and no cached word, so random access, parallel materialization and resumption are exact by construction.</p>
 <p>Rejected alternatives, with the specification's reasons: platform or vendor generators and distribution samplers (they cannot make engines bit-identical and have no frozen address map); streams derived from hashed names (a rename would silently change values, and uniqueness would depend on a hash); Threefry4x32 (a valid counter-based sibling, but Philox fits GPU multipliers and 32-bit words better and has the wider set of independent implementations to check against).</p>
 </div>
 
@@ -31,7 +31,7 @@
 <p>In each round, it multiplies two numbers by big fixed constants. It splits each 64-bit product into its top 32 bits and bottom 32 bits, swaps slots, and mixes in the seed. After rounds 1 through 9, two fixed numbers bump the seed. Changing even one input bit scrambles the whole output.</p>
 <p>Every step uses exact 32-bit whole-number math. Every language and chip runs that math the exact same way, so all engines match bit for bit.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">\big(\operatorname{hi}(M_1 c_2) \oplus c_1 \oplus k_0,\ \operatorname{lo}(M_1 c_2),\ \operatorname{hi}(M_0 c_0) \oplus c_3 \oplus k_1,\ \operatorname{lo}(M_0 c_0)\big)</div>
 <p>In plain words: multiply two counter slots by fixed constants, and split each product into top and bottom 32 bits. Mix them with the other slots and seed using exclusive-or (flipping a bit when two inputs differ). Repeat ten times.</p>
 </details>
@@ -51,12 +51,12 @@
 </div>
 <div data-level="expert">
 <p>The stream registry is a closed set of non-overlapping numeric domains; names, hashes, traversal order, worker scheduling and memory addresses never derive a stream id.</p>
-<p>Random-matrix ordinals follow the graph's parameter order: input projection 0; in block <span class="tex">b</span> the up, gate and down projections <span class="tex">1 + 3b</span>, <span class="tex">2 + 3b</span> and <span class="tex">3 + 3b</span>; the output projection <span class="tex">1 + 3K</span> for <span class="tex">K</span> blocks. Normalisation scales and the optional output bias consume no random numbers, so switching the bias on or off changes no other parameter's bytes. The invariance stops at the address: work scheduling, traversal order and source names never select an ordinal or a stream, but adding a block moves the output projection from ordinal <span class="tex">1 + 3K</span> to <span class="tex">1 + 3(K + 1)</span>. It also changes the depth factor <span class="tex">1/\sqrt{K}</span> in every down projection's scale, so those weights are rescaled while their normal draws stay the same. A width that changes a matrix's column count, which is its fan-in, changes the scale of every element and the row-major element index <span class="tex">r\,n_{\text{in}} + c</span> of every element outside row 0; adding rows keeps existing elements.</p>
+<p>Random-matrix ordinals follow the graph's parameter order: input projection 0; in block <span class="tex">b</span> the up, gate and down projections <span class="tex">1 + 3b</span>, <span class="tex">2 + 3b</span> and <span class="tex">3 + 3b</span>; the output projection <span class="tex">1 + 3K</span> for <span class="tex">K</span> blocks. Normalization scales and the optional output bias consume no random numbers, so switching the bias on or off changes no other parameter's bytes. The invariance stops at the address: work scheduling, traversal order and source names never select an ordinal or a stream, but adding a block moves the output projection from ordinal <span class="tex">1 + 3K</span> to <span class="tex">1 + 3(K + 1)</span>. It also changes the depth factor <span class="tex">1/\sqrt{K}</span> in every down projection's scale, so those weights are rescaled while their normal draws stay the same. A width that changes a matrix's column count, which is its fan-in, changes the scale of every element and the row-major element index <span class="tex">r\,n_{\text{in}} + c</span> of every element outside row 0; adding rows keeps existing elements.</p>
 </div>
 <table>
 <thead><tr><th scope="col">Domain</th><th scope="col">Stream ids</th></tr></thead>
 <tbody>
-<tr><td>Parameter initialisation</td><td><code>0x1000000000000000</code>–<code>0x1FFFFFFFFFFFFFFF</code>; the normal sampler uses <code>0x1800000000000000</code>–<code>0x18000008F0D180FF</code></td></tr>
+<tr><td>Parameter initialization</td><td><code>0x1000000000000000</code>–<code>0x1FFFFFFFFFFFFFFF</code>; the normal sampler uses <code>0x1800000000000000</code>–<code>0x18000008F0D180FF</code></td></tr>
 <tr><td>Input data</td><td><code>0x2000000000000000</code>–<code>0x2FFFFFFFFFFFFFFF</code></td></tr>
 <tr><td>Targets</td><td><code>0x3000000000000000</code>–<code>0x3FFFFFFFFFFFFFFF</code></td></tr>
 <tr><td>Explicit neuron reset (rejuvenation)</td><td><code>0x4000000000000000</code>–<code>0x4FFFFFFFFFFFFFFF</code></td></tr>
@@ -70,7 +70,7 @@
 <p>A 32-bit number is a whole number from 0 up to about 4.3 billion. We keep its top 24 bits and divide by 16,777,216.</p>
 <p>That gives an even ruler of 16,777,216 points from 0 up to almost 1. FP32 stores every single one with zero rounding error. Bits 7 down to 0 are dropped, and bit 8 stays. Halfway across the full 32-bit range (2,147,483,648) gives exactly 0.5. Dropping 9 bits instead would keep only half as many points (8,388,608).</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">u = \operatorname{round}_{32}\big((w \gg 8) \cdot 2^{-24}\big)</div>
 <p>In plain words: drop the bottom 8 bits of the 32-bit number. Then scale the remaining 24-bit count into the range 0 to 1.</p>
 </details>
@@ -88,7 +88,7 @@
 <p>Compiled engines use direct ports of the exact CORE-MATH <code>logf</code> function. The reference and Python engines check each math function at both 256 bits and 512 bits, requiring both to round to the same FP32 answer.</p>
 <p>We keep only the first bell-curve value from each dart and save nothing between draws. Saving a second value would make draw order visible. We also skip Box–Muller because its sine and cosine would add two more functions that every engine would have to round bit for bit.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">v_i = 2u_i - 1,\quad s = v_1^2 + v_2^2,\quad z = v_1 \cdot \sqrt{\frac{-2 \log s}{s}}</div>
 <p>In plain words: turn two even fractions into a dart point in a square, and keep darts inside the circle of radius one. Stretch the first number outward (more for darts near the center) to form a bell curve.</p>
 </details>
@@ -102,19 +102,19 @@
 
 <h2 id="identical">Why every engine gets the same bits</h2>
 <ol class="steps">
-<li><strong>Addresses, not order.</strong> <span data-level="simple">Each number comes straight from the seed and its slot, never from draw order or which thread ran first.</span><span data-level="expert">Each word is a pure function of (key, stream, counter, lane); work scheduling never selects an address, so GPU and vector materialisers are free to parallelise.</span></li>
-<li><strong>Exact whole numbers.</strong> <span data-level="simple">Philox uses only 32-bit whole-number math. That works the exact same way on every chip.</span><span data-level="expert">Unsigned 32-bit multiplication with exact high and low halves, XOR and modulo-<span class="tex">2^{32}</span> addition; no signed overflow, no compiler-dependent behaviour.</span></li>
+<li><strong>Addresses, not order.</strong> <span data-level="simple">Each number comes straight from the seed and its slot, never from draw order or which thread ran first.</span><span data-level="expert">Each word is a pure function of (key, stream, counter, lane); work scheduling never selects an address, so GPU and vector materializers are free to parallelize.</span></li>
+<li><strong>Exact whole numbers.</strong> <span data-level="simple">Philox uses only 32-bit whole-number math. That works the exact same way on every chip.</span><span data-level="expert">Unsigned 32-bit multiplication with exact high and low halves, XOR and modulo-<span class="tex">2^{32}</span> addition; no signed overflow, no compiler-dependent behavior.</span></li>
 <li><strong>One recipe for every rounding.</strong> <span data-level="simple">Each FP32 step runs in a fixed order, with exact rounding on log, divide, and square root.</span><span data-level="expert">A fixed binary32 operation order with correctly rounded log, div and sqrt; no fused or reassociated arithmetic inside the sampler.</span></li>
-<li><strong>No substitutes.</strong> <span data-level="simple">No engine may swap in its own built-in random tool.</span><span data-level="expert">A platform distribution sampler is never a substitute; an engine that cannot run the exact conversions refuses to initialise.</span></li>
+<li><strong>No substitutes.</strong> <span data-level="simple">No engine may swap in its own built-in random tool.</span><span data-level="expert">A platform distribution sampler is never a substitute; an engine that cannot run the exact conversions refuses to initialize.</span></li>
 </ol>
 <div data-level="simple">
 <p>What must match across all engines: the Philox numbers, uniform fractions, bell-curve draws, and starting weights. This page claims nothing about training speed or accuracy. Engines in one language share one copy of these helpers, so that copy counts once as proof.</p>
 </div>
 <div data-level="expert">
-<p>What is claimed to be identical across engines: the Philox words, address and range behaviour, the full24 uniform bits, the raw binary32 normal values and every random-matrix starting weight. What is not claimed: anything about training. The specification's evidence covers exact generation and the size of the initial signal only, not convergence, accuracy or speed. Within one language, engines share one implementation of these primitives, and a shared implementation counts once when the engines are offered as evidence that it is correct.</p>
+<p>What is claimed to be identical across engines: the Philox words, address and range behavior, the full24 uniform bits, the raw binary32 normal values and every random-matrix starting weight. What is not claimed: anything about training. The specification's evidence covers exact generation and the size of the initial signal only, not convergence, accuracy or speed. Within one language, engines share one implementation of these primitives, and a shared implementation counts once when the engines are offered as evidence that it is correct.</p>
 </div>
 
-<aside class="callout" data-kind="note"><p><span data-level="simple"><strong>Scope.</strong> Every engine must meet and test bit-exact starting weights. {{fact:kp.preview_status_clause}} Not every route is verified.</span><span data-level="expert"><strong>Scope.</strong> For the same seed and configuration the initialisation contract requires bit-identical starting weights; that is a requirement, not a claim that every route is verified. {{fact:kp.preview_status_clause}}</span></p></aside>
+<aside class="callout" data-kind="note"><p><span data-level="simple"><strong>Scope.</strong> Every engine must meet and test bit-exact starting weights. {{fact:kp.preview_status_clause}} Not every route is verified.</span><span data-level="expert"><strong>Scope.</strong> For the same seed and configuration the initialization contract requires bit-identical starting weights; that is a requirement, not a claim that every route is verified. {{fact:kp.preview_status_clause}}</span></p></aside>
 
 <h2 id="tested">How it is tested: known answers</h2>
 <div data-level="simple">

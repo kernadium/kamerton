@@ -218,7 +218,7 @@ def test_should_record_language_failure_when_native_gate_input_setup_raises(
     # Given: A rejected ambient native override occurs before any ordinary command launches.
     language = model.Language("rust", (_component("rust_burn"),))
 
-    def fail(*_args: object) -> dict[str, str]:
+    def fail(*_args: object, **_kwargs: object) -> dict[str, str]:
         raise ValueError("ambient burn_ override refused")
 
     monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", fail)

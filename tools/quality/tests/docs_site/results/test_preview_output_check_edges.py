@@ -19,7 +19,6 @@ from tools.quality.tests.docs_site.results.test_preview_output_check import (
     _route_document,
 )
 from tools.quality.tests.docs_site.results.test_preview_results import (
-    ROOT,
     _pin,
     _put,
     checkout,
@@ -29,7 +28,7 @@ __all__ = ["checkout"]
 
 
 def test_should_render_failed_tolerance_inside_ten_percent_and_huge_errors_when_projected(
-    checkout: Path,
+    checkout: Path, v010_root: Path
 ) -> None:
     # Given: failed derived tolerance inside 10%, a 1e30 error, and an overflow-bounded error.
     specs = (
@@ -78,7 +77,7 @@ def test_should_render_failed_tolerance_inside_ten_percent_and_huge_errors_when_
     for spec in specs:
         _put(checkout, canonical_json_bytes(_route_document(spec)))
     # When: projecting to docs-site Markdown, HTML, and repository front-page Markdown.
-    projected = read_preview_results(ROOT, _pin(checkout))
+    projected = read_preview_results(v010_root, _pin(checkout))
     docs_md = projected.markdown()
     readme_md = projected.markdown(repository_front_page=True)
     html, _ = render_markdown(docs_md)
@@ -103,7 +102,7 @@ def test_should_render_failed_tolerance_inside_ten_percent_and_huge_errors_when_
 
 
 def test_should_render_missing_ten_percent_threshold_with_derived_tolerance_when_projected(
-    checkout: Path,
+    checkout: Path, v010_root: Path
 ) -> None:
     # Given: missing 251-example threshold rows carrying separate derived tolerance outcomes.
     profile = "diagnostic_network_2_batch1_existing_2a_streams"
@@ -127,7 +126,7 @@ def test_should_render_missing_ten_percent_threshold_with_derived_tolerance_when
     ):
         _put(checkout, canonical_json_bytes(_route_document(spec)))
     # When: projecting to docs-site Markdown, HTML, and repository front-page Markdown.
-    projected = read_preview_results(ROOT, _pin(checkout))
+    projected = read_preview_results(v010_root, _pin(checkout))
     docs_md = projected.markdown()
     readme_md = projected.markdown(repository_front_page=True)
     html, _ = render_markdown(docs_md)

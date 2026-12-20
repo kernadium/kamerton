@@ -53,6 +53,10 @@ from .routes import (
 )
 
 FORMAT_VERSION = 1
+V011_VERSION = "0.1.1"
+V010_PUBLIC_VERSION = "0.1.0"
+V010_PUBLIC_COMMIT = "3123e161705620e6e556cc0aa5d2113a0e122186"
+V010_PUBLIC_TREE = "61a2f61c2eb87ab0c9b6adcd9ca56abc4fa223af"
 _ROW_FIELDS = frozenset(
     {
         "format_version",
@@ -139,11 +143,41 @@ def required_defect_ids(route: PublicResultRoute) -> tuple[str, ...]:
     return REQUIRED_DEFECT_IDS_BY_ROUTE.get((route.engine_id, route.target), ())
 
 
+def is_pinned_v010_result(row: JsonObject) -> bool:
+    """True only when a row carries exact public v0.1.0 version, commit, and root tree."""
+    if row.get("kamerton_version") != V010_PUBLIC_VERSION:
+        return False
+    context = row.get("run_context")
+    if not isinstance(context, dict):
+        return False
+    return context.get("source_revision") == {
+        "status": "recorded",
+        "value": V010_PUBLIC_COMMIT,
+    } and context.get("source_tree") == {
+        "status": "recorded",
+        "value": V010_PUBLIC_TREE,
+    }
+
+
+def _validate_kamerton_version(row: JsonObject, version: str, *, require_pinned_v010: bool) -> None:
+    if version == V011_VERSION and require_pinned_v010:
+        if not is_pinned_v010_result(row):
+            raise BenchmarkError(
+                "BENCH_PUBLIC_RESULT_VERSION",
+                "Kamerton 0.1.1 site results admit only exact public v0.1.0 results with pinned "
+                f"commit {V010_PUBLIC_COMMIT} and tree {V010_PUBLIC_TREE}",
+            )
+        return
+    if row["kamerton_version"] != version:
+        raise BenchmarkError("BENCH_PUBLIC_RESULT_VERSION", "Kamerton version differs")
+
+
 def validate_public_result(
     document: object,
     *,
     root: Path,
     hardware_binding: MachineReferenceBinding | None = None,
+    require_pinned_v010: bool = False,
 ) -> JsonObject:
     """Validate the closed public row; any added field, including nested, is rejected."""
     if not isinstance(document, dict):
@@ -155,8 +189,7 @@ def validate_public_result(
     if type(row["format_version"]) is not int or row["format_version"] != FORMAT_VERSION:
         raise BenchmarkError("BENCH_PUBLIC_RESULT_VERSION", "unsupported public result format")
     version = (root / "VERSION").read_text(encoding="ascii").strip()
-    if row["kamerton_version"] != version:
-        raise BenchmarkError("BENCH_PUBLIC_RESULT_VERSION", "Kamerton version differs")
+    _validate_kamerton_version(row, version, require_pinned_v010=require_pinned_v010)
     registered_route = _validate_public_identity(row, route, root, training)
     measurements = require_object(row["measurements"], "public measurements")
     validate_measurements(measurements, row, training)
@@ -459,7 +492,12 @@ __all__ = [
     "REQUIRED_DEFECT_IDS_BY_ROUTE",
     "SCALING_NOT_ASSESSED_NOTE",
     "SCALING_OUTSIDE_BAND_NOTE",
+    "V010_PUBLIC_COMMIT",
+    "V010_PUBLIC_TREE",
+    "V010_PUBLIC_VERSION",
+    "V011_VERSION",
     "WARMUP_NOT_ASSESSED_NOTE",
+    "is_pinned_v010_result",
     "required_defect_ids",
     "validate_public_result",
 ]

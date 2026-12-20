@@ -1,6 +1,6 @@
 // Real Chromium integration: Web Worker training, main-thread liveness and replayable sessions.
 import assert from "node:assert/strict";
-import { spawn, execFileSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,31 +26,101 @@ const server = createServer((request, response) => {
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 const address = server.address();
-const profile = mkdtempSync(join(tmpdir(), "kamerton-wasm-browser-"));
 // Chromium's local IPC sockets need a short operating-system temporary path. The profile
 // stays in the caller's scratch directory; only browser-internal IPC uses its OS default.
 const browserEnvironment = { ...process.env };
 delete browserEnvironment.TMPDIR;
-const browserVersion = execFileSync("chromium-browser", ["--version"], { encoding: "utf8", env: browserEnvironment, timeout: browserGuardMs }).trim();
-// The test serves every page itself from 127.0.0.1. Chromium also starts traffic of its own
-// (updates, sign-in, autofill, time and search services); the switches turn most of it off, and
-// the resolver rule leaves no other host name to connect to, so nothing leaves the machine.
+const browserCandidates = ["chromium-browser", "chromium", "chrome-headless-shell", "google-chrome"];
+const qualityGatesPath = fileURLToPath(new URL("../../../../spec/quality-gates.json", import.meta.url));
+const chromiumRequirement = JSON.parse(readFileSync(qualityGatesPath, "utf8"))?.frontdoor?.families?.rust?.tool_versions?.["chromium-browser"];
+const floorMatch = typeof chromiumRequirement === "string" ? chromiumRequirement.match(/^>=\s*(\d+)$/) : null;
+assert(floorMatch, `spec/quality-gates.json must declare rust chromium-browser >=<major>, found ${chromiumRequirement}`);
+const minimumBrowserMajor = Number(floorMatch[1]);
+// The test serves every page itself from 127.0.0.1. These flags turn off Chromium background
+// services (updates, sign-in, crash reporting, metrics upload) and block non-loopback hostname
+// resolution; to verify no network access is needed, run the test in a container with --network=none.
 const noBackgroundTraffic = ["--disable-background-networking", "--disable-component-update", "--disable-sync", "--metrics-recording-only", "--disable-breakpad", "--disable-crash-reporter", "--disable-client-side-phishing-detection", "--disable-default-apps", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"];
-const chromium = spawn("chromium-browser", ["--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", ...noBackgroundTraffic, "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"], env: browserEnvironment });
+function probeBrowserVersion(executable, environment) {
+  const result = spawnSync(executable, ["--version"], { encoding: "utf8", env: environment, timeout: browserGuardMs });
+  if (result.error) return { ok: false, reason: result.error.code ?? result.error.message };
+  const text = (result.stdout || "").trim() || (result.stderr || "").trim();
+  if (result.status !== 0 || text.length === 0) return { ok: false, reason: text || `exit ${result.status}` };
+  const match = text.match(/(\d+)\.\d+/);
+  const major = match ? Number(match[1]) : 0;
+  return { ok: true, version: text, major };
+}
+function selectBrowserCandidates(environment) {
+  const configured = environment.KAMERTON_CHROMIUM_BIN;
+  if (configured !== undefined) {
+    const trimmed = configured.trim();
+    assert(trimmed.length > 0, "KAMERTON_CHROMIUM_BIN is set to an empty path");
+    const probed = probeBrowserVersion(trimmed, environment);
+    assert(probed.ok, `KAMERTON_CHROMIUM_BIN (${trimmed}) failed --version: ${probed.reason}`);
+    assert(
+      probed.major >= minimumBrowserMajor,
+      `KAMERTON_CHROMIUM_BIN (${trimmed}) version ${probed.version} is below required >=${minimumBrowserMajor} from spec/quality-gates.json`,
+    );
+    return { candidates: [{ executable: trimmed, version: probed.version }], failures: [] };
+  }
+  const matching = [];
+  const failures = [];
+  for (const candidate of browserCandidates) {
+    const probed = probeBrowserVersion(candidate, environment);
+    if (!probed.ok) { failures.push(`${candidate} (${probed.reason})`); continue; }
+    if (probed.major >= minimumBrowserMajor) {
+      matching.push({ executable: candidate, version: probed.version });
+    } else {
+      failures.push(`${candidate} (version ${probed.version} is below >=${minimumBrowserMajor})`);
+    }
+  }
+  return { candidates: matching, failures };
+}
+async function stopBrowserProcess(child) {
+  if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return;
+  const exited = new Promise(resolve => child.once("exit", resolve));
+  child.kill("SIGTERM");
+  let timer;
+  await Promise.race([exited, new Promise(resolve => { timer = setTimeout(resolve, 5000); })]);
+  clearTimeout(timer);
+  if (child.exitCode === null && child.signalCode === null) {
+    child.kill("SIGKILL");
+    await exited;
+  }
+}
+async function launchWorkingBrowser(environment) {
+  const { candidates, failures } = selectBrowserCandidates(environment);
+  for (const candidate of candidates) {
+    const attemptProfile = mkdtempSync(join(tmpdir(), "kamerton-wasm-browser-"));
+    const child = spawn(candidate.executable, ["--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", ...noBackgroundTraffic, "--remote-debugging-port=0", `--user-data-dir=${attemptProfile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"], env: environment });
+    try {
+      const endpoint = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("Chromium DevTools startup timeout")), browserGuardMs);
+        let stderr = "";
+        child.stderr.on("data", bytes => {
+          stderr += bytes;
+          const match = stderr.match(/DevTools listening on (ws:\/\/\S+)/);
+          if (match) { clearTimeout(timer); resolve(match[1]); }
+        });
+        child.once("error", error => { clearTimeout(timer); reject(error); });
+        child.once("exit", (code, signal) => { clearTimeout(timer); reject(new Error(`Chromium exited ${code ?? signal} before connection: ${stderr.trim()}`)); });
+      });
+      return { chromium: child, endpoint, profile: attemptProfile, browserVersion: candidate.version };
+    } catch (error) {
+      await stopBrowserProcess(child);
+      rmSync(attemptProfile, { recursive: true, force: true });
+      failures.push(`${candidate.executable} (${error.message})`);
+    }
+  }
+  throw new Error(`No working headless Chromium or Chrome found (${browserCandidates.join(", ")}); set KAMERTON_CHROMIUM_BIN or install a working headless browser. Tried: ${failures.join("; ")}`);
+}
+let chromium;
+let profile;
 let connection;
 let loadTimer;
 try {
-  const endpoint = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Chromium DevTools startup timeout")), browserGuardMs);
-    let stderr = "";
-    chromium.stderr.on("data", bytes => {
-      stderr += bytes;
-      const match = stderr.match(/DevTools listening on (ws:\/\/\S+)/);
-      if (match) { clearTimeout(timer); resolve(match[1]); }
-    });
-    chromium.once("error", error => { clearTimeout(timer); reject(error); });
-    chromium.once("exit", (code, signal) => { clearTimeout(timer); reject(new Error(`Chromium exited ${code ?? signal} before connection: ${stderr}`)); });
-  });
+  let endpoint;
+  let browserVersion;
+  ({ chromium, endpoint, profile, browserVersion } = await launchWorkingBrowser(browserEnvironment));
   connection = new WebSocket(endpoint);
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("Chromium DevTools connection timeout")), browserGuardMs);
@@ -144,19 +214,9 @@ try {
 } finally {
   clearTimeout(loadTimer);
   connection?.close();
-  if (chromium.pid && chromium.exitCode === null && chromium.signalCode === null) {
-    const exited = new Promise(resolve => chromium.once("exit", resolve));
-    chromium.kill("SIGTERM");
-    let timer;
-    await Promise.race([exited, new Promise(resolve => { timer = setTimeout(resolve, 5000); })]);
-    clearTimeout(timer);
-    if (chromium.exitCode === null && chromium.signalCode === null) {
-      chromium.kill("SIGKILL");
-      await exited;
-    }
-  }
+  await stopBrowserProcess(chromium);
   server.closeAllConnections();
   await new Promise(resolve => server.close(resolve));
   // Only this test's freshly allocated browser profile, after its process exits.
-  rmSync(profile, { recursive: true, force: true });
+  if (profile) rmSync(profile, { recursive: true, force: true });
 }

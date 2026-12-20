@@ -25,7 +25,9 @@ def test_should_fail_the_native_test_when_every_cargo_row_runs_no_tests(
     registry = repository(tmp_path)
     monkeypatch.setattr(execution, "require_tools", lambda *_args: None)
     monkeypatch.setattr(execution, "_quality_ready", lambda *_args: None)
-    monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", lambda *_args: {})
+    monkeypatch.setattr(
+        coverage_rust_environment, "registered_gate_inputs", lambda *_args, **_kwargs: {}
+    )
     selected = registry.select(None, "rust_educational")
     launched_rows: set[str] = set()
 

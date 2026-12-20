@@ -7,11 +7,12 @@ immutable Git tree replays.
 
 from __future__ import annotations
 
+import importlib
 import posixpath
 import re
 import tomllib
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import cast
 
@@ -30,16 +31,26 @@ MOJO_PRIMITIVE_INPUTS = (
     "tools/test-harness/src/kamerton_smoke/mojo_source_inputs.py",
     "tools/test-harness/src/kamerton_smoke/source_inputs.py",
 )
+MOJO_STANDALONE_RECIPE_MODULE = "tools/test-harness/src/kamerton_smoke/mojo_standalone_recipe.py"
 MOJO_NATIVE_SOURCES = (
     "src/mojo/native/embedded_build_inputs.c",
     "src/mojo/native/max_gpu_link_transport.c",
     "src/mojo/native/max_gpu_query_transport.c",
     "src/mojo/native/posix_artifacts.c",
 )
+MOJO_STANDALONE_CPU_NATIVE_SOURCES = (
+    "src/mojo/native/embedded_build_inputs.c",
+    "src/mojo/native/max_gpu_link_transport.c",
+    "src/mojo/native/max_gpu_query_transport_cpu_only.c",
+    "src/mojo/native/posix_artifacts.c",
+)
 _IMPORT = re.compile(r"^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))", re.MULTILINE)
 _INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"\n]+)"', re.MULTILINE)
-_FOLDER_DECLARATION_FIELDS = frozenset(
+_LEGACY_FOLDER_DECLARATION_FIELDS = frozenset(
     {"formatter_workspace", "source_folders", "static_paths", "version_keys", "versions_path"}
+)
+_FOLDER_DECLARATION_FIELDS = _LEGACY_FOLDER_DECLARATION_FIELDS | frozenset(
+    {"standalone_cpu_static_paths"}
 )
 
 
@@ -134,9 +145,11 @@ def _mojo_imports(reader: _SourceReader) -> set[str]:
     return inputs
 
 
-def _native_includes(reader: _SourceReader) -> set[str]:
+def _native_includes(
+    reader: _SourceReader, sources: Sequence[str] = MOJO_NATIVE_SOURCES
+) -> set[str]:
     inputs: set[str] = set()
-    pending = list(MOJO_NATIVE_SOURCES)
+    pending = list(sources)
     while pending:
         path = pending.pop()
         if path in inputs:
@@ -225,13 +238,36 @@ def _verify_recipe_from_reader(reader: _SourceReader) -> None:
         raise ValueError("unresolved Mojo shipping entry input")
 
 
+def verify_mojo_standalone_cpu_recipe(
+    root: Path,
+    *,
+    source_tree: str | None = None,
+    git_executable: Path | None = None,
+) -> None:
+    """Fail closed if the standalone CPU Mojo recipe drifts from its isolated CPU-only inputs."""
+    reader = _reader(root, source_tree, git_executable)
+    module = importlib.import_module("kamerton_smoke.mojo_standalone_recipe")
+    module.verify_standalone_cpu_recipe_from_reader(reader, MOJO_ENTRY)
+
+
 def _collect_shipping_inputs(
     reader: _SourceReader,
     formatter: frozenset[str],
     *,
     receipt: str | None = None,
+    standalone_cpu: bool = False,
 ) -> tuple[str, ...]:
-    _verify_recipe_from_reader(reader)
+    extra_primitives: tuple[str, ...] = ()
+    if standalone_cpu:
+        if receipt is not None:
+            raise ValueError("standalone CPU Mojo build cannot embed a compiled-route receipt")
+        module = importlib.import_module("kamerton_smoke.mojo_standalone_recipe")
+        module.verify_standalone_cpu_recipe_from_reader(reader, MOJO_ENTRY)
+        extra_primitives = (MOJO_STANDALONE_RECIPE_MODULE,)
+        native_sources = MOJO_STANDALONE_CPU_NATIVE_SOURCES
+    else:
+        _verify_recipe_from_reader(reader)
+        native_sources = MOJO_NATIVE_SOURCES
     inputs = {
         "src/mojo/Makefile",
         "src/mojo/quality-gates.mk",
@@ -241,8 +277,9 @@ def _collect_shipping_inputs(
         "spec/engines.json",
         MOJO_VERSION_PATH,
         *MOJO_PRIMITIVE_INPUTS,
+        *extra_primitives,
         *_mojo_imports(reader),
-        *_native_includes(reader),
+        *_native_includes(reader, native_sources),
         *formatter,
     }
     if receipt is not None:
@@ -262,6 +299,18 @@ def mojo_shipping_inputs(
     reader = _reader(root, source_tree, git_executable)
     formatter = frozenset(_formatter_inputs_from_reader(reader))
     return _collect_shipping_inputs(reader, formatter, receipt=receipt)
+
+
+def mojo_standalone_cpu_inputs(
+    root: Path,
+    *,
+    source_tree: str | None = None,
+    git_executable: Path | None = None,
+) -> tuple[str, ...]:
+    """Compute the exact standalone CPU-only Mojo build input closure (never a shipping receipt)."""
+    reader = _reader(root, source_tree, git_executable)
+    formatter = frozenset(_formatter_inputs_from_reader(reader))
+    return _collect_shipping_inputs(reader, formatter, standalone_cpu=True)
 
 
 def _declared_layout_mojo_folders(layout: Mapping[str, object]) -> set[str] | None:
@@ -353,27 +402,45 @@ def _is_owned_by_folder(path: str, folders: Sequence[str]) -> bool:
     return False
 
 
-def _validate_static_paths(raw_static: object, folders: Sequence[str]) -> frozenset[str]:
+def _validate_static_paths(
+    raw_static: object, folders: Sequence[str], *, field_name: str = "static_paths"
+) -> frozenset[str]:
     if (
         not isinstance(raw_static, list)
         or not raw_static
         or any(not isinstance(item, str) for item in raw_static)
     ):
-        raise ValueError("Mojo static_paths must be a nonempty string list")
+        raise ValueError(f"Mojo {field_name} must be a nonempty string list")
     static_paths = tuple(cast(list[str], raw_static))
     if static_paths != tuple(sorted(set(static_paths), key=lambda item: item.encode("utf-8"))):
-        raise ValueError("Mojo static_paths must be bytewise sorted and unique")
+        raise ValueError(f"Mojo {field_name} must be bytewise sorted and unique")
     for path in static_paths:
         _canonical_relative(path)
         if any(path.startswith(folder + "/") for folder in folders):
-            raise ValueError(f"Mojo static_paths must not enumerate folder-owned file: {path}")
+            raise ValueError(f"Mojo {field_name} must not enumerate folder-owned file: {path}")
     return frozenset(static_paths)
 
 
+def _expected_static_paths(
+    declared: Mapping[str, object], folders: Sequence[str], scope: MojoConsumedInputScope
+) -> frozenset[str]:
+    static_set = _validate_static_paths(declared["static_paths"], folders)
+    if not scope.require_standalone_static:
+        return static_set
+    standalone_set = _validate_static_paths(
+        declared["standalone_cpu_static_paths"], folders, field_name="standalone_cpu_static_paths"
+    )
+    if standalone_set != frozenset({MOJO_STANDALONE_RECIPE_MODULE}):
+        raise ValueError(
+            "Mojo standalone_cpu_static_paths must name only the standalone CPU recipe module"
+        )
+    if static_set & standalone_set:
+        raise ValueError("Mojo standalone_cpu_static_paths must not duplicate static_paths")
+    return static_set | standalone_set if scope.standalone_cpu else static_set
+
+
 def _formatter_closure_set(
-    root: Path,
-    baseline: tuple[str, ...],
-    formatter_paths: frozenset[str] | None,
+    root: Path, baseline: tuple[str, ...], formatter_paths: frozenset[str] | None
 ) -> frozenset[str]:
     if formatter_paths is not None:
         return formatter_paths
@@ -382,37 +449,59 @@ def _formatter_closure_set(
     return frozenset()
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MojoConsumedInputScope:
+    """Explicit route and bound-tree declaration rule for Mojo consumed-input validation."""
+
+    standalone_cpu: bool
+    require_standalone_static: bool
+    expected_versions: Mapping[str, object] | None = None
+    formatter_paths: frozenset[str] | None = None
+
+
+def _require_standalone_allowed(scope: MojoConsumedInputScope) -> None:
+    if scope.standalone_cpu and not scope.require_standalone_static:
+        raise ValueError(
+            "standalone CPU Mojo inputs are not declared by this tree's quality registry"
+        )
+
+
 def validate_mojo_consumed_inputs(
     root: Path,
     layout: Mapping[str, object],
     baseline: Sequence[str],
     *,
-    expected_versions: Mapping[str, object] | None = None,
-    formatter_paths: frozenset[str] | None = None,
+    scope: MojoConsumedInputScope,
 ) -> None:
-    """Validate shipping inputs against folder-level Mojo ownership."""
+    """Validate shipping or standalone CPU inputs against folder-level Mojo ownership."""
+    _require_standalone_allowed(scope)
     consumed = layout.get("consumed_inputs")
     declared = consumed.get("mojo") if isinstance(consumed, dict) else None
     if not isinstance(declared, dict):
         raise ValueError("Mojo consumed_inputs declaration is missing")
-    if expected_versions is not None and any(
-        declared.get(key) != value for key, value in expected_versions.items()
+    if scope.expected_versions is not None and any(
+        declared.get(key) != value for key, value in scope.expected_versions.items()
     ):
         raise ValueError("Mojo consumed-version declaration differs from actual build meanings")
     baseline_tuple = tuple(baseline)
-    if frozenset(declared) != _FOLDER_DECLARATION_FIELDS:
+    expected_fields = (
+        _FOLDER_DECLARATION_FIELDS
+        if scope.require_standalone_static
+        else _LEGACY_FOLDER_DECLARATION_FIELDS
+    )
+    if frozenset(declared) != expected_fields:
         raise ValueError("Mojo consumed-version declaration differs from actual build meanings")
     if declared["formatter_workspace"] != MOJO_FORMATTER_WORKSPACE:
         raise ValueError("Mojo formatter workspace differs from shipping build")
     folders = declared_mojo_source_folders(layout, root=root)
-    static_set = _validate_static_paths(declared["static_paths"], folders)
+    static_set = _expected_static_paths(declared, folders, scope)
     missing_static = sorted(static_set - frozenset(baseline_tuple))
     if missing_static:
         raise ValueError(
             "Mojo declaration differs from actual shipping build inputs; missing static: "
             + ", ".join(missing_static)
         )
-    formatter_set = _formatter_closure_set(root, baseline_tuple, formatter_paths)
+    formatter_set = _formatter_closure_set(root, baseline_tuple, scope.formatter_paths)
     outside = [
         path
         for path in baseline_tuple
@@ -431,32 +520,16 @@ def mojo_project_inputs(
     root: Path,
     layout: Mapping[str, object],
     *,
+    scope: MojoConsumedInputScope,
     source_tree: str | None = None,
     git_executable: Path | None = None,
 ) -> tuple[str, ...]:
-    """Compute and authenticate the Mojo shipping closure for source_binding."""
+    """Compute and authenticate the Mojo shipping or standalone CPU closure for source_binding."""
+    _require_standalone_allowed(scope)
     reader = _reader(root, source_tree, git_executable)
     formatter = frozenset(_formatter_inputs_from_reader(reader))
-    baseline = _collect_shipping_inputs(reader, formatter)
-    validate_mojo_consumed_inputs(root, layout, baseline, formatter_paths=formatter)
+    baseline = _collect_shipping_inputs(reader, formatter, standalone_cpu=scope.standalone_cpu)
+    validate_mojo_consumed_inputs(
+        root, layout, baseline, scope=replace(scope, formatter_paths=formatter)
+    )
     return baseline
-
-
-__all__ = [
-    "MOJO_ENTRY",
-    "MOJO_FORMATTER_WORKSPACE",
-    "MOJO_LAYOUT_ROOT",
-    "MOJO_NATIVE_FOLDER",
-    "MOJO_NATIVE_SOURCES",
-    "MOJO_PACKAGE_PREFIX",
-    "MOJO_PACKAGE_ROOT",
-    "MOJO_PRIMITIVE_INPUTS",
-    "MOJO_VERSION_PATH",
-    "declared_mojo_source_folders",
-    "mojo_formatter_inputs",
-    "mojo_project_inputs",
-    "mojo_shipping_inputs",
-    "validate_mojo_consumed_inputs",
-    "validate_mojo_folder_path",
-    "verify_mojo_shipping_recipe",
-]

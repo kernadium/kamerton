@@ -5,7 +5,7 @@
 <p>The SwiGLU step of our first test job (conformance case 1) has {{fact:gpu.swiglu_elements|int}} passengers. That takes {{fact:gpu.example_workgroups|count_word}} full-sized buses, or {{fact:gpu.example_threads|int}} seats in total. The last bus carries only {{fact:gpu.example_last_busy}} riders, leaving {{fact:gpu.example_last_idle}} empty seats ({{fact:gpu.example_idle}} idle slots across the launch, for a busy share of {{fact:gpu.example_utilization|f3}}).</p>
 <p>Those empty seats at the end are called the tail. A GPU always launches whole workgroups, even when the last one is half empty. The same rounding happens across the GPU's mini-processors (compute units): when workgroups do not fill the final round, some units sit idle while it finishes.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">G = \Bigl\lceil \frac{E}{B} \Bigr\rceil,\qquad r = E - (G-1)B,\qquad \eta = \frac{E}{G\,B}</div>
 <p>In plain words: divide elements E by team size B and round up to get G teams. Leftover riders r sit in the last team, and busy share is elements divided by total seats.</p>
 </details>

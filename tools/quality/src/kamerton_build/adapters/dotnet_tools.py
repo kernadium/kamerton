@@ -13,7 +13,11 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
 import shutil
+import tempfile
+import urllib.error
+import urllib.request
 import zipfile
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -50,6 +54,8 @@ RECORD_FIELDS = frozenset(
 )
 _HEX = frozenset("0123456789abcdef")
 _SHA256_DIGITS = 64
+_DOWNLOAD_TIMEOUT_SECONDS = 120
+_DOWNLOAD_CHUNK_BYTES = 1024 * 1024
 # The feed path is relative to this file's folder, build/setup/dotnet.
 _FEED_CONFIG_TEXT = """<?xml version="1.0" encoding="utf-8"?>
 <configuration>
@@ -162,15 +168,58 @@ def pinned_packages(root: Path) -> tuple[ToolPackage, ...]:
     return manifest_packages(root, reviewed_packages(document.get("dotnet_tools")))
 
 
-def _require_reviewed_bytes(payload: bytes, package: ToolPackage, path: Path, repair: str) -> None:
+def _require_reviewed_bytes(
+    payload: bytes, package: ToolPackage, source_label: Path | str, repair: str
+) -> None:
     digest = hashlib.sha256(payload).hexdigest()
     if (len(payload), digest) != (package.byte_count, package.sha256):
         raise BuildError(
-            f"{path} differs from the reviewed {package.artifact}: {len(payload)} bytes, SHA-256 "
-            f"{digest}; {DEPENDENCY_LIST} records {package.byte_count} bytes, SHA-256 "
+            f"{source_label} differs from the reviewed {package.artifact}: {len(payload)} bytes, "
+            f"SHA-256 {digest}; {DEPENDENCY_LIST} records {package.byte_count} bytes, SHA-256 "
             f"{package.sha256}. Setup refuses it; {repair}",
             1,
         )
+
+
+def _download_package(package: ToolPackage, destination: Path, repair: str) -> bytes:
+    parent = destination.parent
+    if parent.is_symlink():
+        raise BuildError(f"{parent} must not be a symbolic link", 1)
+    parent.mkdir(parents=True, exist_ok=True)
+    chunks: list[bytes] = []
+    total = 0
+    limit = package.byte_count + 1
+    try:
+        with urllib.request.urlopen(
+            package.package_url, timeout=_DOWNLOAD_TIMEOUT_SECONDS
+        ) as reply:
+            while total < limit:
+                chunk = reply.read(min(_DOWNLOAD_CHUNK_BYTES, limit - total))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                total += len(chunk)
+    except (urllib.error.URLError, OSError, TimeoutError) as error:
+        raise BuildError(
+            f"failed to download {package.artifact} from {package.package_url}: {error}; {repair}",
+            1,
+        ) from error
+    payload = b"".join(chunks)
+    _require_reviewed_bytes(
+        payload, package, f"downloaded package from {package.package_url}", repair
+    )
+    descriptor, temp_name = tempfile.mkstemp(
+        prefix=f".{package.artifact}.", suffix=".tmp", dir=parent
+    )
+    temp_path = Path(temp_name)
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(payload)
+        temp_path.replace(destination)
+    except BaseException:
+        temp_path.unlink(missing_ok=True)
+        raise
+    return payload
 
 
 def _offline_payload(shared_tools_root: Path, package: ToolPackage) -> bytes:
@@ -179,11 +228,46 @@ def _offline_payload(shared_tools_root: Path, package: ToolPackage) -> bytes:
         f"put the reviewed package there: {package.package_url} ({package.byte_count} bytes, "
         f"SHA-256 {package.sha256}). Setup restores .NET tools from that folder only."
     )
-    if path.is_symlink() or not path.is_file():
+    if path.is_symlink() or (path.exists() and not path.is_file()):
         raise BuildError(f"{package.artifact} is not a regular file in {path.parent}; {repair}", 1)
+    if not path.exists():
+        return _download_package(package, path, repair)
     payload = path.read_bytes()
-    _require_reviewed_bytes(payload, package, path, repair)
+    _require_reviewed_bytes(payload, package, str(path), repair)
     return payload
+
+
+def inspect_offline_packages(
+    root: Path, shared_tools_root: Path
+) -> tuple[dict[str, str], list[str]]:
+    """Read-only doctor check for pinned .NET tool packages; never touches the network."""
+    try:
+        packages = pinned_packages(root)
+    except BuildError as error:
+        return {}, [str(error)]
+    statuses: dict[str, str] = {}
+    errors: list[str] = []
+    for package in packages:
+        path = shared_tools_root / OFFLINE_FOLDER / package.artifact
+        if path.is_symlink() or (path.exists() and not path.is_file()):
+            statuses[package.artifact] = "invalid"
+            errors.append(f"{package.artifact} is not a regular file in {path.parent}")
+        elif not path.exists():
+            statuses[package.artifact] = f"missing_will_download_in_setup ({package.package_url})"
+        else:
+            try:
+                _require_reviewed_bytes(
+                    path.read_bytes(),
+                    package,
+                    path,
+                    f"remove the corrupt file so setup can download {package.package_url}.",
+                )
+            except BuildError as error:
+                statuses[package.artifact] = "corrupt"
+                errors.append(str(error))
+            else:
+                statuses[package.artifact] = path.as_posix()
+    return statuses, errors
 
 
 def _stage_feed(root: Path, payloads: Mapping[ToolPackage, bytes]) -> None:

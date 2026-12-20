@@ -65,8 +65,14 @@ EXACT_REQUIREMENTS_FILES: Mapping[str, tuple[str, ...]] = {
     "requirements/python_iree-runtime.lock.txt": ("python_iree",),
     "requirements/python_jax-rocm-runtime.lock.txt": ("python_jax",),
     "requirements/python_triton-rocm-runtime.lock.txt": ("python_triton", "python_pytorch"),
-    "requirements/python_triton-rocm-wheel-build.txt": ("python_triton", "python_pytorch"),
-    "requirements/python_triton-rocm-wheel-sources.txt": ("python_triton", "python_pytorch"),
+    "tools/quality/triton-rocm-wheel/python_triton-rocm-wheel-build.md": (
+        "python_triton",
+        "python_pytorch",
+    ),
+    "tools/quality/triton-rocm-wheel/python_triton-rocm-wheel-sources.urls": (
+        "python_triton",
+        "python_pytorch",
+    ),
     "requirements/python_triton-test-support.lock.txt": ("python_triton",),
 }
 _UTC_TIMESTAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")

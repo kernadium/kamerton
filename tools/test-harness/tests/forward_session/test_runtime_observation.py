@@ -479,7 +479,12 @@ def test_should_enforce_prep_timeout_and_override_when_observing_runtime(
     )
     with pytest.raises(BenchmarkError) as bad_check:
         runtime_observation.observe_session_runtime(
-            tmp_path, Path("settings.json"), lock, fitness_overrides=("load_average_1m_max=off",)
+            tmp_path,
+            Path("settings.json"),
+            lock,
+            options=runtime_observation.ObservationOptions(
+                fitness_overrides=("load_average_1m_max=off",),
+            ),
         )
     assert bad_check.value.code == "BENCH_ARGUMENTS"
     assert not (tmp_path / "build/benchmark/runtime-observations").exists()
@@ -488,7 +493,12 @@ def test_should_enforce_prep_timeout_and_override_when_observing_runtime(
     assert seen == []
     # When: passing cpu_busy_percent_max=off, observation passes and uses prep timeout 600s.
     result = runtime_observation.observe_session_runtime(
-        tmp_path, Path("settings.json"), lock, fitness_overrides=("cpu_busy_percent_max=off",)
+        tmp_path,
+        Path("settings.json"),
+        lock,
+        options=runtime_observation.ObservationOptions(
+            fitness_overrides=("cpu_busy_percent_max=off",),
+        ),
     )
     # Then: prep timeout and fitness-overrides.json match declared values.
     expected_prep_timeout = 600

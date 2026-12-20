@@ -38,14 +38,14 @@ function describe(rule, neg) {
   const side = toward ? 'toward zero' : 'away from zero';
   if (rule === 'down' || rule === 'up') {
     return [`Round ${dir} (${side})`,
-      `The dropped bits are ${toward ? 'less' : 'more'} than half a step, so the nearer neighbour is the one ${toward ? 'closer to' : 'farther from'} zero: numerically the ${dir === 'down' ? 'smaller' : 'larger'} one.`];
+      `The dropped bits are ${toward ? 'less' : 'more'} than half a step, so the nearer neighbor is the one ${toward ? 'closer to' : 'farther from'} zero: numerically the ${dir === 'down' ? 'smaller' : 'larger'} one.`];
   }
   if (rule === 'tie-even') {
     return [`Tie, stays even (${side})`,
-      `Exactly half a step. Ties go to the neighbour whose last kept bit is 0, so the kept bits stay: the value moves ${side}, numerically ${dir}.`];
+      `Exactly half a step. Ties go to the neighbor whose last kept bit is 0, so the kept bits stay: the value moves ${side}, numerically ${dir}.`];
   }
   return [`Tie, goes ${dir} to even (${side})`,
-    `Exactly half a step and the last kept bit is 1, so it goes to the even neighbour, ${side}: numerically ${dir}.`];
+    `Exactly half a step and the last kept bit is 1, so it goes to the even neighbor, ${side}: numerically ${dir}.`];
 }
 
 const PRESETS = [
@@ -123,7 +123,7 @@ export default function mount(stage, ctx = {}) {
   svg.innerHTML = `
     <defs><marker id="${uid}-ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M1 1 L9 5 L1 9 z" class="gb-ah"/></marker></defs>
-    <text x="${X0}" y="18" class="gb-t gb-strong">Where the FP32 value sits between two BF16 neighbours</text>
+    <text x="${X0}" y="18" class="gb-t gb-strong">Where the FP32 value sits between two BF16 neighbors</text>
     <line x1="${X0}" x2="${X1}" y1="${Y}" y2="${Y}" class="gb-axis"/>
     <line x1="${(X0 + X1) / 2}" x2="${(X0 + X1) / 2}" y1="${Y - 14}" y2="${Y + 14}" class="gb-mid"/>
     <text x="${(X0 + X1) / 2}" y="${Y + 52}" text-anchor="middle" class="gb-t gb-muted">half way</text>
@@ -215,7 +215,7 @@ export default function mount(stage, ctx = {}) {
     const hiRaw = fromBits(loBits + 0x10000);        // neighbour away from zero (may overflow)
     const special = r.rule === 'special';
     svg.classList.toggle('is-off', special);
-    if (special) { svg.setAttribute('aria-label', 'Infinity or NaN: no neighbours to round between.'); return; }
+    if (special) { svg.setAttribute('aria-label', 'Infinity or NaN: no neighbors to round between.'); return; }
     const step = Number.isFinite(hiRaw) ? hiRaw - loMag : loMag - fromBits(loBits - 0x10000);
     const hiMag = Number.isFinite(hiRaw) ? hiRaw : loMag + step;
     const left = neg ? -hiMag : loMag;

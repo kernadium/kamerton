@@ -98,7 +98,7 @@ _FIXED_PLACES: tuple[Place, ...] = (
             ("engines", "Choose an engine"),
             ("route-map", "How engines reach the hardware"),
             ("lab-inventory", "Route and evidence explorer"),
-            ("engine-structure", "How the engine code is organised"),
+            ("engine-structure", "How the engine code is organized"),
         ),
     ),
     *_places(

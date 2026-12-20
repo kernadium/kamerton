@@ -26,7 +26,7 @@
         <button type="button" role="radio" data-level-choice="simple" aria-checked="true">Guided</button>
         <button type="button" role="radio" data-level-choice="expert" aria-checked="false">Expert</button>
       </div>
-      <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label="Toggle colour theme">
+      <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label="Toggle color theme">
         <svg class="icon i-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         <svg class="icon i-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.99 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.79 9.8z"/></svg>
       </button>
@@ -47,7 +47,7 @@
   <header class="doc-head">
     <p class="doc-eyebrow">Learn · Interactive study</p>
     <h1>Photographic Memory</h1>
-    <p class="doc-summary">Can a network paint a picture from its pixel addresses alone? Two tiny networks learn the same colours: one sees plain coordinates, the other also sees waves. Watch what each one remembers, and how many bytes its weights take.</p>
+    <p class="doc-summary">Can a network paint a picture from its pixel addresses alone? Two tiny networks learn the same colors: one sees plain coordinates, the other also sees waves. Watch what each one remembers, and how many bytes its weights take.</p>
     <p class="level-note"><span class="badge badge-level">Both levels</span><span>This page has a <strong>Guided</strong> and an <strong>Expert</strong> explanation. Switch in the header.</span></p>
   </header>
 
@@ -55,7 +55,7 @@
     <section id="idea" aria-labelledby="idea-title">
       <h2 id="idea-title">Two networks, one picture</h2>
       <div data-level="simple">
-        <p>Every pixel in a picture has a horizontal and a vertical address. Both networks get an address and must guess that pixel’s colour. Pixel by pixel, the picture ends up stored inside their weights.</p>
+        <p>Every pixel in a picture has a horizontal and a vertical address. Both networks get an address and must guess that pixel’s color. Pixel by pixel, the picture ends up stored inside their weights.</p>
       </div>
       <div data-level="expert">
         <p>Both arms train Kamerton’s resident SwiGLU MLP in WebAssembly on identical shuffled pixel batches and seeds. Photos keep their aspect ratio and are shrunk to about the grid side squared in pixels; a grid side of 512 gives the measured 262,144-pixel browser memory cap.</p>
@@ -132,7 +132,7 @@
             <datalist id="wave-presets"><option value="1">Low · 1 / 2 / 4</option><option value="2">Middle · 2 / 4 / 8</option><option value="4">High · 4 / 8 / 16</option></datalist>
             <label data-level="expert">Pixels per batch<input type="number" id="batch" min="1" max="256" step="1" required></label>
             <label data-level="expert">Pixel shuffle seed<input type="number" id="sampleSeed" min="0" max="4294967295" step="1" required></label>
-            <label>Colour<select id="channels"><option value="3">RGB</option><option value="1">Greyscale</option></select></label>
+            <label>Color<select id="channels"><option value="3">RGB</option><option value="1">Grayscale</option></select></label>
           </div>
           <p class="photo-hint">Grid side sets the picture size: patterns are drawn at side × side pixels, and photos are shrunk to about as many pixels, keeping their shape. Wave bands at or above half an axis length are left out.</p>
         </fieldset>
@@ -183,7 +183,7 @@
         <div class="photo-easel">
           <figure class="photo-canvas" data-arm="target">
             <div class="photo-frame"><canvas id="target" aria-label="Target picture"></canvas></div>
-            <figcaption><span class="photo-arm-name">Target</span><span class="photo-arm-note" id="target-size">Original colours</span></figcaption>
+            <figcaption><span class="photo-arm-name">Target</span><span class="photo-arm-note" id="target-size">Original colors</span></figcaption>
             <p class="photo-credit" id="source-credit"></p>
           </figure>
           <figure class="photo-canvas" data-arm="plain">
@@ -202,7 +202,7 @@
           </figure>
         </div>
 
-        <p class="photo-error-legend" id="error-legend" hidden><span class="photo-error-scale" aria-hidden="true"></span><span>Error map of the last full picture: dark is close to the target colour, bright is far from it.</span></p>
+        <p class="photo-error-legend" id="error-legend" hidden><span class="photo-error-scale" aria-hidden="true"></span><span>Error map of the last full picture: dark is close to the target color, bright is far from it.</span></p>
 
         <div class="photo-notices">
           <div class="callout" data-kind="note" id="grid-info-wrap" hidden><p id="grid-info"></p></div>
@@ -249,7 +249,7 @@
           </div>
           <div class="photo-curve" id="curve" role="img" aria-label="Whole-image error versus training batches for both networks"></div>
           <p class="photo-stall" id="stall-note" data-level="simple" aria-live="polite" hidden></p>
-          <p class="photo-chart-caption"><span data-level="simple">How far each picture is from the target over all its pixels; lower is better. The solid line is Plain, the dashed line is Waves. Hover or drag across the chart to read any batch.</span><span data-level="expert">Mean squared error over every pixel, measured at each full picture; lower is better. The error axis is logarithmic. A dotted line marks where a network levelled off (its error improved by less than 1% per 100 batches over the last 200) or started getting worse (it rose by more than 2% per 100 batches). On a large picture the panels show a quicker, coarser preview between full pictures; the scores, the chart and saved runs use full pictures only. Hover or drag across the chart to read any batch.</span></p>
+          <p class="photo-chart-caption"><span data-level="simple">How far each picture is from the target over all its pixels; lower is better. The solid line is Plain, the dashed line is Waves. Hover or drag across the chart to read any batch.</span><span data-level="expert">Mean squared error over every pixel, measured at each full picture; lower is better. The error axis is logarithmic. A dotted line marks where a network leveled off (its error improved by less than 1% per 100 batches over the last 200) or started getting worse (it rose by more than 2% per 100 batches). On a large picture the panels show a quicker, coarser preview between full pictures; the scores, the chart and saved runs use full pictures only. Hover or drag across the chart to read any batch.</span></p>
         </div>
 
         <p class="photo-hint">Train 500 batches at a time, or keep training until you press Pause. Each run stops at 10,000 batches.</p>

@@ -83,7 +83,9 @@ def test_should_name_the_log_folder_when_a_native_gate_fails(
     # Given: a native test whose only row fails.
     monkeypatch.setattr(execution, "_native_admission", lambda *_args: (None, {}))
     monkeypatch.setattr(execution, "_selected_components", lambda *_args: ([], {"rust_burn"}))
-    monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", lambda *_args: {})
+    monkeypatch.setattr(
+        coverage_rust_environment, "registered_gate_inputs", lambda *_args, **_kwargs: {}
+    )
     monkeypatch.setattr(native_rows, "run_rows", lambda *_args: (False, []))
     registry = cast(Registry, SimpleNamespace(root=tmp_path))
     # When: the front door runs it.

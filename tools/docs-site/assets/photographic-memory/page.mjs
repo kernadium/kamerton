@@ -169,7 +169,7 @@ function showProgress(id, first, current, steps, trend) {
   el(id + "-change").textContent = steps === 0 ? "Not trained yet"
     : change >= 0 ? "Down " + change + "% since the start" : "Up " + -change + "% since the start";
   const chip = el(id + "-trend"), since = trend.since?.toLocaleString("en-US");
-  chip.textContent = steps === 0 ? "" : trend.state === "levelled" ? "Levelled off at batch " + since
+  chip.textContent = steps === 0 ? "" : trend.state === "levelled" ? "Leveled off at batch " + since
     : trend.state === "worse" ? "Getting worse since batch " + since : "Improving";
   chip.classList.toggle("is-level", trend.state === "levelled");
   chip.classList.toggle("is-worse", trend.state === "worse");
@@ -224,7 +224,7 @@ function updateGridNotices() {
     const distinct = distinctBf16Coordinates(longest);
     if (distinct < longest) {
       warnEl.textContent = "BF16 coordinate precision: only " + distinct + " of " + longest +
-        " positions along the longer axis have distinct BF16 values, so neighbouring pixels share the same plain input.";
+        " positions along the longer axis have distinct BF16 values, so neighboring pixels share the same plain input.";
       warnWrap.hidden = false;
       return;
     }
@@ -454,7 +454,7 @@ async function reset() {
         credit.append(licence);
       } else credit.append(source.licence);
       credit.append(" · Wikimedia Commons thumbnail, fitted to the grid" +
-        (config.channels === 1 ? " and converted to greyscale." : "."));
+        (config.channels === 1 ? " and converted to grayscale." : "."));
     } else credit.textContent = source?.note || "Your local picture.";
     updateGridNotices();
     const [bytes, encodings] = await Promise.all([

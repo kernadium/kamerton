@@ -36,10 +36,23 @@ def _registry_with_marker_split(path: Path) -> Registry:
         [*command[:target], "-m", "not rocm", *command[target:]],
         [*command[:target], "-m", "rocm", *command[target:]],
     ]
+    row["development"].pop("standalone_cpu_gates", None)
     row["development"]["command_routes"] = {
         gate: ["cpu", "gpu"] if gate == "test" else ["cpu"] * len(commands)
         for gate, commands in row["gates"].items()
     }
+    registry_file.write_text(json.dumps(document))
+    return Registry.load(path)
+
+
+def _registry_with_unsplit_mixed(path: Path) -> Registry:
+    """A synthetic mixed row lacking both command_routes and standalone_cpu_gates."""
+    repository(path)
+    registry_file = path / "spec/quality-gates.json"
+    document = json.loads(registry_file.read_text())
+    row = next(item for item in document["components"] if item["component_id"] == "rust_burn")
+    row["development"].pop("standalone_cpu_gates", None)
+    row["development"].pop("command_routes", None)
     registry_file.write_text(json.dumps(document))
     return Registry.load(path)
 
@@ -51,6 +64,7 @@ def _registry_with_built_split(path: Path) -> Registry:
     registry_file = path / "spec/quality-gates.json"
     document = json.loads(registry_file.read_text())
     row = next(item for item in document["components"] if item["component_id"] == "rust_burn")
+    row["development"].pop("standalone_cpu_gates", None)
     row["development"]["command_routes"] = {
         gate: (
             ["both"] * len(commands)
@@ -144,7 +158,10 @@ def test_should_partition_every_registered_command_when_a_mixed_row_declares_rou
     rows = [row for registry in _registries(tmp_path) for row in _split_rows(registry)]
     assert rows
     for row in rows:
-        development = row["development"]
+        # Compare the ordinary command_routes partition without standalone_cpu_gates overrides.
+        development = {
+            key: value for key, value in row["development"].items() if key != "standalone_cpu_gates"
+        }
         # When: each route's commands are selected.
         cpu = gpu_routing.routed_gates(row["gates"], development, "cpu")
         gpu = gpu_routing.routed_gates(row["gates"], development, "gpu")
@@ -230,22 +247,34 @@ def test_should_refuse_a_split_when_it_differs_beyond_the_declared_variables(
 
 
 @pytest.mark.parametrize(
-    ("engine", "route", "accepted"),
+    ("engine", "route", "accepted", "unsplit"),
     (
-        ("python_iree", "cpu", True),
-        ("python_iree", "gpu", True),
-        ("rust_burn", "cpu", False),
-        ("rust_educational", "gpu", False),
+        ("python_iree", "cpu", True, False),
+        ("python_iree", "gpu", True, False),
+        ("rust_burn", "cpu", True, False),
+        ("rust_burn", "gpu", False, False),
+        ("rust_burn", "cpu", False, True),
+        ("rust_educational", "gpu", False, False),
     ),
-    ids=("split-cpu", "split-gpu", "unsplit-mixed-refused", "cpu-row-refuses-gpu"),
+    ids=(
+        "split-cpu",
+        "split-gpu",
+        "standalone-cpu-allowed",
+        "standalone-gpu-refused",
+        "unsplit-mixed-refused",
+        "cpu-row-refuses-gpu",
+    ),
 )
 def test_should_offer_a_route_only_when_the_row_declares_it(
-    tmp_path: Path, engine: str, route: str, accepted: bool
+    tmp_path: Path, engine: str, route: str, accepted: bool, unsplit: bool
 ) -> None:
-    # Given: one selected row of a registry where python_iree declares its split.
-    rows = _registry_with_marker_split(tmp_path).select(None, engine)
+    # Given: one selected row from the actual registry or a synthetic unsplit mixed row.
+    registry = (
+        _registry_with_unsplit_mixed(tmp_path) if unsplit else _registry_with_marker_split(tmp_path)
+    )
+    rows = registry.select(None, engine)
     # When: the route is required.
-    # Then: a split mixed row offers both routes; an unsplit mixed row and a CPU row refuse.
+    # Then: declared split/standalone routes are accepted; undeclared routes are refused.
     if accepted:
         gpu_routing.require_route(rows, route)
     else:

@@ -1796,7 +1796,7 @@ export function mountPlayer(stage, video, siteCtx, opts = {}) {
       // "Narration voice: Kokoro-82M (af_heart), Apache-2.0"; the full model reference (with its revision) on hover.
       const model = String(cr.model).replace(/\s*\(.*\)\s*$/, '');
       credit.textContent = `Narration voice: ${model}${cr.voice ? ` (${cr.voice})` : ''}${cr.license ? `, ${cr.license}` : ''}`;
-      credit.title = `${cr.model}${cr.voice ? `, voice ${cr.voice}` : ''}${cr.license ? `, licence ${cr.license}` : ''}`;
+      credit.title = `${cr.model}${cr.voice ? `, voice ${cr.voice}` : ''}${cr.license ? `, license ${cr.license}` : ''}`;
     }
     audioGroup.hidden = !narr?.hasAudio;
     root.classList.toggle('has-audio', !!narr?.hasAudio);

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, cast
 
 from ..jsonio import BenchmarkError, JsonObject, require_object
 from ..machine.readiness import observe_readiness
-from ..measurement.measurement_routes import prepare_measurement_route
+from ..measurement.measurement_routes import preflight_route_rocm, prepare_measurement_route
 from ..measurement.measurement_work import StorageContext
 from ..models import load_plan, plan_projection
 from ..runtime.registered_runtime import bound_shell_identity
@@ -181,6 +181,7 @@ def _execute_check(root: Path, store: FileStore, target: _ExecutionTarget) -> Js
     if len(cells) != 1:
         raise BenchmarkError("BENCH_LEARNING_TASK", "select exactly one existing plan cell")
     cell = cells[0]
+    preflight_route_rocm(root, cell, standalone_supported=False)
     task = load_task(
         target.task_path if target.task_path.is_absolute() else root / target.task_path
     )

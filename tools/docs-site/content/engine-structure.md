@@ -1,6 +1,6 @@
-{"title":"How the engine code is organised","summary":"The shared architecture blueprint across every language family: concern areas, allowed dependencies, core operators, and registered engine code roots."}
+{"title":"How the engine code is organized","summary":"The shared architecture blueprint across every language family: concern areas, allowed dependencies, core operators, and registered engine code roots."}
 ---
-# How the engine code is organised
+# How the engine code is organized
 
 Every language family in Kamerton follows one shared architecture contract
 (`spec/decisions/ARCH-001.json`): **{{fact:arch.facade_count}}** concern areas (`facades`),

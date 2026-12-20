@@ -10,13 +10,17 @@ import argparse
 import json
 from pathlib import Path
 
+from kamerton_smoke.input_ownership import mojo_has_standalone_cpu_gates
 from kamerton_smoke.mojo_source_inputs import (
     MOJO_ENTRY,
     MOJO_VERSION_PATH,
+    MojoConsumedInputScope,
     mojo_formatter_inputs,
     mojo_shipping_inputs,
+    mojo_standalone_cpu_inputs,
     validate_mojo_consumed_inputs,
     verify_mojo_shipping_recipe,
+    verify_mojo_standalone_cpu_recipe,
 )
 from kamerton_smoke.source_inputs import (
     input_tree_file,
@@ -109,17 +113,46 @@ def shipping_inputs(root: Path, *, receipt: str | None = None) -> tuple[str, ...
     return mojo_shipping_inputs(root, receipt=receipt)
 
 
+def verify_standalone_cpu_recipe(root: Path) -> None:
+    """Fail closed if the standalone CPU Mojo recipe drifts."""
+    verify_mojo_standalone_cpu_recipe(root)
+
+
+def standalone_cpu_inputs(root: Path) -> tuple[str, ...]:
+    return mojo_standalone_cpu_inputs(root)
+
+
 def build_metadata(
-    root: Path, *, public_commit: str | None = None, receipt: str | None = None
+    root: Path,
+    *,
+    public_commit: str | None = None,
+    receipt: str | None = None,
+    standalone_cpu: bool = False,
 ) -> dict[str, object]:
     root = root.resolve(strict=True)
-    paths = shipping_inputs(root, receipt=receipt)
+    if standalone_cpu:
+        if receipt is not None:
+            raise ValueError("standalone CPU Mojo build cannot embed a compiled-route receipt")
+        paths = standalone_cpu_inputs(root)
+        baseline = paths
+    else:
+        paths = shipping_inputs(root, receipt=receipt)
+        # The default shipping declaration is closed. A separately configured,
+        # retained candidate-fixture receipt is added only to that build's real tree,
+        # not presented as the default shipping denominator to the shared harness.
+        baseline = shipping_inputs(root)
     layout = json.loads(_file(root, "spec/mojo-package-layout.json").read_bytes())
-    # The default shipping declaration is closed. A separately configured,
-    # retained candidate-fixture receipt is added only to that build's real tree,
-    # not presented as the default shipping denominator to the shared harness.
-    baseline = shipping_inputs(root)
-    validate_mojo_consumed_inputs(root, layout, baseline, expected_versions=version_declaration())
+    quality_registry = json.loads(_file(root, "spec/quality-gates.json").read_bytes())
+    validate_mojo_consumed_inputs(
+        root,
+        layout,
+        baseline,
+        scope=MojoConsumedInputScope(
+            standalone_cpu=standalone_cpu,
+            require_standalone_static=mojo_has_standalone_cpu_gates(quality_registry),
+            expected_versions=version_declaration(),
+        ),
+    )
     observed = verified_input_tree(root, paths)
     selected, core = consumed_versions(root, source_tree=observed.tree, consumed_paths=paths)
     if public_commit is not None:
@@ -139,13 +172,19 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--public-commit")
     parser.add_argument("--receipt")
+    parser.add_argument("--standalone-cpu", action="store_true")
     args = parser.parse_args()
     root = args.repository_root.resolve(strict=True)
     receipt = args.receipt
     if receipt is not None and Path(receipt).is_absolute():
         receipt = Path(receipt).relative_to(root).as_posix()
     payload = canonical_bytes(
-        build_metadata(root, public_commit=args.public_commit, receipt=receipt)
+        build_metadata(
+            root,
+            public_commit=args.public_commit,
+            receipt=receipt,
+            standalone_cpu=bool(args.standalone_cpu),
+        )
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(payload)

@@ -12,7 +12,7 @@ from urllib.request import urlopen
 from .. import locks, shared_tools
 
 _RUNTIME_LOCK = "requirements/python_triton-rocm-runtime.lock.txt"
-_SOURCES = "requirements/python_triton-rocm-wheel-sources.txt"
+_SOURCES = "tools/quality/triton-rocm-wheel/python_triton-rocm-wheel-sources.urls"
 _MINIMUM_WHEEL_FILENAME_FIELDS = 5
 
 

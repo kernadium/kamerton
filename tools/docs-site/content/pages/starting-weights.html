@@ -7,7 +7,7 @@
 <p>Every engine uses our shared random generator so every one draws the exact same bits. See <a href="random-numbers.html">Random numbers</a> for how.</p>
 </div>
 <div data-level="expert">
-<p>Initialisation is a fixed distribution, not an optimisation: an untruncated standard normal draw times a role-specific binary32 scale, with no data-dependent step, no candidate selection and no seed search. The scale is chosen to keep the second moment of activations, and of gradients on the way back, roughly constant through depth at step zero. The specification limits its evidence to exactly that: exact generation and diagnostic initial-signal behaviour, with no claim about convergence, accuracy, generalisation or optimiser interaction.</p>
+<p>Initialization is a fixed distribution, not an optimization: an untruncated standard normal draw times a role-specific binary32 scale, with no data-dependent step, no candidate selection and no seed search. The scale is chosen to keep the second moment of activations, and of gradients on the way back, roughly constant through depth at step zero. The specification limits its evidence to exactly that: exact generation and diagnostic initial-signal behavior, with no claim about convergence, accuracy, generalization or optimizer interaction.</p>
 </div>
 
 <h2 id="why-size">Why the size matters</h2>
@@ -15,20 +15,20 @@
 <p>Think of a crowd clapping in a room. When 64 random voices add together, the noise grows like the square root of 64, which is 8. Stack ten layers like that and the signal swells about a billion times larger.</p>
 <p>Dividing every weight by 8 (the square root of the 64 inputs) cancels that growth. Each layer then passes on a signal about the same size it got. That simple balance is the whole rule.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">\mathbb{E}[y_i^2] = n\,\sigma^2\,\mathbb{E}[x_j^2] \quad\Longrightarrow\quad \sigma = \frac{1}{\sqrt{n}}</div>
 <p>In plain words: when a neuron sums n inputs, divide its weight spread by the square root of n. That keeps the output size steady.</p>
 </details>
 </div>
 <div data-level="expert">
-<p>For <span class="tex">y = Wx</span> with independent zero-mean weights of variance <span class="tex">\sigma^2</span>, <span class="tex">\mathbb{E}[y_i^2] = n\,\sigma^2\,\mathbb{E}[x_j^2]</span> for fan-in <span class="tex">n</span>. Preserving the second moment needs <span class="tex">n\sigma^2 = 1</span>, so <span class="tex">\sigma = 1/\sqrt{n}</span>; through <span class="tex">L</span> linear layers the second moment scales like <span class="tex">(n\sigma^2)^L</span>, vanishing for <span class="tex">n\sigma^2 &lt; 1</span> and exploding for <span class="tex">n\sigma^2 &gt; 1</span>. A rectifier halves the second moment, which is why He et al. use <span class="tex">\sqrt{2/n}</span> for ReLU layers. In this network every block normalises its input with RMSNorm, so the fan-in rule matters inside each block and in the sum the blocks build on the residual stream.</p>
+<p>For <span class="tex">y = Wx</span> with independent zero-mean weights of variance <span class="tex">\sigma^2</span>, <span class="tex">\mathbb{E}[y_i^2] = n\,\sigma^2\,\mathbb{E}[x_j^2]</span> for fan-in <span class="tex">n</span>. Preserving the second moment needs <span class="tex">n\sigma^2 = 1</span>, so <span class="tex">\sigma = 1/\sqrt{n}</span>; through <span class="tex">L</span> linear layers the second moment scales like <span class="tex">(n\sigma^2)^L</span>, vanishing for <span class="tex">n\sigma^2 &lt; 1</span> and exploding for <span class="tex">n\sigma^2 &gt; 1</span>. A rectifier halves the second moment, which is why He et al. use <span class="tex">\sqrt{2/n}</span> for ReLU layers. In this network every block normalizes its input with RMSNorm, so the fan-in rule matters inside each block and in the sum the blocks build on the residual stream.</p>
 </div>
 <figure class="figure">
 <div class="figure-stage" data-figure="spec-init-signal"></div>
 <figcaption><strong>Too small fades, too large explodes.</strong> A stack of plain layers starts from the same signal, with weights from our generator (seed <code>0x123</code>) at half, exact, or twice the fan-in scale. Change depth and width, or hover and use arrow keys to read each layer.</figcaption>
 <noscript><p>Illustration: 24 layers of 64 inputs each, starting from a signal of size 1. With the fan-in scale the signal ends at 1.5; with half of it at 9.0 × 10⁻⁸; with twice the scale at 2.5 × 10⁷.</p></noscript>
 </figure>
-<aside class="callout" data-kind="illustrative"><p><strong>Illustration.</strong> The figure uses plain linear layers without normalisation or residual connections, to show the principle; it is not the project's network. Its weights are real draws from the project's generator, computed in your browser.</p></aside>
+<aside class="callout" data-kind="illustrative"><p><strong>Illustration.</strong> The figure uses plain linear layers without normalization or residual connections, to show the principle; it is not the project's network. Its weights are real draws from the project's generator, computed in your browser.</p></aside>
 
 <h2 id="rule">Our rule, role by role</h2>
 <div data-level="simple">
@@ -42,7 +42,7 @@
 </ul>
 <p>Each scale is worked out to at least 256 bits first, then rounded once to FP32. Each product rounds once more to FP32. Our random-number rule (PRNG-001) pins this down so all {{fact:kp.engine_count|count_word}} engines start with the same bits.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">W_{ij} = \operatorname{round}_{32}\!\big(z_{ij}\cdot s_\rho\big),\qquad s_\rho = \operatorname{round}_{32}\!\big(1/\sqrt{n_\rho}\big),\qquad s_{\text{down}} = \operatorname{round}_{32}\!\Big(\operatorname{round}_{32}\big(1/\sqrt{d_{\text{ff}}}\big)\cdot \operatorname{round}_{32}\big(1/\sqrt{K}\big)\Big)</div>
 <p>In plain words: multiply each bell-curve draw by the rounded scale for its role. Down weights include one extra shrink factor for the number of blocks.</p>
 </details>
@@ -52,7 +52,7 @@
 <div class="tex-display">W_{ij} = \operatorname{round}_{32}\!\big(z_{ij}\cdot s_\rho\big),\qquad s_\rho = \operatorname{round}_{32}\!\big(1/\sqrt{n_\rho}\big)</div>
 <p>except for down projections, which use</p>
 <div class="tex-display">s_{\text{down}} = \operatorname{round}_{32}\!\Big(\operatorname{round}_{32}\big(1/\sqrt{d_{\text{ff}}}\big)\cdot \operatorname{round}_{32}\big(1/\sqrt{K}\big)\Big)</div>
-<p>with <span class="tex">z_{ij}</span> the untruncated standard normal from the generator at (seed, random-matrix ordinal, element index), fan-ins <span class="tex">n_{\text{in}}</span> = input width for the input projection, <span class="tex">d_{\text{model}}</span> for the up, gate and output projections, <span class="tex">d_{\text{ff}}</span> (intermediate width) for the down projection, and <span class="tex">K</span> the block count. Each reciprocal square root is computed once with an independently checked oracle of at least 256 bits and rounded once to binary32 (round to nearest, ties to even), so all {{fact:kp.engine_count|count_word}} engines start with identical bits. Normalisation scales are binary32 one (<code>0x3f800000</code>), the optional output bias is positive binary32 zero, and there is no trunk bias. The specification names this initialiser "H_FANIN with D1 depth damping".</p>
+<p>with <span class="tex">z_{ij}</span> the untruncated standard normal from the generator at (seed, random-matrix ordinal, element index), fan-ins <span class="tex">n_{\text{in}}</span> = input width for the input projection, <span class="tex">d_{\text{model}}</span> for the up, gate and output projections, <span class="tex">d_{\text{ff}}</span> (intermediate width) for the down projection, and <span class="tex">K</span> the block count. Each reciprocal square root is computed once with an independently checked oracle of at least 256 bits and rounded once to binary32 (round to nearest, ties to even), so all {{fact:kp.engine_count|count_word}} engines start with identical bits. Normalization scales are binary32 one (<code>0x3f800000</code>), the optional output bias is positive binary32 zero, and there is no trunk bias. The specification names this initializer "H_FANIN with D1 depth damping".</p>
 </div>
 <figure class="codeblock" data-lang="python" data-file="canonical-reference/src/kamerton_canonical/engine/initialization_scale.py" data-anchor="def effective_scale(configuration: ModelConfiguration, spec: ParameterSpec) -&gt; np.float32:" data-count="17"><figcaption><span class="code-symbol">effective_scale</span></figcaption><pre><code></code></pre></figure>
 
@@ -73,11 +73,11 @@
 <thead><tr><th scope="col">Parameter (shape)</th><th scope="col">Inputs per weight</th><th scope="col">Scale</th><th scope="col">First bell-curve value</th><th scope="col">First starting value</th></tr></thead>
 <tbody>
 <tr><td>Input-projection weights (2 × 2)</td><td>2 network inputs</td><td>0.70710677</td><td>−0.44030261</td><td>−0.31134096 <code>be9f6815</code></td></tr>
-<tr><td>Block 0 normalisation scale (2)</td><td>not random</td><td>fixed</td><td>not random</td><td>1</td></tr>
+<tr><td>Block 0 normalization scale (2)</td><td>not random</td><td>fixed</td><td>not random</td><td>1</td></tr>
 <tr><td>Block 0 up-projection weights (2 × 2)</td><td>2, the model width</td><td>0.70710677</td><td>−1.8478227</td><td>−1.3066080 <code>bfa73eee</code></td></tr>
 <tr><td>Block 0 gate-projection weights (2 × 2)</td><td>2, the model width</td><td>0.70710677</td><td>1.1390207</td><td>0.80540925 <code>3f4e2f4d</code></td></tr>
 <tr><td>Block 0 down-projection weights (2 × 2)</td><td>2, the intermediate width; 1 block</td><td>0.70710677</td><td>−0.50366390</td><td>−0.35614416 <code>beb65887</code></td></tr>
-<tr><td>Final normalisation scale (2)</td><td>not random</td><td>fixed</td><td>not random</td><td>1</td></tr>
+<tr><td>Final normalization scale (2)</td><td>not random</td><td>fixed</td><td>not random</td><td>1</td></tr>
 <tr><td>Output-projection weights (2 × 2)</td><td>2, the model width</td><td>0.70710677</td><td>−0.63447332</td><td>−0.44864038 <code>bee5b431</code></td></tr>
 <tr><td>Output bias (2)</td><td>not random</td><td>fixed</td><td>not random</td><td>0</td></tr>
 </tbody>
@@ -101,12 +101,12 @@
 <div data-level="expert">
 <ul>
 <li><strong>Fan-in (LeCun et al., 1998).</strong> <span class="tex">\operatorname{Var}(w) = 1/n_{\text{in}}</span>, the forward condition <span class="tex">n\operatorname{Var}(w) = 1</span>; this is our <span class="tex">s_\rho</span>.</li>
-<li><strong>Glorot and Bengio (2010).</strong> Their "commonly used heuristic" was <span class="tex">U[-1/\sqrt{n}, 1/\sqrt{n}]</span>; they proposed the normalised initialisation <span class="tex">U\big[\pm\sqrt{6}/\sqrt{n_j + n_{j+1}}\big]</span>, variance <span class="tex">2/(n_j + n_{j+1})</span>, to balance forward and backward variance.</li>
-<li><strong>He et al. (2015).</strong> For rectifiers, <span class="tex">\tfrac12 n_l \operatorname{Var}[w_l] = 1</span>: a zero-mean Gaussian with standard deviation <span class="tex">\sqrt{2/n_l}</span>; they note that a proper initialisation should avoid reducing or magnifying the input signal exponentially.</li>
+<li><strong>Glorot and Bengio (2010).</strong> Their "commonly used heuristic" was <span class="tex">U[-1/\sqrt{n}, 1/\sqrt{n}]</span>; they proposed the normalized initialization <span class="tex">U\big[\pm\sqrt{6}/\sqrt{n_j + n_{j+1}}\big]</span>, variance <span class="tex">2/(n_j + n_{j+1})</span>, to balance forward and backward variance.</li>
+<li><strong>He et al. (2015).</strong> For rectifiers, <span class="tex">\tfrac12 n_l \operatorname{Var}[w_l] = 1</span>: a zero-mean Gaussian with standard deviation <span class="tex">\sqrt{2/n_l}</span>; they note that a proper initialization should avoid reducing or magnifying the input signal exponentially.</li>
 <li><strong>Radford et al. (2019), a transformer network.</strong> "We scale the weights of residual layers at initialization by a factor of <span class="tex">1/\sqrt{N}</span> where <span class="tex">N</span> is the number of residual layers": two per Transformer layer, hence the rejected D2 factor above.</li>
-<li><strong>Not used.</strong> LSUV (Mishkin and Matas, ICLR 2016): orthonormal pre-initialisation, then layer by layer normalise each output's variance to one on data. μP (Yang et al., 2022): a parametrisation under which many optimal hyperparameters stay stable as model size changes, enabling zero-shot hyperparameter transfer from a small model to a large one.</li>
+<li><strong>Not used.</strong> LSUV (Mishkin and Matas, ICLR 2016): orthonormal pre-initialization, then layer by layer normalize each output's variance to one on data. μP (Yang et al., 2022): a parametrization under which many optimal hyperparameters stay stable as model size changes, enabling zero-shot hyperparameter transfer from a small model to a large one.</li>
 </ul>
-<p>Rejected in the specification's diagnostic grid (6 configurations, 4 seeds each, 8 initialisation arms, model width up to 1,024 and up to 512 blocks): a fixed <span class="tex">\sigma = 0.02</span>, truncated or not (strong width-dependent output-scale drift), Xavier uniform (finite and viable, but less width-stable output scale than the fan-in rule) and two-branch damping D2. The grid measured initial signal and gradients on a pinned host, not training quality.</p>
+<p>Rejected in the specification's diagnostic grid (6 configurations, 4 seeds each, 8 initialization arms, model width up to 1,024 and up to 512 blocks): a fixed <span class="tex">\sigma = 0.02</span>, truncated or not (strong width-dependent output-scale drift), Xavier uniform (finite and viable, but less width-stable output scale than the fan-in rule) and two-branch damping D2. The grid measured initial signal and gradients on a pinned host, not training quality.</p>
 </div>
 <h3 id="sources">Sources</h3>
 <ul class="citations">

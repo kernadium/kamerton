@@ -117,8 +117,12 @@ def test_should_refuse_changed_runtime_before_new_query_when_gpu_public_probe_is
     # When: the normal pre-clock route build prepares to admit the unchanged tuple.
     with pytest.raises(BenchmarkError, match="actual observed HIP runtime digest differs") as error:
         if stage == "build":
-            measurement_routes._prepare_route_build(
-                query, inputs, measured=False, timeout_seconds=query.timeout_seconds
+            measurement_routes._execute_route_build(
+                query,
+                inputs,
+                measurement_routes._RouteBuildOptions(
+                    measured=False, timeout_seconds=query.timeout_seconds
+                ),
             )
         else:
             measurement_routes.reverify_measurement_route(

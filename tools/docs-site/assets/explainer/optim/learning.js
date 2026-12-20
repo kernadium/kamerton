@@ -173,7 +173,7 @@ export function buildLearning(root, trace, track = 'guided', uid = 0) {
     const hd = el('g', {}, maps);
     S.add('m.title', hd);
     el('text', { class: 'o-title', x: MAPS.before, y: 66, style: 'font-size: 27px', text: GD ? 'Predicted sleepiness for every evening' : 'Predicted sleepiness over the input grid' }, hd);
-    el('text', { class: 'o-small o-muted', x: MAPS.before, y: 96, text: GD ? 'film rating across, tiredness up; the same colours on every map' : `${G.cols} × ${G.rows} grid of inputs; one colour scale, grey below 0` }, hd);
+    el('text', { class: 'o-small o-muted', x: MAPS.before, y: 96, text: GD ? 'film rating across, tiredness up; the same colors on every map' : `${G.cols} × ${G.rows} grid of inputs; one color scale, gray below 0` }, hd);
   }
   const mapGroup = (key, values, x0, cap, cls) => {
     const mg = el('g', { class: cls }, maps);

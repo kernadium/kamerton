@@ -21,7 +21,11 @@ from ..jsonio import (
 )
 from ..preview.preview_routes import RUNTIME_MODES
 from ..storage.store import FileStore
-from .assessment import assess_result_bundle, refuse_changed_fitness_checks
+from .assessment import (
+    assess_result_bundle,
+    refuse_changed_fitness_checks,
+    refuse_standalone_cpu_build,
+)
 from .census import run_census
 from .public_rows.bundle_ceiling import CeilingInputs, resolve_bundle_hardware_binding
 from .public_rows.export import (
@@ -112,9 +116,11 @@ def _verify(arguments: argparse.Namespace, root: Path, _store: FileStore) -> Jso
         _refuse_bundle_destination(arguments.assessment, arguments.bundle, "assessment")
         create_file_once(arguments.assessment.absolute(), canonical_json_bytes(assessment))
     if arguments.require_publishable:
-        refuse_changed_fitness_checks(
-            load_json(arguments.bundle / "raw.json", "raw", canonical=True, document_kind="raw")
+        raw_doc = load_json(
+            arguments.bundle / "raw.json", "raw", canonical=True, document_kind="raw"
         )
+        refuse_changed_fitness_checks(raw_doc)
+        refuse_standalone_cpu_build(raw_doc)
     if arguments.require_publishable and assessment["publishable"] is not True:
         codes = [
             str(require_object(row, "criterion")["code"])

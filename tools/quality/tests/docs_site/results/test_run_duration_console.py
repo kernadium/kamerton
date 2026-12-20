@@ -22,7 +22,6 @@ from kamerton_quality.docs_site.results import (
 
 from tools.quality.tests.docs_site.results.test_preview_ranking_and_layout import _make_b1_row
 from tools.quality.tests.docs_site.results.test_preview_results import (
-    ROOT,
     _git,
     _pin,
     _put,
@@ -148,7 +147,7 @@ def test_should_refuse_malformed_timelines_when_summarizing_console_steps(tmp_pa
 
 
 def test_should_publish_run_durations_and_time_notes_when_building_docs_site(
-    tmp_path: Path, checkout: Path
+    tmp_path: Path, checkout: Path, v010_root: Path
 ) -> None:
     # Given: a pinned results checkout with committed run-durations receipts.
     _put(checkout, canonical_json_bytes(_make_b1_row("cpp-hip-forward-session", "2000000")))
@@ -166,8 +165,8 @@ def test_should_publish_run_durations_and_time_notes_when_building_docs_site(
     pin = _pin(checkout)
 
     # When: reading via read_preview_results AND building the real static site via products().
-    projected = read_preview_results(ROOT, pin)
-    built = products(ROOT, pin)
+    projected = read_preview_results(v010_root, pin)
+    built = products(v010_root, pin)
 
     # Then: reader populates run_durations and slow_engine_limitations automatically across pages.
     assert projected.run_durations is not None
@@ -209,7 +208,7 @@ def test_should_publish_run_durations_and_time_notes_when_building_docs_site(
         encoding="utf-8",
     )
     console_pin = ResultsPin(checkout, pin.revision, run_durations_paths=(log_dir,))
-    console_method = products(ROOT, console_pin)["method.html"].decode("utf-8")
+    console_method = products(v010_root, console_pin)["method.html"].decode("utf-8")
     assert "4 min 0 s" in console_method
     assert "1 min 30 s" in console_method
     assert "3 min 30 s" in console_method

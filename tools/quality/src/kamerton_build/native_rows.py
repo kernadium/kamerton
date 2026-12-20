@@ -23,7 +23,7 @@ from . import (
     process_environment,
     shared_tools,
 )
-from .gpu_authority import Lease
+from .prerequisites import host_prerequisites
 from .registry import BuildError, Registry
 
 if TYPE_CHECKING:
@@ -108,7 +108,7 @@ def run_logged(
     argv: list[str],
     inputs: Mapping[str, str],
     log_stem: Path,
-    lease: Lease | None = None,
+    lease: gpu_authority.Lease | None = None,
 ) -> int:
     """Run one native gate: printed for replay, forwarded and copied into its own log.
 
@@ -139,7 +139,7 @@ def run_row_reusing_configuration(
     argv: list[str],
     inputs: Mapping[str, str],
     log_stem: Path,
-    lease: Lease | None = None,
+    lease: gpu_authority.Lease | None = None,
 ) -> int:
     """Run one row; a fresh C++ configure is skipped while its tree's inputs are unchanged.
 
@@ -164,11 +164,17 @@ def run_row_reusing_configuration(
     return code
 
 
-def _row_inputs(root: Path, argv: Sequence[str], cargo_inputs: Mapping[str, str]) -> dict[str, str]:
-    """A row's extra child inputs: Cargo's for Cargo, the shared package depot for Julia."""
+def _row_inputs(
+    root: Path,
+    argv: Sequence[str],
+    cargo_inputs: Mapping[str, str],
+) -> dict[str, str]:
+    """A row's extra child inputs: Cargo's for Cargo, shared depot for Julia, browser for WASM."""
     inputs = dict(cargo_inputs) if "cargo" in argv else {}
     if "julia" in argv:
         inputs.update(shared_tools.julia_row_inputs(root, argv))
+    if any("check-browser.mjs" in argument for argument in argv):
+        inputs.update(host_prerequisites.browser_row_inputs(os.environ))
     return inputs
 
 
@@ -268,9 +274,9 @@ def partial_summary(
     not_run = sorted(
         {
             *(
-                f"{comp}:{gate}"
-                for (comp, gate), count in skipped_per_gate.items()
-                if count == counts.get((comp, gate))
+                f"{component_id}:{gate}"
+                for (component_id, gate), count in skipped_per_gate.items()
+                if count == counts.get((component_id, gate))
             ),
             *skipped_gates,
         }
@@ -333,11 +339,11 @@ def _active_rust_scratch(
 def _launch_native_row(
     options: NativeOptions,
     row: GateRow,
-    launch: Callable[[Lease | None], int],
+    launch: Callable[[gpu_authority.Lease | None], int],
     cancel: RunCancellation | None,
     *,
     job_override: gpu_authority.Job | None = None,
-) -> tuple[int | None, bool, Lease | None]:
+) -> tuple[int | None, bool, gpu_authority.Lease | None]:
     """Run one row under GPU authority and lane coordinator; return (exit, stopped, lease)."""
     if cancel is not None and cancel.cancelled:
         return None, True, None
@@ -346,7 +352,7 @@ def _launch_native_row(
     resources = importlib.import_module("kamerton_quality.resource_classification")
     exclusive = resources.is_timing_exclusive_gate(row.component.component_id, row.gate, row.argv)
     cancel_event = None if cancel is None else cancel.event
-    lease: Lease | None = None
+    lease: gpu_authority.Lease | None = None
     try:
         if options.gpu is None or options.no_gpu:
             with concurrency.acquire_active(exclusive=exclusive, cancel=cancel_event):
@@ -382,8 +388,9 @@ def early_stop_summary(commands: Sequence[Mapping[str, Any]]) -> dict[str, objec
         index = seen_per_gate[key]
         seen_per_gate[key] = index + 1
         disposition = entry.get("disposition")
-        if disposition == fail_fast.STOPPED_FAIL_FAST or disposition in (
-            gpu_authority.SKIPPED_DISPOSITIONS
+        if (
+            disposition == fail_fast.STOPPED_FAIL_FAST
+            or disposition in gpu_authority.SKIPPED_DISPOSITIONS
         ):
             continue
         if first_failed is None and entry.get("observed_exit") != 0:

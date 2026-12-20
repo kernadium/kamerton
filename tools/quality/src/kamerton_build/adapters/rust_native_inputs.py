@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import shutil
+import importlib
+import os
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-
-from kamerton_smoke.envelope import EngineRegistryError, load_engine_ids
 
 from .. import pinned_cpu, rocm_environment
 from ..process_environment import resolved_executable
@@ -16,6 +15,7 @@ from ..process_environment import resolved_executable
 LLVM_IMAGE_DATA_ROOT = Path("/opt/tracel-llvm-data")
 LLVM_IMAGE_CACHE_ROOT = Path("/opt/tracel-llvm-cache")
 _NATIVE_ENGINES = frozenset({"rust_cubecl", "rust_burn"})
+_STANDALONE_CPU_NATIVE_ENGINES = frozenset({"rust_burn"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,9 +73,10 @@ def registered_engines(
     registry = repository_root / "spec/engines.json"
     if not registry.exists() and not registry.is_symlink():
         return frozenset()
+    envelope = importlib.import_module("kamerton_smoke.envelope")
     try:
-        return frozenset(load_engine_ids(registry))
-    except (OSError, EngineRegistryError) as error:
+        return frozenset(envelope.load_engine_ids(registry))
+    except (OSError, envelope.EngineRegistryError) as error:
         raise env_error("registered engine environment cannot be resolved") from error
 
 
@@ -190,13 +191,30 @@ def _burn_python_inputs(
     }
 
 
+def _find_on_path(name: str, path_value: str, *, override_error: type[ValueError]) -> str | None:
+    if not path_value:
+        return None
+    for directory in path_value.split(os.pathsep):
+        if not directory or not Path(directory).is_absolute():
+            raise override_error(
+                f"PATH contains an empty or relative entry before {name}; "
+                "use absolute directories so bare tool lookup matches ROCM_PATH"
+            )
+        candidate = Path(directory) / name
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return candidate.as_posix()
+    return None
+
+
 def _configured_rocm_root(environment: Mapping[str, str], policy: NativeInputPolicy) -> Path:
     rocm = rocm_environment.select_rocm_root(environment, error_type=policy.env_error)
     # The dependency invokes the bare hipconfig name, even with ROCM_PATH set.
     expected = resolved_executable(
         (rocm / "bin/hipconfig").as_posix(), "selected ROCm hipconfig", policy.env_error
     )
-    candidate = shutil.which("hipconfig", path=environment.get("PATH", ""))
+    candidate = _find_on_path(
+        "hipconfig", environment.get("PATH", ""), override_error=policy.override_error
+    )
     if not expected.is_relative_to(rocm) or not candidate:
         raise policy.env_error("PATH must select hipconfig inside ROCM_PATH")
     selected = resolved_executable(candidate, "PATH hipconfig", policy.env_error)
@@ -205,11 +223,23 @@ def _configured_rocm_root(environment: Mapping[str, str], policy: NativeInputPol
     return rocm
 
 
+def validate_rocm_and_llvm_prerequisites(
+    runner_environment: Mapping[str, str],
+    *,
+    policy: NativeInputPolicy = DEFAULT_NATIVE_INPUT_POLICY,
+) -> tuple[Path, dict[str, str]]:
+    """Read-only check of the exact ROCm/hipconfig and Tracel LLVM roots Rust native builds need."""
+    rocm = _configured_rocm_root(runner_environment, policy)
+    llvm = _llvm_bundle_inputs(runner_environment, policy)
+    return rocm, llvm
+
+
 def registered_native_inputs(
     repository_root: Path,
     runner_environment: Mapping[str, str],
     *,
     selected_engines: frozenset[str] | None = None,
+    standalone_cpu_engines: frozenset[str] = frozenset(),
     policy: NativeInputPolicy = DEFAULT_NATIVE_INPUT_POLICY,
 ) -> dict[str, str]:
     """Bind only registered native consumers; educational empty-base child stays unchanged."""
@@ -218,14 +248,20 @@ def registered_native_inputs(
         if not selected_engines <= engines:
             raise policy.env_error("selected native engine is outside the registered census")
         engines = selected_engines
+    if not standalone_cpu_engines <= _STANDALONE_CPU_NATIVE_ENGINES:
+        raise policy.env_error("standalone CPU mode is only declared for rust_burn")
+    if policy.fixed_image and standalone_cpu_engines:
+        raise policy.env_error("fixed-image coverage forbids standalone CPU native mode")
     values: dict[str, str] = {}
-    if engines & _NATIVE_ENGINES:
+    native_selected = engines & _NATIVE_ENGINES
+    if native_selected:
         reject_native_runtime_configuration(
             repository_root, runner_environment, override_error=policy.override_error
         )
-        resolve_rocm = policy.rocm_root_fn or (lambda env: _configured_rocm_root(env, policy))
-        values["ROCM_PATH"] = resolve_rocm(runner_environment).as_posix()
-        values.update(_llvm_bundle_inputs(runner_environment, policy))
+        if native_selected - standalone_cpu_engines:
+            resolve_rocm = policy.rocm_root_fn or (lambda env: _configured_rocm_root(env, policy))
+            values["ROCM_PATH"] = resolve_rocm(runner_environment).as_posix()
+            values.update(_llvm_bundle_inputs(runner_environment, policy))
     if "rust_burn" in engines:
         values.update(_burn_python_inputs(repository_root, runner_environment, policy))
     return values

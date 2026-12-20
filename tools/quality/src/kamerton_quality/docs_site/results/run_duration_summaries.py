@@ -275,9 +275,24 @@ def summarize_run_durations_from_summaries(
     )
 
 
-def format_run_durations_markdown(summary: RunDurationsSummary) -> str:
+def _inline_code_html(text: str) -> str:
+    parts = text.split("`")
+    rendered: list[str] = []
+    for index, part in enumerate(parts):
+        escaped = html.escape(part)
+        rendered.append(f"<code>{escaped}</code>" if index % 2 == 1 else escaped)
+    return "".join(rendered)
+
+
+def format_run_durations_markdown(
+    summary: RunDurationsSummary,
+    *,
+    measured_on_notice: str | None = None,
+) -> str:
     """Render campaign wall span, follow-up retry/rerun work, and per-engine active times."""
     lines = ["## Run elapsed times", ""]
+    if measured_on_notice:
+        lines.extend((measured_on_notice, ""))
     if summary.followup_attempt_count > 0:
         initial = summary.initial_attempt_count or 0
         total_attempts = initial + summary.followup_attempt_count
@@ -340,7 +355,11 @@ _METHOD_ELAPSED_TIME_NOTE = (
 )
 
 
-def format_run_durations_method_html(summary: RunDurationsSummary) -> str:
+def format_run_durations_method_html(
+    summary: RunDurationsSummary,
+    *,
+    measured_on_notice: str | None = None,
+) -> str:
     """Render Guided-readable method-page HTML for run and per-engine elapsed times."""
     if summary.followup_attempt_count > 0:
         initial = summary.initial_attempt_count or 0
@@ -372,6 +391,7 @@ def format_run_durations_method_html(summary: RunDurationsSummary) -> str:
             f"Total run time was {format_elapsed_duration(summary.total_elapsed_ns)}. "
             f"{_METHOD_ELAPSED_TIME_NOTE}"
         )
+    notice_html = f"<p>{_inline_code_html(measured_on_notice)}</p>\n" if measured_on_notice else ""
     rows_html = "".join(
         f"<tr><td>{html.escape(entry.engine_name)}</td>"
         f"<td>{html.escape(format_elapsed_duration(entry.elapsed_ns))}</td>"
@@ -380,6 +400,7 @@ def format_run_durations_method_html(summary: RunDurationsSummary) -> str:
     )
     return (
         '\n<h2 id="run-elapsed-times">Run elapsed times</h2>\n'
+        f"{notice_html}"
         f"<p>{html.escape(lead)}</p>\n"
         '<table class="data-table"><thead><tr>'
         "<th>Engine</th><th>Active attempt time</th><th>Timed attempts</th>"

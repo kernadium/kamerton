@@ -103,7 +103,7 @@ meaning needs a new major version.
 
 ### How a tensor sits in memory (`LAYOUT-001`)
 
-Every tensor comes with a full description of its view: shape, the step between neighbours along
+Every tensor comes with a full description of its view: shape, the step between neighbors along
 each axis, where it starts in its buffer, and any transpose. Each operation says which kinds of
 view it handles directly. Any other view must first be copied by a separate, reported operation,
 never hidden inside the operation or left out of timing and checks. Every output is a fresh
@@ -159,7 +159,7 @@ intervals from finished starts as partial points when a limit stops a point earl
 training sessions, steady-step main memory (`VmHWM` after writing 5 to `/proc/<pid>/clear_refs`,
 summed per start across owned PIDs) and sampled GPU memory (`/proc/<pid>/fdinfo` `drm-memory-*`,
 deduplicated by `drm-client-id`, at nominal 100 ms or shorter cooperative polling plus a final poll
-after `RUN(N)` acknowledgement — a sampled figure that can miss transient spikes between polls and
+after `RUN(N)` acknowledgment — a sampled figure that can miss transient spikes between polls and
 reports the memory the process holds, which includes runtime/allocator pool memory) are collected
 during `RUN(N)` across the three scored starts, reported as two separate figures, and never summed.
 To disable upfront XLA device
@@ -185,7 +185,7 @@ with its path, SHA-256, reason and owner; compiler-nonreportable files are liste
 per-family manifests (`spec/coverage/*-nonreportable-files.json`). Whole folders cannot be
 excluded. A total over all engines is shown for information only, never as a pass.
 
-### How each engine's code is organised (`ARCH-001`)
+### How each engine's code is organized (`ARCH-001`)
 
 Every language follows the same blueprint: 9 areas with one job each, and a fixed list of which
 area may use which, with no cycles. The math defines 16 operators with the same contracts in every

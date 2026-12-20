@@ -90,9 +90,18 @@ from ..runtime.source_binding import (
     compiler_runtime_inputs,
     source_projection,
 )
+from ..runtime.standalone_cpu_build import (
+    ROCM_REQUIRED_ENGINES,
+    STANDALONE_CPU_BUILD_FIELD,
+    require_rocm_preflight,
+    require_rocm_preflight_without_standalone,
+    standalone_cpu_flag,
+    verify_standalone_cpu_flag_allowed,
+)
 from ..storage.store import FileStore
 from ..supervision.worker import LaunchBinding, WorkerClient, launch_prefix
 from .measurement_build import (
+    BuildRunOptions,
     build_configuration,
     native_builds_match,
     registered_build_commands,
@@ -205,7 +214,13 @@ def _route_declaration(
     declaration = require_object(cell.route_binding, "explicit actual route binding")
     intent = cpp_build_intent(declaration, cell.engine_id, cell.operation, cell.phase_id)
     if intent is None:
-        require_exact_fields(declaration, _FIELDS, "actual route binding")
+        fields = (
+            _FIELDS | {STANDALONE_CPU_BUILD_FIELD}
+            if STANDALONE_CPU_BUILD_FIELD in declaration
+            else _FIELDS
+        )
+        require_exact_fields(declaration, fields, "actual route binding")
+        standalone_cpu_flag(declaration)
     else:
         verify_cpp_build_intent(
             declaration,
@@ -225,14 +240,25 @@ def _postbuild_outputs(
     intent: JsonObject | None,
 ) -> tuple[list[JsonValue], list[JsonValue], list[JsonValue]]:
     """Resolve new native artifacts only for intent; recheck literal declarations exactly."""
+    standalone_cpu = standalone_cpu_flag(declaration)
     if intent is not None:
         return (
-            runtime_input_references(root, cell.engine_id, [], execution=cell.requested_execution),
+            runtime_input_references(
+                root,
+                cell.engine_id,
+                [],
+                execution=cell.requested_execution,
+                standalone_cpu=standalone_cpu,
+            ),
             [],
             [],
         )
     runtime = runtime_input_closure(
-        root, cell.engine_id, declaration["runtime_inputs"], execution=cell.requested_execution
+        root,
+        cell.engine_id,
+        declaration["runtime_inputs"],
+        execution=cell.requested_execution,
+        standalone_cpu=standalone_cpu,
     )
     outputs = require_array(
         declaration["build_outputs"],
@@ -285,6 +311,71 @@ def _bind_cpp_producer(
         )
 
 
+@dataclass(frozen=True, slots=True)
+class _RouteBuildOptions:
+    measured: bool
+    timeout_seconds: int
+    reuse_native_build: bool = False
+    standalone_cpu: bool = False
+
+
+def validated_cell_standalone_cpu(root: Path, cell: BenchmarkCell) -> bool:
+    """Return the cell's validated standalone_cpu_build mode before job identity lookup."""
+    if cell.route_binding is None:
+        return False
+    declaration = require_object(cell.route_binding, "explicit actual route binding")
+    if not standalone_cpu_flag(declaration):
+        return False
+    row, _layout = _layout_row(root, cell)
+    route = _route_identity(row, cell)
+    return verify_standalone_cpu_flag_allowed(
+        root, cell.engine_id, cell.requested_execution, declaration, route=route
+    )
+
+
+def preflight_route_rocm(
+    root: Path, cell: BenchmarkCell, *, standalone_supported: bool = True
+) -> None:
+    """Check ordinary-route ROCm SDK prerequisites before any measurement clock starts."""
+    if cell.engine_id not in ROCM_REQUIRED_ENGINES or not isinstance(cell.route_binding, dict):
+        return
+    if standalone_cpu_flag(cell.route_binding):
+        return
+    environment_value = cell.route_binding.get("environment")
+    if not isinstance(environment_value, dict):
+        return
+    row, _layout = _layout_row(root, cell)
+    route = _route_identity(row, cell)
+    preflight = (
+        require_rocm_preflight
+        if standalone_supported
+        else require_rocm_preflight_without_standalone
+    )
+    preflight(
+        root,
+        cell.engine_id,
+        cell.requested_execution,
+        route=route,
+        environment=_closed_environment(environment_value),
+    )
+
+
+def _prepare_route_environment(
+    root: Path,
+    cell: BenchmarkCell,
+    declaration: JsonObject,
+    source: JsonObject,
+    route: JsonObject,
+) -> tuple[dict[str, str], bool]:
+    standalone_cpu = verify_standalone_cpu_flag_allowed(
+        root, cell.engine_id, cell.requested_execution, declaration, route=route
+    )
+    environment_value = require_object(declaration["environment"], "explicit closed environment")
+    environment = bound_source_environment(_closed_environment(environment_value), source)
+    require_xla_preallocation_disabled(cell.requested_execution, environment, route=route)
+    return environment, standalone_cpu
+
+
 # source-exception: rules=SOURCE_FUNCTION_SIZE; reason=Build binding; owner=Python harness
 def prepare_measurement_route(
     root: Path,
@@ -297,18 +388,25 @@ def prepare_measurement_route(
     """Build with caller-owned supervision; never promote a preview into a baseline."""
     build_timeout = cell.effective_build_timeout_seconds
     prep_timeout = cell.effective_preparation_timeout_seconds
-    source = runtime_identity.source_identity(root, engine_id=cell.engine_id)
+    standalone_cpu = standalone_cpu_flag(
+        require_object(cell.route_binding, "explicit actual route binding")
+    )
+    source = runtime_identity.source_identity(
+        root, engine_id=cell.engine_id, standalone_cpu=standalone_cpu
+    )
     engine_status, declaration, intent = _route_declaration(root, cell, source)
     row, layout = _layout_row(root, cell)
     route = _route_identity(row, cell)
-    environment_value = require_object(declaration["environment"], "explicit closed environment")
-    environment = bound_source_environment(_closed_environment(environment_value), source)
-    require_xla_preallocation_disabled(cell.requested_execution, environment, route=route)
+    environment, standalone_cpu = _prepare_route_environment(root, cell, declaration, source, route)
     runtime = (
         []
         if intent is not None
         else runtime_input_closure(
-            root, cell.engine_id, declaration["runtime_inputs"], execution=cell.requested_execution
+            root,
+            cell.engine_id,
+            declaration["runtime_inputs"],
+            execution=cell.requested_execution,
+            standalone_cpu=standalone_cpu,
         )
     )
     qualification = qualification_references(root, declaration["qualification"])
@@ -343,7 +441,7 @@ def prepare_measurement_route(
             store,
         )
     )
-    configuration, build, actual_runtime = _prepare_route_build(
+    configuration, build, actual_runtime = _execute_route_build(
         RuntimeQuery(
             root,
             Path(prefix[0]),
@@ -356,13 +454,19 @@ def prepare_measurement_route(
             timeout_seconds=prep_timeout,
         ),
         runtime,
-        measured=measured,
-        timeout_seconds=build_timeout,
-        reuse_native_build=reuse_reference is not None,
+        _RouteBuildOptions(
+            measured=measured,
+            timeout_seconds=build_timeout,
+            reuse_native_build=reuse_reference is not None,
+            standalone_cpu=standalone_cpu,
+        ),
     )
     if actual_runtime is not None and not interpreted:
         prefix = (str(Path(prefix[0]).resolve(strict=True)), *prefix[1:])
-    if source != runtime_identity.source_identity(root, engine_id=cell.engine_id):
+    rechecked_source = runtime_identity.source_identity(
+        root, engine_id=cell.engine_id, standalone_cpu=standalone_cpu
+    )
+    if source != rechecked_source:
         raise BenchmarkError("BENCH_ENGINE_SOURCE", "source changed during build")
     configuration.update(source)
     runtime, outputs, staged_outputs = _postbuild_outputs(root, cell, declaration, source, intent)
@@ -417,6 +521,7 @@ def prepare_measurement_route(
             "engine_status": engine_status,
             "gpu_device_path": declaration["gpu_device_path"],
             "registered_output_staging": staged_outputs,
+            **({STANDALONE_CPU_BUILD_FIELD: True} if standalone_cpu else {}),
             **({"build_origin": reuse_reference} if reuse_reference is not None else {}),
             **({"build_campaign_id": campaign_id} if reuse_reference is not None else {}),
             **launch_computation,
@@ -484,16 +589,14 @@ def _bind_interpreted_runtime(query: RuntimeQuery, runtime_inputs: list[JsonValu
     return identity
 
 
-def _prepare_route_build(
+def _execute_route_build(
     query: RuntimeQuery,
     runtime_inputs: list[JsonValue],
-    *,
-    measured: bool,
-    timeout_seconds: int,
-    reuse_native_build: bool = False,
+    options: _RouteBuildOptions,
 ) -> tuple[JsonObject, list[JsonValue], JsonObject | None]:
     """Keep actual application build receipts separate from external host authentication."""
-    if reuse_native_build and query.engine_id != "cpp_hip":
+    standalone_cpu = options.standalone_cpu
+    if options.reuse_native_build and query.engine_id != "cpp_hip":
         raise BenchmarkError("BENCH_ENGINE_BUILD", "native build reuse is restricted to HIP")
     identity: JsonObject | None = None
     if has_interpreted_admission(query.engine_id):
@@ -502,25 +605,30 @@ def _prepare_route_build(
     if has_registered_runtime(query.engine_id):
         require_registered_probe(query)  # Refuse unavailable same-producer probes before any build.
         identity = verify_retained_registered_runtime(query, runtime_inputs)
+    commands = registered_build_commands(query.root, query.engine_id, standalone_cpu=standalone_cpu)
     configuration = build_configuration(
-        registered_build_commands(query.root, query.engine_id),
-        measured=measured,
+        commands,
+        measured=options.measured,
         producer=(
-            verified_native_producer(query.root, query.engine_id, CompilerInputContext())
+            verified_native_producer(
+                query.root,
+                query.engine_id,
+                CompilerInputContext(standalone_cpu=standalone_cpu),
+            )
             if query.engine_id.startswith("rust_")
             else None
         ),
+        standalone_cpu=standalone_cpu,
     )
     if query.log_directory is None:
         raise BenchmarkError("BENCH_ENGINE_BUILD", "registered build log root is absent")
-    commands = registered_build_commands(query.root, query.engine_id)
-    if not reuse_native_build:
+    if not options.reuse_native_build:
         commands = _registered_build(
             query.root,
             query.engine_id,
             query.environment,
             query.log_directory.parent,
-            timeout_seconds=timeout_seconds,
+            options=BuildRunOptions(options.timeout_seconds, standalone_cpu=standalone_cpu),
         )
     if has_registered_runtime(query.engine_id):
         assert identity is not None
@@ -643,15 +751,29 @@ def _verify_runtime_binding(root: Path, binding: JsonObject, identity: JsonObjec
 
 
 def runtime_input_closure(
-    root: Path, engine_id: str, value: JsonValue, *, execution: JsonObject | None = None
+    root: Path,
+    engine_id: str,
+    value: JsonValue,
+    *,
+    execution: JsonObject | None = None,
+    standalone_cpu: bool = False,
 ) -> list[JsonValue]:
     return runtime_input_references(
-        root, engine_id, _input_closure(root, value), execution=execution
+        root,
+        engine_id,
+        _input_closure(root, value),
+        execution=execution,
+        standalone_cpu=standalone_cpu,
     )
 
 
 def runtime_input_references(
-    root: Path, engine_id: str, value: JsonValue, *, execution: JsonObject | None = None
+    root: Path,
+    engine_id: str,
+    value: JsonValue,
+    *,
+    execution: JsonObject | None = None,
+    standalone_cpu: bool = False,
 ) -> list[JsonValue]:
     """Use one owned identity closure for live binding and retained reconstruction.
 
@@ -662,7 +784,9 @@ def runtime_input_references(
         require_object(row, "runtime input").copy()
         for row in require_array(value, "runtime inputs")
     ]
-    for compiler_reference in compiler_runtime_inputs(root, engine_id):
+    for compiler_reference in compiler_runtime_inputs(
+        root, engine_id, standalone_cpu=standalone_cpu
+    ):
         _append_runtime_reference(runtime, require_object(compiler_reference, "compiler proof"))
     paths: tuple[str, ...] = ()
     if engine_id == PYTORCH_ENGINE_ID:
@@ -984,7 +1108,11 @@ def reverify_route_inputs(
 ) -> None:
     """Recheck the route's source, staging, inputs and runtime, probing it in ``log_directory``."""
     source = source_projection(binding)
-    if runtime_identity.source_identity(root, engine_id=str(binding["engine_id"])) != source:
+    standalone_cpu = standalone_cpu_flag(binding)
+    current_source = runtime_identity.source_identity(
+        root, engine_id=str(binding["engine_id"]), standalone_cpu=standalone_cpu
+    )
+    if current_source != source:
         raise BenchmarkError("BENCH_ENGINE_SOURCE", "source changed during ordinary execution")
     require_xla_preallocation_disabled(
         require_object(binding.get("requested_execution"), "execution"),

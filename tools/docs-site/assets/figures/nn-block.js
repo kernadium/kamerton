@@ -147,7 +147,7 @@ export default function mount(stage, ctx) {
     ];
     const x = [
       `h ∈ ℝ<sup>B×D</sup>, B = ${Bn}, D = ${D}. ${cap(ev)} (batch row ${row + 1}): h = ${vec(h, 6)} (${mode.toUpperCase()} store of the input projection).`,
-      `n = h ⊙ s / √(mean(h²) + ε), s = ${vec(scale0, 0)} at initialization. mean(h²) = ${fmt(ms, 6)}; 1/√(·) = ${fmt(inv, 6)} (a statistic cached for backward: binary64 in the reference, FP32 or binary64 in an engine); n = ${vec(nn, 6)}. The residual path keeps h unnormalised.`,
+      `n = h ⊙ s / √(mean(h²) + ε), s = ${vec(scale0, 0)} at initialization. mean(h²) = ${fmt(ms, 6)}; 1/√(·) = ${fmt(inv, 6)} (a statistic cached for backward: binary64 in the reference, FP32 or binary64 in an engine); n = ${vec(nn, 6)}. The residual path keeps h unnormalized.`,
       `u = n W<sub>up</sub>ᵀ, g = n W<sub>gate</sub>ᵀ with W ∈ ℝ<sup>F×D</sup> (F = ${Fw}): hidden neuron j owns row j of each, and each output is a dot product accumulated in FP32 or wider and stored once. u = ${vec(u, 6)}, g = ${vec(g, 6)}.`,
       `a = u ⊙ g ⊙ σ(g): SwiGLU is one compound operation with one store; SiLU(g) = ${vec(s, 6)} is never stored. SiLU has the sign of g and no upper bound, so the multiplier can be negative or exceed 1. a = ${vec(a, 6)}.`,
       `δ = a W<sub>down</sub>ᵀ, W<sub>down</sub> ∈ ℝ<sup>D×F</sup>, column j holding hidden neuron j's outgoing weights: δ₁ = ${fmt(a[0], 4)}·${fmt(wd[0], 4)} + ${fmt(a[1], 4)}·${fmt(wd[1], 4)} = ${fmt(d[0], 6)}.`,

@@ -159,6 +159,7 @@ class _RunState:
     julia_bridge_collection_started: bool = False
     julia_host: Path | None = None
     julia_environment: Mapping[str, str] | None = None
+    julia_precompiled_routes: set[str] = field(default_factory=set)
     # Set while commands run side by side, so each keeps its own output log there.
     log_directory: Path | None = None
     fail_fast: bool = False

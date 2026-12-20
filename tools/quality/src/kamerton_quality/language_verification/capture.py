@@ -211,6 +211,7 @@ def _isolated_run_state(
         command_timings={},
         python_core_observations={},
         failure_exits=dict(raw.failure_exits),
+        julia_precompiled_routes=set(raw.julia_precompiled_routes),
         log_directory=None,
         fail_fast=raw.fail_fast or fail_fast,
     )

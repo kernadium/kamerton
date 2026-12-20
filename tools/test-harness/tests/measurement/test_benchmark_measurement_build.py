@@ -23,6 +23,7 @@ from kamerton_benchmark.jsonio import (
 )
 from kamerton_benchmark.measurement import measurement_routes
 from kamerton_benchmark.measurement.measurement_build import (
+    BuildRunOptions,
     build_configuration,
     registered_build,
     registered_build_commands,
@@ -43,10 +44,23 @@ def located_source_git(monkeypatch: pytest.MonkeyPatch) -> None:
     executable = _git_executable()
     source_query = runtime_identity.source_identity
 
-    def query(root: Path, *, engine_id: str, git_executable: Path | None = None) -> JsonObject:
-        return source_query(root, engine_id=engine_id, git_executable=git_executable or executable)
+    def query(
+        root: Path, *, engine_id: str, git_executable: Path | None = None, **keywords: bool
+    ) -> JsonObject:
+        return source_query(
+            root, engine_id=engine_id, git_executable=git_executable or executable, **keywords
+        )
 
     monkeypatch.setattr(runtime_identity, "source_identity", query)
+
+
+def _plan_environment(plan_path: Path) -> dict[str, str]:
+    cell = require_object(require_array(load_json(plan_path, "plan")["cells"], "cells")[0], "cell")
+    route = require_object(cell["route_binding"], "route")
+    return {
+        name: str(value)
+        for name, value in require_object(route["environment"], "environment").items()
+    }
 
 
 @pytest.mark.parametrize(
@@ -66,21 +80,17 @@ def test_should_join_registered_command_when_build_control_exits(
     )
     require_object(component["gates"], "gates")["build"] = [[command]]
     registry_path.write_bytes(canonical_json_bytes(registry))
-    plan = load_json(fake.plan, "test plan")
-    environment = require_object(
-        require_object(require_array(plan["cells"], "cells")[0], "cell")["route_binding"], "route"
-    )["environment"]
-    closed = {
-        name: str(value) for name, value in require_object(environment, "environment").items()
-    }
+    closed = _plan_environment(fake.plan)
     logs = fake.root / "build/control-bundle/build-logs"
     # When: the existing isolated supervisor joins actual command execution.
     if command == "/bin/false":
         with pytest.raises(BenchmarkError, match="evidence retained"):
-            registered_build(fake.root, "dotnet_educational", closed, logs, timeout_seconds=5)
+            registered_build(
+                fake.root, "dotnet_educational", closed, logs, options=BuildRunOptions(5)
+            )
     else:
         assert registered_build(
-            fake.root, "dotnet_educational", closed, logs, timeout_seconds=5
+            fake.root, "dotnet_educational", closed, logs, options=BuildRunOptions(5)
         ) == [[command]]
     # Then: even failure retains terminal evidence, with no measurement clock.
     response = load_json(logs / "0000/worker-response.json", "joined response", canonical=True)
@@ -276,18 +286,13 @@ def test_should_retain_injected_timeout_when_registered_command_does_not_complet
     )
     require_object(component["gates"], "gates")["build"] = [["/bin/sleep", "2"]]
     registry_path.write_bytes(canonical_json_bytes(registry))
-    plan = load_json(fake.plan, "fake plan")
-    declaration = require_object(
-        require_object(require_array(plan["cells"], "cells")[0], "cell")["route_binding"], "route"
-    )
-    environment = {
-        name: str(value)
-        for name, value in require_object(declaration["environment"], "environment").items()
-    }
+    environment = _plan_environment(fake.plan)
     logs = fake.root / "build/timeout-control"
     # When: the existing isolated supervisor applies the caller's actual timeout.
     with pytest.raises(BenchmarkError, match="evidence retained"):
-        registered_build(fake.root, "dotnet_educational", environment, logs, timeout_seconds=1)
+        registered_build(
+            fake.root, "dotnet_educational", environment, logs, options=BuildRunOptions(1)
+        )
     # Then: the failed join retains both the timeout input and terminal timed-out status, untimed.
     command = load_json(logs / "0000/command.json", "command")
     response = load_json(logs / "0000/worker-response.json", "response")
@@ -498,18 +503,9 @@ def test_should_inject_rocm_depot_when_julia_registered_build_runs(
     )
     components.append({"component_id": "julia", "gates": {"build": [["/bin/sh", "-c", script]]}})
     registry_path.write_bytes(canonical_json_bytes(registry))
-    declaration = require_object(
-        require_object(require_array(load_json(control.plan, "plan")["cells"], "cells")[0], "cell")[
-            "route_binding"
-        ],
-        "route",
-    )
     expected_cpu_depot = f"{control.root / 'build/julia/depot'}:/depot/immutable"
     expected_rocm_depot = f"{control.root / 'build/julia/depot-rocm'}:/depot/immutable"
-    bound_environment = {
-        name: str(value)
-        for name, value in require_object(declaration["environment"], "environment").items()
-    } | {"JULIA_DEPOT_PATH": expected_rocm_depot}
+    bound_environment = _plan_environment(control.plan) | {"JULIA_DEPOT_PATH": expected_rocm_depot}
     caller_copy = dict(bound_environment)
     depot_calls: list[str] = []
 
@@ -523,7 +519,7 @@ def test_should_inject_rocm_depot_when_julia_registered_build_runs(
     bundle = control.root / "build/reactant-control"
     # When: executing the registered build without caller-supplied KAMERTON_JULIA_ROCM_DEPOT_PATH.
     commands = registered_build(
-        control.root, "julia", bound_environment, bundle / "build-logs", timeout_seconds=5
+        control.root, "julia", bound_environment, bundle / "build-logs", options=BuildRunOptions(5)
     )
     # Then: caller dict stays unchanged, JULIA_DEPOT_PATH resets to CPU, ROCm depot is injected.
     assert bound_environment == caller_copy and depot_calls == ["cpu", "rocm"]
@@ -532,8 +528,9 @@ def test_should_inject_rocm_depot_when_julia_registered_build_runs(
         expected_rocm_depot,
     ]
     command_path = bundle / "build-logs/0000/command.json"
-    command = load_json(command_path, "command", canonical=True)
-    recorded_env = require_object(command["environment"], "env")
+    recorded_env = require_object(
+        load_json(command_path, "command", canonical=True)["environment"], "env"
+    )
     assert recorded_env["JULIA_DEPOT_PATH"] == expected_cpu_depot
     assert recorded_env["KAMERTON_JULIA_ROCM_DEPOT_PATH"] == expected_rocm_depot
     binding: JsonObject = {
@@ -550,7 +547,7 @@ def test_should_inject_rocm_depot_when_julia_registered_build_runs(
         "julia",
         explicit_env,
         bundle / "explicit/build-logs",
-        timeout_seconds=5,
+        options=BuildRunOptions(5),
     )
     assert depot_calls == ["cpu", "rocm"]
     assert captured_depots.read_text(encoding="utf-8").splitlines() == [

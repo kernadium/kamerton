@@ -153,7 +153,7 @@ def test_should_refuse_the_plan_when_the_build_changes_while_it_is_prepared(
     monkeypatch.setattr(
         plan_preparation,
         "_route_binding",
-        lambda *_arguments: {"build_outputs": [_record("engine.dll", "f")]},
+        lambda *_arguments, **_keywords: {"build_outputs": [_record("engine.dll", "f")]},
     )
     # When: the plan is prepared.
     with pytest.raises(BenchmarkError) as caught:

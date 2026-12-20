@@ -161,8 +161,11 @@ def _rust_fixture_tools(
         return None
     owner = importlib.import_module("kamerton_quality.coverage_rust.coverage_rust_environment")
     if activated is None:
-        if not runner.get("CARGO_HOME") or not runner.get("RUSTUP_HOME"):
-            raise RegistryError("Rust fixture preparation requires explicit authenticated roots")
+        prerequisites = importlib.import_module("kamerton_build.prerequisites.host_prerequisites")
+        try:
+            cargo_home, rustup_home = prerequisites.ordinary_rust_homes(runner)
+        except ValueError as error:
+            raise RegistryError(f"Rust fixture preparation failed: {error}") from error
         # The fixtures need only the Cargo and Rustup hosts, not the native engines' inputs
         # (LLVM data, ROCm, canonical Python) that a coverage run adds.
         # Setup pins RUSTUP_AUTO_INSTALL=0 in every command it starts; the closed child sets its
@@ -172,12 +175,13 @@ def _rust_fixture_tools(
             for name, value in runner.items()
             if (name, value) != ("RUSTUP_AUTO_INSTALL", "0")
         }
-        activated = owner.activate_rust_environment(
+        caller["CARGO_HOME"] = cargo_home.as_posix()
+        caller["RUSTUP_HOME"] = rustup_home.as_posix()
+        activated = owner.activate_standalone_cpu_rust_environment(
             root,
             caller,
-            Path(runner["CARGO_HOME"]),
-            Path(runner["RUSTUP_HOME"]),
-            selected_engines=frozenset(),
+            cargo_home,
+            rustup_home,
         )
     assert activated is not None
     channel = tomllib.loads((root / "src/rust/rust-toolchain.toml").read_text())["toolchain"][

@@ -35,6 +35,7 @@ STAGING_SCHEMA = "kamerton.registered-output-staging/v1"
 class StagingSource:
     engine_id: str
     dependency_evidence: JsonObject | None
+    standalone_cpu: bool = False
 
 
 def _open_output(root: Path, reference: JsonObject) -> int:
@@ -113,7 +114,9 @@ def stage_registered_outputs(
         return executable, None
     receipt: JsonObject = {
         "schema": STAGING_SCHEMA,
-        **runtime_identity.source_identity(root, engine_id=source.engine_id),
+        **runtime_identity.source_identity(
+            root, engine_id=source.engine_id, standalone_cpu=source.standalone_cpu
+        ),
         "dependency_basis": "no_executable_relative_dependencies",
         "dependency_evidence": dependency_evidence,
         "outputs": records,

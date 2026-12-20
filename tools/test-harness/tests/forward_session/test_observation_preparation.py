@@ -97,7 +97,7 @@ def _bind_observed_python_environment(
         "observe_sensor",
         lambda *_args, **_kwargs: {"status": "observed", "value": "performance"},
     )
-    monkeypatch.setattr(plan_preparation, "built_outputs", lambda *_args: ([], []))
+    monkeypatch.setattr(plan_preparation, "built_outputs", lambda *_args, **_kwargs: ([], []))
     monkeypatch.setattr(
         runtime_observation, "query_runtime_identity", interpreted_runtime.query_runtime_identity
     )
@@ -175,7 +175,9 @@ def test_should_carry_observed_fitness_overrides_when_preparing_plans(
         tmp_path,
         settings_path,
         tmp_path / "machine.lock",
-        fitness_overrides=("cpu_busy_percent_max=off",),
+        options=runtime_observation.ObservationOptions(
+            fitness_overrides=("cpu_busy_percent_max=off",),
+        ),
     )
     obs_path = Path(str(require_object(observed["runtime_observation"], "observation")["path"]))
     # When: preparing the session plan without repeating --fitness-check.

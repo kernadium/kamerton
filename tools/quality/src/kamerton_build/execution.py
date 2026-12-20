@@ -27,6 +27,7 @@ from .adapters import load
 from .adapters.dotnet_tools import restore_local_tools
 from .adapters.julia import setup_shared_depot
 from .doctor import admit_with_override, inspect, matched_tool_record
+from .prerequisites import host_prerequisites
 from .registry import BuildError, Registry
 
 if TYPE_CHECKING:
@@ -82,9 +83,11 @@ def run_verification(root: Path, argv: list[str], *, supervised: bool = False) -
     return int(resources.run_forwarded(argv, cwd=root, env=environment_, route=route))
 
 
-def require_tools(registry: Registry, rows: tuple[dict[str, Any], ...]) -> dict[str, Any]:
+def require_tools(
+    registry: Registry, rows: tuple[dict[str, Any], ...], route: str | None = None
+) -> dict[str, Any]:
     registry.require_checkout(rows)
-    report = inspect(registry, rows)
+    report = inspect(registry, rows, route=route)
     unavailable = [row["family"] for row in report["toolchains"] if row["status"] != "ready"]
     if unavailable:
         raise BuildError(f"Missing/mismatched toolchain: {', '.join(unavailable)}; run doctor.")
@@ -92,11 +95,15 @@ def require_tools(registry: Registry, rows: tuple[dict[str, Any], ...]) -> dict[
 
 
 def admit_tools(
-    registry: Registry, rows: tuple[dict[str, Any], ...], *, allow_version_mismatch: bool = False
+    registry: Registry,
+    rows: tuple[dict[str, Any], ...],
+    *,
+    allow_version_mismatch: bool = False,
+    route: str | None = None,
 ) -> dict[str, Any]:
     if allow_version_mismatch:
-        return admit_with_override(registry, rows)
-    record = require_tools(registry, rows)
+        return admit_with_override(registry, rows, route=route)
+    record = require_tools(registry, rows, route)
     return record if isinstance(record, dict) else {}
 
 
@@ -117,8 +124,11 @@ def setup(
     rows: tuple[dict[str, Any], ...],
     *,
     allow_version_mismatch: bool = False,
+    route: str | None = None,
 ) -> dict[str, Any]:
-    tool_override = admit_tools(registry, rows, allow_version_mismatch=allow_version_mismatch)
+    tool_override = admit_tools(
+        registry, rows, allow_version_mismatch=allow_version_mismatch, route=route
+    )
     pin = registry.version("python")
     host = "python" + ".".join(pin.split(".")[:2])
     argv = [host, BOOTSTRAP, "--repository-root", str(registry.root), "--quality-only"]
@@ -314,6 +324,9 @@ def validate_registered(registry: Registry, rows: tuple[dict[str, Any], ...]) ->
     metadata = {row["component_id"]: row["development"] for row in rows}
     for row in rows:
         _validate_gates(registry, row["component_id"], row["gates"], metadata)
+        standalone = row["development"].get("standalone_cpu_gates")
+        if standalone is not None:
+            _validate_gates(registry, row["component_id"], standalone, metadata)
 
 
 def _global_checks(
@@ -356,7 +369,7 @@ def _native_admission(
             raise BuildError(str(error), 2) from error
     gpu_routing.require_route(rows, route)
     tool_override = admit_tools(
-        registry, rows, allow_version_mismatch=options.allow_tool_version_mismatch
+        registry, rows, allow_version_mismatch=options.allow_tool_version_mismatch, route=route
     )
     _quality_ready(registry.root)
     caller = caller_environment()
@@ -423,9 +436,8 @@ def native(
     gpu_routing.validate_route_mode(no_gpu=options.no_gpu, gpu_only=options.gpu_only, route=route)
     comparison_ref, tool_override = _native_admission(registry, rows, verb, route, options)
     if (options.no_gpu or options.gpu_only) and options.gpu is None and options.scopes is None:
-        options = replace(
-            options, scopes=gpu_routing.plan_scopes(registry.rows_with_shared(rows), verb, route)
-        )
+        scopes = gpu_routing.plan_scopes(registry.rows_with_shared(rows), verb, route)
+        options = replace(options, scopes=scopes)
     # Installed quality dependencies are needed only past this point.
     selected, identifiers = _selected_components(registry, rows, verb, route, comparison_ref)
     if options.gpu_only:
@@ -441,8 +453,10 @@ def native(
     rust_environment = importlib.import_module(
         "kamerton_quality.coverage_rust.coverage_rust_environment"
     )
-    cargo_inputs = rust_environment.registered_gate_inputs(
-        registry.root, selected, os.environ, False
+    cargo_inputs = dict(
+        rust_environment.registered_routed_gate_inputs(
+            registry.root, rows, selected, route, os.environ
+        )
     )
     print(source_banner(registry.root), file=sys.stderr)
     skipped_global = verb == "check" and options.gpu_only
@@ -462,20 +476,19 @@ def native(
         selected, commands, skipped_gates=("global_checks",) if skipped_global else ()
     )
     if partial["partial"]:
-        print(
-            gpu_routing.partial_notice(partial, commands, gpu_only=options.gpu_only),
-            file=sys.stderr,
-        )
+        notice = gpu_routing.partial_notice(partial, commands, gpu_only=options.gpu_only)
+        print(notice, file=sys.stderr)
     if not passed:
         fail_fast_errors.raise_native_gate_failure(commands, logs, fail_fast=options.fail_fast)
+    not_applicable = [
+        row["component_id"] for row in rows if verb == "build" and row["kind"] == "interpreted"
+    ]
     return {
         "scope": sorted(identifiers),
         "commands": commands,
         **partial,
         "gpu_mode": gpu_routing.gpu_mode_name(no_gpu=options.no_gpu, gpu_only=options.gpu_only),
-        "native_build_not_applicable": [
-            row["component_id"] for row in rows if verb == "build" and row["kind"] == "interpreted"
-        ],
+        "native_build_not_applicable": not_applicable,
         "check_kind": "scoped_native_development",
         "comparison_ref": comparison_ref,
         "command_logs": str(logs),
@@ -504,14 +517,12 @@ def dispatch_quality_host(
         print_command(command)
     else:
         child = environment(root=registry.root)
-        # Only the re-entered host sees the GPU authority's settings; its commands never do.
-        child.update(
-            {
-                name: value
-                for name, value in os.environ.items()
-                if name in process_environment.GPU_AUTHORITY_VARIABLES
-            }
-        )
+        # Only the re-entered host sees GPU authority settings and explicit browser selection;
+        # ordinary child commands never inherit them unless scoped by native_rows.
+        forwarded = process_environment.GPU_AUTHORITY_VARIABLES | {
+            host_prerequisites.BROWSER_ENV_VAR
+        }
+        child.update({name: value for name, value in os.environ.items() if name in forwarded})
         print_command(command, child)
     returncode, stdout = fail_fast_errors.run_host_child(
         python, registry.root, command, child, supervised="--fail-fast" in argv

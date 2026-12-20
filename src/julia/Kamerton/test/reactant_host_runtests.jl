@@ -12,8 +12,14 @@ const _REACTANT_HOST_SUITE_NAME = "Should execute Reactant host boundaries when 
 include("shard_runner_support.jl")
 
 selected_shard = _requested_test_shard(ARGS, _REACTANT_HOST_TEST_SHARD_COUNT)
+cpu_only = "--cpu-only" in ARGS
 if selected_shard === nothing
-    _run_test_shards(@__FILE__, _REACTANT_HOST_SUITE_NAME, _REACTANT_HOST_TEST_SHARD_COUNT)
+    _run_test_shards(
+        @__FILE__,
+        _REACTANT_HOST_SUITE_NAME,
+        _REACTANT_HOST_TEST_SHARD_COUNT;
+        extra_args = cpu_only ? ["--cpu-only"] : String[],
+    )
 else
     @testset "Should execute Reactant host boundaries when Reactant is not loaded" begin
         # Given: the shared core and host module without loading Reactant
@@ -38,6 +44,11 @@ else
         end
         if selected_shard == 0 || selected_shard == 2
             include("reactant_host/reactant_backend_tests.jl")
+            if cpu_only
+                println("Skipping reactant_hip_bridge_tests.jl (--cpu-only)")
+            else
+                include("reactant_host/reactant_hip_bridge_tests.jl")
+            end
             include("reactant_host/reactant_rocm_location_tests.jl")
             include("reactant_host/reactant_environment_tests.jl")
             include("reactant_host/reactant_autotune_cache_tests.jl")

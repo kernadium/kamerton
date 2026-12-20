@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
+import sys
 from pathlib import Path
 from typing import cast
 
@@ -198,7 +200,7 @@ def _export_standalone_filenames(
     return [str(entry["filename"]) for entry in document["data"][0]["files"]]
 
 
-@pytest.mark.rust_toolchain
+@pytest.mark.rust_coverage_toolchain
 def test_should_emit_canonical_wasm_paths_when_standalone_rustflags_remap_cwd(
     tmp_path: Path,
 ) -> None:
@@ -241,3 +243,63 @@ def test_should_emit_canonical_wasm_paths_when_standalone_rustflags_remap_cwd(
             frozenset({census_file.path}),
             frozenset(),
         )
+
+
+def test_should_exclude_nightly_wasm_coverage_when_public_rust_toolchain_is_selected() -> None:
+    # Given: the live pytest configuration, the nightly test node, and a public Rust witness.
+    repository_root = Path(__file__).resolve().parents[4]
+    target_file = "tools/quality/tests/coverage_rust/test_coverage_rust_integration.py"
+    witness_file = "tools/quality/tests/rust_inputs/test_make_escaping.py"
+    target_node = (
+        f"{target_file}::test_should_emit_canonical_wasm_paths_when_standalone_rustflags_remap_cwd"
+    )
+    ordinary_node = (
+        f"{target_file}::test_should_reject_census_when_one_declared_rust_root_is_missing"
+    )
+    witness_node = (
+        f"{witness_file}::"
+        "test_should_keep_literal_source_names_when_real_rustc_emits_make_dependencies"
+    )
+    environment = {
+        **os.environ,
+        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONNOUSERSITE": "1",
+        "PYTHONPATH": (
+            "canonical-reference/src:canonical-reference:tools/quality/src:tools/test-harness/src"
+        ),
+    }
+
+    def _collect_nodes(*selector_args: str) -> set[str]:
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "-p",
+                "no:cacheprovider",
+                "--strict-config",
+                "--strict-markers",
+                "--collect-only",
+                "-q",
+                *selector_args,
+            ],
+            cwd=repository_root,
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+        assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
+        return {line.strip() for line in result.stdout.splitlines() if "::" in line}
+
+    # When: pytest collects with -m rust_toolchain, default addopts, and -m "not timing".
+    public_nodes = _collect_nodes("-m", "rust_toolchain", target_file, witness_file)
+    default_nodes = _collect_nodes(target_file)
+    coverage_nodes = _collect_nodes("-m", "not timing", target_file)
+    # Then: every selector succeeds cleanly; only not timing collects the nightly node.
+    assert public_nodes == {witness_node}
+    assert ordinary_node in default_nodes
+    assert target_node not in default_nodes
+    assert target_node in coverage_nodes

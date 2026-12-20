@@ -50,7 +50,10 @@ def _prepared_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Pat
     monkeypatch.setattr(
         plan_preparation,
         "built_outputs",
-        lambda *_arguments: ([_record("engine.dll", "d")], [_record("global.json", "e")]),
+        lambda *_arguments, **_keywords: (
+            [_record("engine.dll", "d")],
+            [_record("global.json", "e")],
+        ),
     )
     # The stubbed outputs are records, not built files, so there is no embedded tree to read.
     monkeypatch.setattr(plan_preparation, "require_current_build", lambda *_arguments: None)
@@ -63,7 +66,7 @@ def _stub_plan_files(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, FileSto
     parameters = require_object(_settings_copy()["measurement_parameters"], "parameters")
     seen: list[tuple[str, FileStore]] = []
 
-    def route_binding(*_arguments: object) -> JsonObject:
+    def route_binding(*_arguments: object, **_keywords: object) -> JsonObject:
         return {"build_outputs": [_record("engine.dll", "d")]}
 
     def plan_document(*_arguments: object, **_keywords: object) -> JsonObject:
@@ -74,7 +77,7 @@ def _stub_plan_files(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, FileSto
 
     monkeypatch.setattr(plan_preparation, "_write_workload", lambda *_arguments: {})
     monkeypatch.setattr(plan_preparation, "_route_binding", route_binding)
-    monkeypatch.setattr(plan_preparation, "_plan_document", plan_document)
+    monkeypatch.setattr(plan_preparation, "build_plan_document", plan_document)
     monkeypatch.setattr(
         plan_preparation, "load_plan", lambda _root, plan: SimpleNamespace(cells=[plan.name])
     )

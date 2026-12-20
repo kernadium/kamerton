@@ -85,10 +85,10 @@ def put_result(checkout: Path, data: bytes) -> Path:
     return path
 
 
-def base_document() -> JsonObject:
+def base_document(*, kamerton_version: str = "0.1.0") -> JsonObject:
     return {
         "format_version": 1,
-        "kamerton_version": (ROOT / "VERSION").read_text(encoding="ascii").strip(),
+        "kamerton_version": kamerton_version,
         "profile_id": N2_B1,
         "route": {
             "engine_id": "cpp_hip",
@@ -343,7 +343,7 @@ def stage_cli_docs_release_fixture(
 ) -> tuple[Path, ResultsPin, ResultsPin]:
     """Stage a release-complete docs repo and pinned results checkout."""
     docs_root = create_docs_repository(tmp_path / "docs-repo")
-    shutil.copy2(ROOT / "VERSION", docs_root / "VERSION")
+    (docs_root / "VERSION").write_text("0.1.0\n", encoding="ascii")
     shutil.copy2(ROOT / "benchmarks/comparison-anchors.json", docs_root / "benchmarks")
     shutil.copytree(
         ROOT / "benchmarks/hardware", docs_root / "benchmarks/hardware", dirs_exist_ok=True

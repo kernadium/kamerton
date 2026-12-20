@@ -17,7 +17,10 @@ from ..jsonio import (
     require_string,
 )
 from ..measurement.measurement_execution import CellAttempt, CellWork, run_measurement_cell
-from ..measurement.measurement_routes import reverify_measurement_route
+from ..measurement.measurement_routes import (
+    reverify_measurement_route,
+    validated_cell_standalone_cpu,
+)
 from ..models import BenchmarkPlan, is_measured_job, load_plan
 from ..publication.wall_observation import SESSION_LOAD_SCOPE, ObservedSessionError
 from ..runtime import runtime_identity
@@ -170,9 +173,12 @@ def _run_cells(
     native_origins: dict[str, tuple[Path, JsonObject, str]] = {}
     for cell in plan.cells:
         require_not_cancelled(store, context.job_id)
+        standalone_cpu = validated_cell_standalone_cpu(root, cell)
         cell_context = replace(
             context,
-            source_identity=runtime_identity.source_identity(root, engine_id=cell.engine_id),
+            source_identity=runtime_identity.source_identity(
+                root, engine_id=cell.engine_id, standalone_cpu=standalone_cpu
+            ),
         )
         expected = expected_result_identity(cell_context, plan, cell)
         bank = store.result_path(context.job_id, cell.cell_id)

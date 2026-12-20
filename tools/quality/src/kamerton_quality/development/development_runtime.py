@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+from kamerton_build.prerequisites.host_prerequisites import resolve_browser_executable
 from kamerton_build.rocm_environment import select_rocm_root
 
 from ..coverage_core.coverage_gate import canonical_json_bytes
@@ -219,7 +220,44 @@ def _command_probes(argv: tuple[str, ...]) -> set[tuple[str, ...]]:
     return probes
 
 
+def _browser_version_probe(root: Path, argv: list[str]) -> tuple[bool, str]:
+    host = argv[0] if os.sep in argv[0] else shutil.which(argv[0])
+    if host is None or not Path(host).is_file() or not os.access(host, os.X_OK):
+        return False, f"absent: {argv[0]}"
+    try:
+        output = _probe(root, (host, *argv[1:]))
+    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
+        return False, str(error)
+    return bool(output), output
+
+
+def _browser_version_requirement(root: Path) -> str:
+    registry = root / "spec/quality-gates.json"
+    if not registry.is_file():
+        raise RequiredRuntimeError(
+            "spec/quality-gates.json is required to enforce the browser floor before launch"
+        )
+    document = json.loads(registry.read_bytes())
+    rust_family = document.get("frontdoor", {}).get("families", {}).get("rust", {})
+    requirement = rust_family.get("tool_versions", {}).get("chromium-browser")
+    if not isinstance(requirement, str) or not requirement.strip():
+        raise RequiredRuntimeError(
+            "spec/quality-gates.json must declare rust.tool_versions.chromium-browser"
+        )
+    return requirement
+
+
 def _observed_version(root: Path, argv: tuple[str, ...]) -> str:
+    if argv == ("chromium-browser", "--version"):
+        browser, observed = resolve_browser_executable(
+            os.environ,
+            which=shutil.which,
+            probe=lambda command: _browser_version_probe(root, command),
+            required=_browser_version_requirement(root),
+        )
+        if browser is None:
+            raise RequiredRuntimeError(observed)
+        return observed
     host = shutil.which(argv[0])
     if host is None or not Path(host).is_file() or not os.access(host, os.X_OK):
         raise RequiredRuntimeError(f"registered executable is absent: {argv[0]}")

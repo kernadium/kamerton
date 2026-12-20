@@ -218,10 +218,11 @@ def _write_json(path: Path, document: object) -> None:
 
 
 def test_should_remove_only_fresh_cache_when_registered_cleanup_has_an_empty_path(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, prepared_git_lookup: Path
 ) -> None:
     # Given: the exact registered cleanup, a stale synthetic cache and an empty child PATH
-    monkeypatch.setenv("PATH", str(fixture_executable("rm").parent))
+    selected_rm = fixture_executable("rm")
+    monkeypatch.setenv("PATH", str(selected_rm.parent))
     relative = "build/coverage/python_triton/triton-cache"
     cache = tmp_path / relative
     cache.mkdir(parents=True)
@@ -240,8 +241,11 @@ def test_should_remove_only_fresh_cache_when_registered_cleanup_has_an_empty_pat
     # Then: only the intended cache is removed; no ambient PATH or shell is needed
     assert result.returncode == 0 and not cache.exists()
     assert protected.read_bytes() == b"unrelated data"
-    assert Path(argv[0]).is_absolute() and argv[1:] == ("-rf", "--", relative)
+    assert Path(argv[0]).is_absolute() and Path(argv[0]) == selected_rm
+    assert argv[1:] == ("-rf", "--", relative)
     assert environment == closed
+    receipt = json.loads((tmp_path / "build/coverage/tmp/test-tools.json").read_bytes())
+    assert receipt["git_executable"] == prepared_git_lookup.as_posix()
 
 
 @pytest.mark.parametrize(

@@ -63,13 +63,6 @@ hsa_status_t mojo_cache_agent(hsa_agent_t agent, void *opaque)
 hsa_status_t mojo_cache_record(hsa_cache_t cache, void *opaque)
     __attribute__((visibility("hidden")));
 
-void *kamerton_mojo_max_cache_capture(int32_t ordinal);
-int64_t kamerton_mojo_max_cache_word(void *handle, uint32_t field,
-                                     uint32_t index);
-int64_t kamerton_mojo_max_cache_bytes(uint32_t field, void *handle,
-                                      uint32_t index, uint8_t *bytes,
-                                      uint64_t capacity);
-void kamerton_mojo_max_cache_release(void *handle);
-int32_t kamerton_mojo_max_gpu_apply_default_memory_policy(void);
+#include "max_gpu_query_abi.h"
 
 #endif

@@ -3,12 +3,9 @@
 from std.testing import TestSuite, assert_equal
 
 from kamerton_mojo.configuration import (
-    ConfigurationRecord,
-    ExecutionConfiguration,
     LossIdentity,
     WorkloadConfiguration,
 )
-from kamerton_mojo.configuration.serialization import serialize_configuration
 from kamerton_mojo.engine import InitializedEngine
 from kamerton_mojo.engine.max_gpu.max_gpu_compute_backend import (
     MaxGpuComputeBackend,
@@ -19,7 +16,6 @@ from kamerton_mojo.engine.model_engine import (
     ModelLossInput,
 )
 from kamerton_mojo.engine.model_prediction import ModelPredictionOwner
-from kamerton_mojo.runner.configuration_admission import _admit_configuration
 from kamerton_mojo.runner.device.route_selection import (
     PrivateMaxGpuDeviceSelection,
 )
@@ -36,34 +32,16 @@ from kamerton_mojo.runner.graph.graph_engine import ExecutionTarget
 from kamerton_mojo.runner.graph.graph_preparation_types import (
     PreparedGraphArtifacts,
 )
-from kamerton_mojo.runner.json_parser import _JsonParser
-from kamerton_mojo.runner.request.request_identity import (
-    _canonical_request_bytes,
-)
-from kamerton_mojo.runner.types import EngineRequest, RunnerJsonValue
-from tests.dtype_conversion.dtype_conversion_support import _execution
+from kamerton_mojo.runner.types import EngineRequest
 from tests.engine.resident_prediction_tests import _prediction_workload
 from tests.graph.graph_forward_support import _initialize, _model, _workload
 from tests.max_gpu.full_graph.max_gpu_full_graph_support import _gpu_engine
 from tests.ordinary.ordinary_forward_sequence_tests import _sequence_inputs
 from tests.ordinary.ordinary_forward_tests import _inputs, _payload, _request
-from tests.runner.runner_dispatch_test_support import _parse
-
-
-def _gpu_execution(
-    dtype: String,
-    backend_id: String = "gpu_max",
-    provider_id: String = "project_owned_max",
-    device_id: String = "hip_gpu0",
-) raises -> ExecutionConfiguration:
-    return _execution(
-        dtype,
-        backend_id=backend_id,
-        provider_id=provider_id,
-        configuration_id="mojo_gpu_max_" + dtype,
-        target_id="gpu",
-        device_id=device_id,
-    )
+from tests.native.gpu_request_fixture_support import (
+    _as_gpu_request,
+    _gpu_execution,
+)
 
 
 def _owner[
@@ -243,33 +221,9 @@ def test_should_preserve_prepared_device_values_when_backward_does_not_update_we
 def _gpu_sequence_request(
     dtype: String, inputs: List[RunnerInputPayload]
 ) raises -> EngineRequest:
-    var request = _request(False, dtype, inputs)
-    var configuration = _parse_configuration(request)
-    configuration._execution = _gpu_execution(dtype)
-    var bytes: List[UInt8]
-    try:
-        bytes = serialize_configuration(configuration)
-    except _:
-        raise Error("gpu_forward_fixture_encoding_refused")
-    try:
-        var parser = _JsonParser(bytes)
-        request._configuration = RunnerJsonValue(parser.parse())
-    except _:
-        raise Error("gpu_forward_fixture_encoding_refused")
-    request._requested_execution._route._backend_id = "gpu_max"
-    request._requested_execution._route._provider_id = "project_owned_max"
-    request._requested_execution._route._configuration_id = (
-        "mojo_gpu_max_" + dtype
+    return _as_gpu_request(
+        _request(False, dtype, inputs), dtype, request_id=String("g") * 128
     )
-    request._requested_execution._route._target_id = "gpu"
-    request._requested_execution._route._device_id = "hip_gpu0"
-    request._request_id = String("g") * 128
-    var canonical_request: List[UInt8]
-    try:
-        canonical_request = _canonical_request_bytes(request)
-    except _:
-        raise Error("gpu_forward_fixture_request_refused")
-    return _parse(String(from_utf8=canonical_request))
 
 
 def _exercise_sequence(dtype: String, count: Int = 4) raises:
@@ -294,15 +248,6 @@ def _exercise_sequence(dtype: String, count: Int = 4) raises:
         actual[0].bytes(),
         first[0].bytes() if count % 2 == 1 else expected[0].bytes(),
     )
-
-
-def _parse_configuration(request: EngineRequest) raises -> ConfigurationRecord:
-    try:
-        return _admit_configuration(request)
-    except error:
-        raise Error(
-            "gpu_forward_fixture_configuration_refused:" + error.identifier()
-        )
 
 
 def test_should_publish_final_device_output_when_forward_sequence_cycles() raises:

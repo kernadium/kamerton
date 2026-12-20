@@ -6,7 +6,7 @@
 <p>Every weight reading that input number shares the exact same saved input. Every weight feeding that output neuron shares the exact same arriving blame. So the backward pass keeps each activation value <strong>once per example</strong>, never once per weight.</p>
 <p>That changes how memory grows. Weight memory is fixed by the size of the matrices. Activation cache memory grows with batch size times layer width times block count. In Network 1 ({{fact:concept.net.network_1.blocks}} blocks, main width {{fact:concept.net.network_1.width|int}}, inner width {{fact:concept.net.network_1.hidden|int}}), one up projection holds {{fact:concept.net.network_1.one_projection_weights|int}} weights, yet its shared input row holds only {{fact:concept.net.network_1.width|int}} numbers per example. Across all {{fact:concept.net.network_1.blocks}} blocks, there are {{fact:concept.net.network_1.params|int}} fixed parameters, while one example's full block cache stores {{fact:concept.net.network_1.all_blocks_record_per_row|int}} values.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">\frac{\partial L}{\partial W_{mk}} = \sum_{b=1}^{B} \frac{\partial L}{\partial Y_{bm}}\,X_{bk}</div>
 <p>In plain words: one weight's gradient sums, over the batch, the output neuron's gradient times the input value that weight read. All output rows reuse the same saved input column.</p>
 </details>

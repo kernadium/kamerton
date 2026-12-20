@@ -22,7 +22,14 @@ from ..measurement.measurement_admission import authenticated_route_repeatabilit
 from ..measurement.measurement_parameters import changed_check_statements, fitness_overrides
 from ..measurement.measurement_report import RAW_SCHEMA, REPORT_SCHEMA
 from ..results.verify import verify_result_bundle
-from .criteria import CRITERIA, REPEATABILITY_MISMATCHED, REPEATABILITY_MISMATCHED_DETAIL
+from ..runtime.standalone_cpu_build import STANDALONE_CPU_BUILD_FIELD
+from .criteria import (
+    CRITERIA,
+    REPEATABILITY_MISMATCHED,
+    REPEATABILITY_MISMATCHED_DETAIL,
+    STANDALONE_CPU_BUILD_NONPUBLISHABLE,
+    STANDALONE_CPU_BUILD_NONPUBLISHABLE_DETAIL,
+)
 from .diagnostics import fixed_cost
 from .public_rows.bundle_ceiling import CeilingInputs, hardware_limits_disclosure
 from .wall_cost import disclose_point_cost
@@ -33,6 +40,21 @@ _DECISIONS = ("MEAS-001", "SCEN-001")
 
 def _criterion(number: int, status: str, code: str, detail: str) -> JsonObject:
     return {"id": f"PUB-{number:02}", "status": status, "code": code, "detail": detail}
+
+
+def is_standalone_cpu_build(raw: JsonObject) -> bool:
+    """True when the retained route binding records --standalone-cpu-build (never publishable)."""
+    binding = raw.get("binding")
+    return isinstance(binding, dict) and STANDALONE_CPU_BUILD_FIELD in binding
+
+
+def refuse_standalone_cpu_build(raw: JsonObject) -> None:
+    """The publishing step refuses any result produced with --standalone-cpu-build."""
+    if is_standalone_cpu_build(raw):
+        raise BenchmarkError(
+            "BENCH_PUBLICATION_INELIGIBLE",
+            "not publishable, built with --standalone-cpu-build",
+        )
 
 
 def refuse_changed_fitness_checks(raw: JsonObject) -> None:
@@ -122,6 +144,7 @@ def assess_documents(
         8: benchmark,
         9: benchmark
         and not changed_checks
+        and not is_standalone_cpu_build(raw)
         and not has_fitness_failure(report)
         and report.get("qualification") == "qualified",
         10: benchmark,
@@ -132,12 +155,16 @@ def assess_documents(
     }
     # Outputs compared and different is a failure on declared-repeatable routes; on a route
     # that does not declare repeatability, differing starts are recorded without failing PUB-13.
-    observed_failures = (
-        {13: (REPEATABILITY_MISMATCHED, REPEATABILITY_MISMATCHED_DETAIL)}
-        if repeatability.get("status") == "mismatched"
-        and not _non_repeatable_route(raw, forward_declared_repeatable=forward_declared_repeatable)
-        else {}
-    )
+    observed_failures: dict[int, tuple[str, str]] = {}
+    if is_standalone_cpu_build(raw):
+        observed_failures[9] = (
+            STANDALONE_CPU_BUILD_NONPUBLISHABLE,
+            STANDALONE_CPU_BUILD_NONPUBLISHABLE_DETAIL,
+        )
+    if repeatability.get("status") == "mismatched" and not _non_repeatable_route(
+        raw, forward_declared_repeatable=forward_declared_repeatable
+    ):
+        observed_failures[13] = (REPEATABILITY_MISMATCHED, REPEATABILITY_MISMATCHED_DETAIL)
     criteria: list[JsonValue] = [
         _criterion(number, "failed", *observed_failures[number])
         if number in observed_failures

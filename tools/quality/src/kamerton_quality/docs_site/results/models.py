@@ -26,6 +26,7 @@ from .ceiling_formatting import (
 from .escalations import audit_ceiling_rows
 from .formatting import (
     FRAMING_SENTENCE,
+    JAX_GPU_TRAINING_CACHE_NOTE,
     OUTPUT_CHECK_NOTE,
     PYTORCH_COMPARISON_NOTE,
     RANKING_RULE_NOTE,
@@ -118,6 +119,7 @@ class ResultRow:
     measured_reference_flagged: bool = False
     median_ns: Decimal | None = None
     rank: int | None = None
+    reused_v010_note: str | None = None
 
     @property
     def ranked_eligible(self) -> bool:
@@ -190,6 +192,8 @@ def _format_table_row(row: ResultRow, revision: str, *, repository_front_page: b
     ceiling_cell = row.machine_reference_display
     check_cell = "" if row.raw_path is None else row.output_check_display
     notes = "" if row.raw_path is None else row.reproduction.markdown()
+    if row.raw_path is not None and row.reused_v010_note is not None:
+        notes = f"{notes}; {row.reused_v010_note}" if notes else row.reused_v010_note
     return (
         f"| {row.engine} | {_format_place_cell(row)} | {row.device} | "
         f"`{row.identity.provider_id}` | {row.number_type} | {row.point} | {cell} | "
@@ -223,6 +227,8 @@ class PreviewResults:
     rows: tuple[ResultRow, ...] = ()
     run_durations: RunDurationsSummary | None = None
     slow_engine_limitations: tuple[SlowEngineLimitation, ...] = ()
+    measured_on_version_notice: str | None = None
+    run_times_measured_on_version_notice: str | None = None
 
     @property
     def complete(self) -> bool:
@@ -254,6 +260,11 @@ class PreviewResults:
             "release_metadata_complete": self.metadata_complete,
             "publication_eligible": False,
             "reason": self.reason,
+            **(
+                {"measured_on_version_notice": self.measured_on_version_notice}
+                if self.measured_on_version_notice is not None
+                else {}
+            ),
         }
 
     def _intro_lines(self, *, repository_front_page: bool) -> list[str]:
@@ -262,6 +273,11 @@ class PreviewResults:
             "",
             "**Preview.** Results are preliminary, and interfaces may change.",
             "",
+            *(
+                (self.measured_on_version_notice, "")
+                if self.measured_on_version_notice is not None
+                else ()
+            ),
             FRAMING_SENTENCE,
             "",
             RANKING_RULE_NOTE,
@@ -269,6 +285,14 @@ class PreviewResults:
         ]
         if any(row.unranked_comparison for row in self.rows):
             lines += [PYTORCH_COMPARISON_NOTE, ""]
+        if any(
+            row.identity.engine_id == "python_jax"
+            and row.identity.target == "GPU"
+            and row.identity.profile_id == "network_2_batch16384_adamw32"
+            and row.status == "preview"
+            for row in self.rows
+        ):
+            lines += [JAX_GPU_TRAINING_CACHE_NOTE, ""]
         if repository_front_page:
             lines += ["Raw files are relative to this revision of the results repository.", ""]
         else:

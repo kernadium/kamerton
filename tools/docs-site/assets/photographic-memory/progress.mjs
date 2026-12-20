@@ -173,7 +173,7 @@ export function drawChart(host, rows, {compact = false, end = 0, trends = [], ho
     const arm = arms[index], at = x(trend.since), right = at > width - 140;
     node("line", {class: "pc-level", "data-arm": arm, x1: at, x2: at, y1: margin.top - 4, y2: height - margin.bottom}, plot);
     node("text", {class: "pc-level-label", "data-arm": arm, x: right ? at - 6 : at + 6, y: margin.top + 8 + index * 14,
-      "text-anchor": right ? "end" : "start"}, plot).textContent = names[arm] + (trend.state === "worse" ? " getting worse" : " levelled off");
+      "text-anchor": right ? "end" : "start"}, plot).textContent = names[arm] + (trend.state === "worse" ? " getting worse" : " leveled off");
   });
   const shown = thin(rows, width - margin.left - margin.right);
   const dots = arms.map((arm, index) => {

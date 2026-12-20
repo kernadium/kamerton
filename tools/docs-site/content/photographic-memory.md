@@ -3,7 +3,7 @@
 # Photographic Memory
 
 :::guided
-One network sees where each pixel sits. The other also sees smooth ripples that repeat across the picture. Both try to guess the same colours.
+One network sees where each pixel sits. The other also sees smooth ripples that repeat across the picture. Both try to guess the same colors.
 
 Look at the edge of the circle and the corners of the checks. Which details survive?
 :::

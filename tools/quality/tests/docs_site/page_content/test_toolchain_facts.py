@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import tomllib
@@ -150,3 +151,32 @@ def test_should_match_process_environment_telemetry_contract_when_install_doc_is
     assert forced_env["MAX_SERVE_DISABLE_TELEMETRY"] == "1"
     assert "only passes your shell's" in install_source
     assert "unconditionally forces both Modular" in install_source
+
+
+def test_should_derive_mojo_cc_route_pins_from_quality_gates_when_loaded() -> None:
+    # Given: live Mojo host cc pins from spec/quality-gates.json and the install.md mojo section.
+    raw_mojo = json.loads((_ROOT / "spec/quality-gates.json").read_bytes())["frontdoor"][
+        "families"
+    ]["mojo"]
+    expected_mixed = raw_mojo["tool_versions"]["cc"]
+    expected_cpu = raw_mojo["route_tool_versions"]["cpu"]["cc"]
+    install_source = _INSTALL_DOC.read_text(encoding="utf-8")
+    mojo_match = re.search(
+        r"^### `mojo`\n(.*?)(?=^## |\Z|^### )",
+        install_source,
+        re.MULTILINE | re.DOTALL,
+    )
+    assert mojo_match is not None
+    mojo_section = mojo_match.group(1)
+    # When: toolchain_facts resolves default and CPU-route gate tool predicates.
+    facts = toolchain_facts(_ROOT)
+    # Then: both predicates match spec/quality-gates.json and the mojo section uses facts only.
+    assert expected_mixed != expected_cpu
+    assert facts["mojo_cc"] == expected_mixed
+    assert facts["mojo_cc_cpu"] == expected_cpu
+    assert "{{fact:tool.mojo_cc_cpu}}" in mojo_section
+    assert "{{fact:tool.mojo_cc}}" in mojo_section
+    assert expected_mixed not in mojo_section
+    assert expected_cpu not in mojo_section
+    for literal in re.findall(r"\d+\.\d+(?:\.\d+)?", expected_mixed + " " + expected_cpu):
+        assert literal not in mojo_section

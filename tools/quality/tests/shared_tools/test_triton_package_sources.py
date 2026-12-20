@@ -1,7 +1,10 @@
 """Triton downloads obey the runtime lock; the ROCm meta-wheel is built, not fetched."""
 
 import hashlib
+import re
+import shlex
 import subprocess
+import zipfile
 from collections.abc import Callable
 from io import BytesIO
 from pathlib import Path
@@ -141,14 +144,106 @@ def test_should_refuse_an_unexpected_package_file_when_preparing_archives(
 
 
 def test_should_reject_a_wrong_cached_rocm_wheel_when_reusing_cache(tmp_path: Path) -> None:
-    # Given: a package folder with bytes that do not match the fixed archive identity.
+    # Given: a package folder under a spaced checkout path with mismatched cached wheel bytes.
+    packages = tmp_path / "visitor work" / "packages"
+    packages.mkdir(parents=True)
+    cached = packages / recipe._WHEEL_NAME
+    original_bytes = b"not the approved archive"
+    cached.write_bytes(original_bytes)
+    # When: the build recipe considers reusing the wheel.
+    with pytest.raises(ValueError, match="cached ROCm wheel differs from the locked digest") as exc:
+        recipe.prepare_rocm_wheel(packages, recipe._EXPECTED_WHEEL_SHA256)
+    # Then: the mismatched cached wheel is refused untouched with a shell-safe no-clobber move hint.
+    message = str(exc.value)
+    assert message.startswith(
+        f"cached ROCm wheel differs from the locked digest: {cached}; "
+        f"move it outside {packages} (for example: "
+    )
+    match = re.search(r"\(for example: (.+)\) and rerun ", message)
+    assert match is not None
+    assert shlex.split(match.group(1)) == [
+        "mv",
+        "-n",
+        "--",
+        str(cached),
+        f"{packages.parent}/",
+    ]
+    assert "./kamerton setup --engine python_triton" in message
+    assert cached.read_bytes() == original_bytes
+
+
+def _stub_rebuild(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    compress_type: int,
+) -> tuple[Path, bytes, str]:
     packages = tmp_path / "packages"
     packages.mkdir()
-    (packages / recipe._WHEEL_NAME).write_bytes(b"not the approved archive")
-    # When: the build recipe considers reusing the wheel.
-    # Then: the mismatched cached wheel is rejected without rebuilding.
-    with pytest.raises(ValueError, match="cached ROCm wheel differs"):
-        recipe.prepare_rocm_wheel(packages, recipe._EXPECTED_WHEEL_SHA256)
+    template = tmp_path / "template.whl"
+    with zipfile.ZipFile(template, "w") as archive:
+        archive.writestr(
+            zipfile.ZipInfo("stored.py"),
+            b"stored content\n",
+            compress_type=zipfile.ZIP_STORED,
+        )
+        archive.writestr(
+            zipfile.ZipInfo("member.py"),
+            b"member content\n" * 16,
+            compress_type=compress_type,
+        )
+    payload = template.read_bytes()
+    digest = hashlib.sha256(payload).hexdigest()
+    monkeypatch.setattr(recipe, "_select_builder_python", lambda _packages: "/usr/bin/python3.14")
+    monkeypatch.setattr(
+        recipe,
+        "fetch_authenticated",
+        lambda source, folder: (folder / source.filename).write_bytes(b"fixture"),
+    )
+
+    def build_once(
+        work: Path,
+        _inputs: Path,
+        _source: Path,
+        *,
+        python_executable: str | None = None,
+    ) -> Path:
+        assert python_executable == "/usr/bin/python3.14"
+        out = work / "out"
+        out.mkdir(parents=True)
+        wheel = out / recipe._WHEEL_NAME
+        wheel.write_bytes(payload)
+        return wheel
+
+    monkeypatch.setattr(recipe, "_build_once", build_once)
+    return packages, payload, digest
+
+
+def test_should_refuse_a_compressed_member_when_rebuilding_the_rocm_wheel(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Given: a rebuilt wheel whose digest matches, but one member is compressed (DEFLATED).
+    packages, _payload, digest = _stub_rebuild(tmp_path, monkeypatch, zipfile.ZIP_DEFLATED)
+    # When: prepare_rocm_wheel verifies the rebuilt archives.
+    with pytest.raises(
+        ValueError,
+        match=r"must store every member uncompressed \(ZIP_STORED\).*member\.py",
+    ):
+        recipe.prepare_rocm_wheel(packages, digest)
+    # Then: the compressed member is refused even with a matching digest and nothing is published.
+    assert not (packages / recipe._WHEEL_NAME).exists()
+
+
+def test_should_accept_an_uncompressed_wheel_when_rebuilding_the_rocm_wheel(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Given: a rebuilt wheel whose members are all stored uncompressed (ZIP_STORED).
+    packages, payload, digest = _stub_rebuild(tmp_path, monkeypatch, zipfile.ZIP_STORED)
+    # When: prepare_rocm_wheel verifies the rebuilt archives.
+    recipe.prepare_rocm_wheel(packages, digest)
+    # Then: the uncompressed wheel is published into the package folder verbatim.
+    assert (packages / recipe._WHEEL_NAME).read_bytes() == payload
 
 
 def test_should_normalize_the_wheel_build_environment_when_building_for_a_visitor(
@@ -174,6 +269,7 @@ def test_should_normalize_the_wheel_build_environment_when_building_for_a_visito
 
     def run(command: list[str], **options: object) -> None:
         observed.update(options)
+        observed["command"] = list(command)
         output = Path(command[command.index("-w") + 1])
         (output / recipe._WHEEL_NAME).write_bytes(b"wheel fixture")
 
@@ -181,6 +277,9 @@ def test_should_normalize_the_wheel_build_environment_when_building_for_a_visito
     # When: the build command is assembled for a different work folder.
     recipe._build_once(work, inputs, source)
     # Then: only normalized identity-independent inputs reach the build process.
+    command = observed["command"]
+    assert isinstance(command, list)
+    assert "--config-settings=--build-option=--compression=stored" in command
     environment = observed["env"]
     assert isinstance(environment, dict)
     assert environment["HOME"] == str(work / "home")

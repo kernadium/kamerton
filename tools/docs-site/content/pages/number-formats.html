@@ -5,7 +5,7 @@
 <p>Try the number 0.1. FP32 stores 0.100000001, barely off at all. BF16 stores 0.10009766, off by about 0.1%. That is close enough for a passing value, and takes half the space.</p>
 <p>Both formats reach huge 39-digit numbers and tiny fractions with 37 zeros after the decimal point. They share the exact same 8-bit scale (centered at bias 127), and BF16 simply drops the last 16 fraction bits. Counting the hidden leading 1 bit, FP32 keeps 24 precision bits and BF16 keeps 8.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">x = (-1)^{s}\cdot 2^{\,e-127}\cdot\Bigl(1 + \frac{f}{2^{p-1}}\Bigr)</div>
 <p>In plain words: each normal number holds a sign, a power-of-two scale, a hidden leading 1 bit, and short binary digits. FP32 keeps 23 digit bits; BF16 keeps 7.</p>
 </details>
@@ -22,7 +22,7 @@
 
 <figure class="figure">
 <div class="figure-stage" data-figure="gpu-bits"></div>
-<figcaption><strong>BF16 and FP32 bit explorer.</strong> Type any number to round it to FP32 and then BF16 (ties to even). See which bits survive, both BF16 neighbours, and the rounding error.</figcaption>
+<figcaption><strong>BF16 and FP32 bit explorer.</strong> Type any number to round it to FP32 and then BF16 (ties to even). See which bits survive, both BF16 neighbors, and the rounding error.</figcaption>
 <noscript><p>Static description: 0.1 is FP32 0x3DCCCCCD (sign 0, exponent 01111011, fraction 10011001100110011001101). BF16 keeps the top 16 bits, 0x3DCC, and rounds up to 0x3DCD because the dropped bits 0xCCCD are more than half of 0x10000. The BF16 value is 0.10009765625.</p></noscript>
 </figure>
 
@@ -47,7 +47,7 @@
 <p>Below the smallest normal tick (37 zeros after the dot), both types use tiny subnormal steps. They drop a few digits so small numbers fade smoothly to zero.</p>
 <p>Try typing a tiny fraction with 39 zeros after the dot in the explorer above. FP32 keeps it cleanly, while BF16 drops down to its single smallest tick. Some chips skip that landing and snap tiny numbers straight to zero. That shortcut is called flush-to-zero.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">x = (-1)^s\,2^{-126}\,(0.f)_2</div>
 <p>In plain words: when all scale bits are zero, the type drops its hidden leading 1 bit. Its tiny values then step evenly down to zero.</p>
 </details>

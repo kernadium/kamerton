@@ -57,13 +57,15 @@ def synthetic_custody(
     monkeypatch.setattr(
         plan_preparation,
         "built_outputs",
-        lambda *_args: (binding["build_outputs"], binding["runtime_inputs"]),
+        lambda *_args, **_kwargs: (binding["build_outputs"], binding["runtime_inputs"]),
     )
     monkeypatch.setattr(plan_preparation, "require_current_build", lambda *_args: None)
     monkeypatch.setattr(
         plan_preparation, "_child_environment", lambda _root: copy.deepcopy(binding["environment"])
     )
-    monkeypatch.setattr(plan_preparation, "_route_binding", lambda *_args: copy.deepcopy(binding))
+    monkeypatch.setattr(
+        plan_preparation, "_route_binding", lambda *_args, **_kwargs: copy.deepcopy(binding)
+    )
     monkeypatch.setattr(
         plan_preparation, "_write_workload", lambda *_args: copy.deepcopy(cell["training_profile"])
     )

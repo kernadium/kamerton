@@ -235,7 +235,7 @@ export async function forwardPictures(strips, channels, dtype, forward, between,
     for (let i = 0; i < rows; i++) {
       for (let c = 0; c < channels; c++) {
         colours[c] = colour(i * channels + c);
-        if (!Number.isFinite(colours[c])) throw Error("The network produced a non-finite colour.");
+        if (!Number.isFinite(colours[c])) throw Error("The network produced a non-finite color.");
       }
       visit(start + i, colours);
     }

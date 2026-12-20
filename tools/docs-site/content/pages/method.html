@@ -22,15 +22,15 @@
 <h2 id="one-network">One network design, built many times</h2>
 <div data-level="simple">
 <p>Every engine builds the exact same network. That means the same blocks and the same weights. It also uses the same two error rules: mean squared error (for scores) and softmax cross-entropy (for classes) (<a href="decisions.html#graph-001">GRAPH-001</a>).</p>
-<p>We judge each engine against one shared reference, never against another engine. Engines in the same language share helper code where it fits. Each engine keeps its own maths code, because that is the part it tunes for speed (<a href="decisions.html#arch-001">how the code is organised</a>).</p>
+<p>We judge each engine against one shared reference, never against another engine. Engines in the same language share helper code where it fits. Each engine keeps its own math code, because that is the part it tunes for speed (<a href="decisions.html#arch-001">how the code is organized</a>).</p>
 </div>
 <div data-level="expert">
-<p>GRAPH-001 fixes the graph, its parameter inventory and both losses; ARCH-001 fixes the same concern areas in every language. Code that would otherwise be copied between engines of one language is written once and shared; maths stays with the engine code that runs and tunes it. Every engine is judged against the reference, never against another engine.</p>
+<p>GRAPH-001 fixes the graph, its parameter inventory and both losses; ARCH-001 fixes the same concern areas in every language. Code that would otherwise be copied between engines of one language is written once and shared; math stays with the engine code that runs and tunes it. Every engine is judged against the reference, never against another engine.</p>
 </div>
 
 <h2 id="one-reference">One reference computes the expected answers</h2>
 <div data-level="simple">
-<p>Think of a master answer key written by hand for a maths exam. We have one slow, super-clear reference program. It works out every test answer with high precision and saves it once.</p>
+<p>Think of a master answer key written by hand for a math exam. We have one slow, super-clear reference program. It works out every test answer with high precision and saves it once.</p>
 <p>Engines never make the answer key. We also never take an average of the engines as the answer. If most engines made the same bug, a vote would call the bug right (<a href="decisions.html#numerics-001">what counts as the same result</a>).</p>
 </div>
 <div data-level="expert">

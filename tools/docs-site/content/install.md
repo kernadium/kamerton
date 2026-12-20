@@ -8,6 +8,11 @@ a test.
 
 ## The three steps
 
+On a CPU-only machine without ROCm, jump straight to
+[CPU-only commands by engine](#cpu-only-commands-by-engine) so you select only CPU engines
+and `--route cpu` (the family-wide Rust example below includes GPU engines that require ROCm and
+Tracel LLVM).
+
 ```sh
 ./kamerton doctor --family rust     # what is missing or has the wrong version; installs nothing
 ./kamerton setup --family rust      # downloads the locked project dependencies
@@ -27,8 +32,8 @@ They run the shared checks: source identity, the duplicate-code scanner and the 
 
 | Family | Install yourself | Version requirement pinned in |
 |---|---|---|
-| .NET | .NET SDK {{fact:tool.dotnet_sdk}} | `global.json` |
-| Rust | `rustup`; it installs Rust {{fact:tool.rust}} with `clippy`, `rustfmt` and the WebAssembly target. Also `node` {{fact:tool.node}} and `chromium-browser` {{fact:tool.chromium}} for WebAssembly checks (`doctor` requires `chromium-browser` for `rust_educational` and `rust_optimized`) | `src/rust/rust-toolchain.toml`, `spec/quality-gates.json` |
+| .NET | .NET SDK {{fact:tool.dotnet_sdk}} (`setup` downloads the pinned CSharpier package when absent from the offline folder and verifies its size and SHA-256 against `spec/dependency-obligations.json` `dotnet_tools`). If you unpacked the SDK from a tarball outside `/usr/share/dotnet`, put that folder's path in the file `/etc/dotnet/install_location`; otherwise the built .NET engines cannot find the .NET runtime (`./kamerton` does not pass `DOTNET_ROOT` on) | `global.json`, `.config/dotnet-tools.json`, `spec/dependency-obligations.json` |
+| Rust | `rustup`; it installs Rust {{fact:tool.rust}} with `clippy`, `rustfmt` and the WebAssembly target. Ordinary `setup` uses `$HOME/.cargo` and `$HOME/.rustup` when `CARGO_HOME` and `RUSTUP_HOME` are unset (release coverage still requires explicit paths). Also `node` {{fact:tool.node}} and a working headless Chromium or Chrome satisfying {{fact:tool.chromium}} for WebAssembly checks (`doctor` requires a browser for `rust_educational` and `rust_optimized`, searching `chromium-browser`, `chromium`, `chrome-headless-shell` and `google-chrome`, or the explicit `KAMERTON_CHROMIUM_BIN` path) | `src/rust/rust-toolchain.toml`, `spec/quality-gates.json` |
 | Python | nothing beyond the shared tools; `setup` installs JAX, IREE and Triton | `.python-version` and the lock files in `requirements/` |
 | Julia | Julia {{fact:tool.julia}} | `src/julia/Kamerton/Project.toml` |
 | C++ | CMake {{fact:tool.cmake_minimum}} or newer, Ninja, the ROCm compiler, host `clang-format` and `clang-tidy` {{fact:tool.clang_tidy_host}}, and ROCm's own `clang-tidy` {{fact:tool.clang_tidy_rocm}}; for Kokkos, install Kokkos {{fact:tool.kokkos}} and Kokkos Kernels {{fact:tool.kokkos_kernels}} as described below | `src/cpp/hip/CMakeLists.txt`, `src/cpp/kokkos/CMakeLists.txt`, `spec/quality-gates.json` |
@@ -116,6 +121,305 @@ committing or running release verification):
 - **Rust (`src/rust/rust-toolchain.toml`):** For standalone Cargo/rustc commands inside `src/rust`, override `channel = "{{fact:tool.rust}}"` without editing the file by passing `cargo +<toolchain>` or setting `RUSTUP_TOOLCHAIN=<toolchain>`. Because registered `./kamerton` commands invoke `cargo +{{fact:tool.rust}}` explicitly and check alignment against `src/rust/rust-toolchain.toml`, running `./kamerton` itself on another toolchain requires locally updating `channel` in `src/rust/rust-toolchain.toml` and the matching `+version` arguments in `spec/quality-gates.json`.
 - **Mojo (`src/mojo/Makefile`):** `EXPECTED_MOJO_VERSION := Mojo {{fact:tool.mojo}} ({{fact:tool.mojo_build}})` and `EXPECTED_MAX_VERSION := {{fact:tool.max}}` guard the `verify-toolchain` and `verify-max-toolchain` targets. For standalone Make invocations, override both `:=` variables on the command line without editing the file: `make -f src/mojo/Makefile EXPECTED_MOJO_VERSION="$(mojo --version)" EXPECTED_MAX_VERSION="<version>" <target>`. For `./kamerton`, update those two assignments locally in `src/mojo/Makefile`.
 
+### Container definitions (CPU only)
+
+To prepare a clean CPU-only host environment with pinned native toolchains and telemetry opt-out
+switches set (without baking any repository files or caches into the image), see the container
+definition files in `containers/`: `containers/fedora-45-cpu.Containerfile` (Fedora 45, using
+Fedora's native `chromium` package) and `containers/ubuntu-24.04-cpu.Containerfile` (Ubuntu 24.04).
+Building containers/ubuntu-24.04-cpu.Containerfile downloads Google Chrome stable from Google's
+signed apt repository under Google's Chrome Terms of Service. Automated checks verify the
+Containerfile toolchain pins, Rust components and targets, Chromium/Chrome floor and policy,
+telemetry switches, download integrity rules, and absence of repository files against the repository
+pin files above; distro compiler packages follow the base OS image.
+
+## CPU-only commands by engine
+
+On a CPU-only machine without ROCm, select each engine explicitly and pass `--route cpu` for mixed
+engines (`rust_burn`, `python_jax`, `python_iree`, `julia`, `mojo`). The four GPU-only engines
+(`python_triton`, `rust_cubecl`, `cpp_hip`, `cpp_kokkos`) require an AMD GPU and ROCm and are
+omitted from CPU-only runs.
+
+Run this preparation block first in your shell (and re-export the environment variables in any new
+shell before running later engine blocks). It sets the toolchain telemetry opt-out switches before
+the first setup command, downloads and verifies the [stored answers](#stored-answers) archive, and
+exports the canonical `KAMERTON_ANSWERS_ROOT` path (`cd -P` resolves symlinked `$HOME` paths,
+which Kamerton refuses):
+
+```sh
+export DOTNET_CLI_TELEMETRY_OPTOUT=1
+export DOTNET_SDK_VULNERABILITY_CHECK_DISABLE=true
+export DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true
+export DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
+export ORT_DISABLE_TELEMETRY=1
+export JULIA_PKG_SERVER=""
+export MODULAR_TELEMETRY_ENABLED=false
+export MAX_SERVE_DISABLE_TELEMETRY=1
+(
+  set -eu
+  answers_dl=$(mktemp -d)
+  trap 'rm -rf "$answers_dl"' EXIT
+  curl -fsSL https://github.com/kernadium/kamerton/releases/download/v0.1.0/answers-v1.tar.gz -o "$answers_dl/answers-v1.tar.gz"
+  curl -fsSL https://github.com/kernadium/kamerton/releases/download/v0.1.0/answers-v1.tar.gz.sha256 -o "$answers_dl/answers-v1.tar.gz.sha256"
+  (cd "$answers_dl" && sha256sum --check answers-v1.tar.gz.sha256)
+  mkdir -p "$HOME/kamerton-answers"
+  tar -xzf "$answers_dl/answers-v1.tar.gz" -C "$HOME/kamerton-answers"
+)
+export KAMERTON_ANSWERS_ROOT="$(cd -P "$HOME/kamerton-answers" && pwd)"
+```
+
+For `rust_burn`, `julia`, and `mojo`, pass `--standalone-cpu-build` to the small CPU benchmark
+command so the benchmark harness uses the standalone CPU recipe rather than demanding a ROCm SDK.
+
+### `dotnet_educational`
+
+```sh
+./kamerton doctor --engine dotnet_educational
+./kamerton setup --engine dotnet_educational
+./kamerton build --engine dotnet_educational
+./kamerton test --engine dotnet_educational
+```
+
+```sh
+(
+  set -eu
+  mkdir -p build/benchmark
+  workspace=$(mktemp -d build/benchmark/cpu-smoke-dotnet_educational.XXXXXX)
+  ./kamerton bench run-routes \
+    --route dotnet-educational \
+    --workload-profile benchmarks/profiles/network-1-batch16.json \
+    --lock "$(pwd -P)/build/benchmark/cpu-smoke.lock" \
+    --tuning-store "$(pwd -P)/$workspace/tuning" \
+    --state-root "$workspace/state" \
+    --json
+)
+```
+
+### `dotnet_optimized`
+
+```sh
+./kamerton doctor --engine dotnet_optimized
+./kamerton setup --engine dotnet_optimized
+./kamerton build --engine dotnet_optimized
+./kamerton test --engine dotnet_optimized
+```
+
+```sh
+(
+  set -eu
+  mkdir -p build/benchmark
+  workspace=$(mktemp -d build/benchmark/cpu-smoke-dotnet_optimized.XXXXXX)
+  ./kamerton bench run-routes \
+    --route dotnet-optimized \
+    --workload-profile benchmarks/profiles/network-1-batch16.json \
+    --lock "$(pwd -P)/build/benchmark/cpu-smoke.lock" \
+    --tuning-store "$(pwd -P)/$workspace/tuning" \
+    --state-root "$workspace/state" \
+    --json
+)
+```
+
+### `rust_educational`
+
+```sh
+./kamerton doctor --engine rust_educational
+./kamerton setup --engine rust_educational
+./kamerton build --engine rust_educational
+./kamerton test --engine rust_educational
+```
+
+```sh
+(
+  set -eu
+  mkdir -p build/benchmark
+  workspace=$(mktemp -d build/benchmark/cpu-smoke-rust_educational.XXXXXX)
+  ./kamerton bench run-routes \
+    --route rust-educational \
+    --workload-profile benchmarks/profiles/network-1-batch16.json \
+    --lock "$(pwd -P)/build/benchmark/cpu-smoke.lock" \
+    --tuning-store "$(pwd -P)/$workspace/tuning" \
+    --state-root "$workspace/state" \
+    --json
+)
+```
+
+### `rust_optimized`
+
+```sh
+./kamerton doctor --engine rust_optimized
+./kamerton setup --engine rust_optimized
+./kamerton build --engine rust_optimized
+./kamerton test --engine rust_optimized
+```
+
+```sh
+(
+  set -eu
+  mkdir -p build/benchmark
+  workspace=$(mktemp -d build/benchmark/cpu-smoke-rust_optimized.XXXXXX)
+  ./kamerton bench run-routes \
+    --route rust-optimized-portable \
+    --workload-profile benchmarks/profiles/network-1-batch16.json \
+    --lock "$(pwd -P)/build/benchmark/cpu-smoke.lock" \
+    --tuning-store "$(pwd -P)/$workspace/tuning" \
+    --state-root "$workspace/state" \
+    --json
+)
+```
+
+### `rust_burn`
+
+```sh
+./kamerton doctor --engine rust_burn --route cpu
+./kamerton setup --engine rust_burn --route cpu
+./kamerton build --engine rust_burn --route cpu
+./kamerton test --engine rust_burn --route cpu
+```
+
+```sh
+(
+  set -eu
+  mkdir -p build/benchmark
+  workspace=$(mktemp -d build/benchmark/cpu-smoke-rust_burn.XXXXXX)
+  ./kamerton bench run-routes \
+    --route rust-burn-cpu \
+    --standalone-cpu-build \
+    --workload-profile benchmarks/profiles/network-1-batch16.json \
+    --lock "$(pwd -P)/build/benchmark/cpu-smoke.lock" \
+    --tuning-store "$(pwd -P)/$workspace/tuning" \
+    --state-root "$workspace/state" \
+    --json
+)
+```
+
+### `python_jax`
+
+```sh
+./kamerton doctor --engine python_jax --route cpu
+./kamerton setup --engine python_jax --route cpu
+./kamerton build --engine python_jax --route cpu
+./kamerton test --engine python_jax --route cpu
+```
+
+```sh
+(
+  set -eu
+  mkdir -p build/benchmark
+  workspace=$(mktemp -d build/benchmark/cpu-smoke-python_jax.XXXXXX)
+  ./kamerton bench run-routes \
+    --route python-jax-cpu \
+    --workload-profile benchmarks/profiles/network-1-batch16.json \
+    --lock "$(pwd -P)/build/benchmark/cpu-smoke.lock" \
+    --tuning-store "$(pwd -P)/$workspace/tuning" \
+    --state-root "$workspace/state" \
+    --json
+)
+```
+
+### `python_iree`
+
+```sh
+./kamerton doctor --engine python_iree --route cpu
+./kamerton setup --engine python_iree --route cpu
+./kamerton build --engine python_iree --route cpu
+./kamerton test --engine python_iree --route cpu
+```
+
+```sh
+(
+  set -eu
+  mkdir -p build/benchmark
+  workspace=$(mktemp -d build/benchmark/cpu-smoke-python_iree.XXXXXX)
+  ./kamerton bench run-routes \
+    --route python-iree-cpu \
+    --workload-profile benchmarks/profiles/network-1-batch16.json \
+    --lock "$(pwd -P)/build/benchmark/cpu-smoke.lock" \
+    --tuning-store "$(pwd -P)/$workspace/tuning" \
+    --state-root "$workspace/state" \
+    --json
+)
+```
+
+### `julia`
+
+```sh
+./kamerton doctor --engine julia --route cpu
+./kamerton setup --engine julia --route cpu
+./kamerton build --engine julia --route cpu
+./kamerton test --engine julia --route cpu
+```
+
+```sh
+(
+  set -eu
+  mkdir -p build/benchmark
+  workspace=$(mktemp -d build/benchmark/cpu-smoke-julia.XXXXXX)
+  ./kamerton bench run-routes \
+    --route julia-cpu \
+    --route julia-reactant-cpu \
+    --standalone-cpu-build \
+    --workload-profile benchmarks/profiles/network-1-batch16.json \
+    --lock "$(pwd -P)/build/benchmark/cpu-smoke.lock" \
+    --tuning-store "$(pwd -P)/$workspace/tuning" \
+    --state-root "$workspace/state" \
+    --json
+)
+```
+
+### `mojo`
+
+For `--route cpu`, `spec/quality-gates.json` accepts host `cc` satisfying
+`{{fact:tool.mojo_cc_cpu}}`; the mixed (GPU + CPU) route requires `{{fact:tool.mojo_cc}}`.
+
+```sh
+./kamerton doctor --engine mojo --route cpu
+./kamerton setup --engine mojo --route cpu
+./kamerton build --engine mojo --route cpu
+./kamerton test --engine mojo --route cpu
+```
+
+```sh
+(
+  set -eu
+  mkdir -p build/benchmark
+  workspace=$(mktemp -d build/benchmark/cpu-smoke-mojo.XXXXXX)
+  ./kamerton bench run-routes \
+    --route mojo-cpu \
+    --standalone-cpu-build \
+    --workload-profile benchmarks/profiles/network-1-batch16.json \
+    --lock "$(pwd -P)/build/benchmark/cpu-smoke.lock" \
+    --tuning-store "$(pwd -P)/$workspace/tuning" \
+    --state-root "$workspace/state" \
+    --json
+)
+```
+
+### `python_pytorch` (unranked comparison)
+
+The unranked PyTorch eager comparison shares the locked `python_triton` runtime environment. Its
+setup builds a small ROCm helper wheel, also on a CPU-only machine, and that build requires exactly
+CPython 3.14.10 with pip 26.3; the container definition files above show one way to install it.
+
+```sh
+./kamerton doctor --engine python_triton --route cpu
+./kamerton setup --engine python_triton --route cpu
+```
+
+```sh
+(
+  set -eu
+  mkdir -p build/benchmark
+  workspace=$(mktemp -d build/benchmark/cpu-smoke-pytorch.XXXXXX)
+  ./kamerton bench run-routes \
+    --route pytorch_cpu_bf16 \
+    --workload-profile benchmarks/profiles/network-1-batch16.json \
+    --lock "$(pwd -P)/build/benchmark/cpu-smoke.lock" \
+    --tuning-store "$(pwd -P)/$workspace/tuning" \
+    --state-root "$workspace/state" \
+    --json
+)
+```
+
 ## GPU engines
 
 The GPU routes need an AMD GPU and ROCm. See [native tool locations](#native-tool-locations) to
@@ -160,14 +464,22 @@ runtime behaviors and source locations.
 
 ## Stored answers
 
-The reference answers the checks compare against are a separate download with a checksum. Check
-the archive, unpack it into a new folder outside the repository and point the build at it:
+The reference answers the checks compare against are a separate download with a checksum. Download
+and verify the archive, unpack it into a new folder outside the repository, and export its canonical
+path (`cd -P` avoids symlinked `$HOME` paths):
 
 ```sh
-sha256sum --check answers-v1.tar.gz.sha256
-mkdir -p "$HOME/kamerton-answers"
-tar -xzf answers-v1.tar.gz -C "$HOME/kamerton-answers"
-export KAMERTON_ANSWERS_ROOT="$HOME/kamerton-answers"
+(
+  set -eu
+  answers_dl=$(mktemp -d)
+  trap 'rm -rf "$answers_dl"' EXIT
+  curl -fsSL https://github.com/kernadium/kamerton/releases/download/v0.1.0/answers-v1.tar.gz -o "$answers_dl/answers-v1.tar.gz"
+  curl -fsSL https://github.com/kernadium/kamerton/releases/download/v0.1.0/answers-v1.tar.gz.sha256 -o "$answers_dl/answers-v1.tar.gz.sha256"
+  (cd "$answers_dl" && sha256sum --check answers-v1.tar.gz.sha256)
+  mkdir -p "$HOME/kamerton-answers"
+  tar -xzf "$answers_dl/answers-v1.tar.gz" -C "$HOME/kamerton-answers"
+)
+export KAMERTON_ANSWERS_ROOT="$(cd -P "$HOME/kamerton-answers" && pwd)"
 ```
 
 A missing or changed answer file is refused. It is never regenerated or replaced silently.
@@ -180,8 +492,9 @@ A missing or changed answer file is refused. It is never regenerated or replaced
 values through (`tools/quality/src/kamerton_build/process_environment.py`). For native commands run
 under `./kamerton`, `./kamerton` sets `DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=true` itself (set
 it in your shell too for standalone `dotnet` invocations) and unconditionally forces both Modular
-switches (`MODULAR_TELEMETRY_ENABLED=false` and `MAX_SERVE_DISABLE_TELEMETRY=1`); set those two
-Modular switches in your shell for standalone Mojo and MAX invocations outside `./kamerton`. Builds
+switches (`MODULAR_TELEMETRY_ENABLED=false` and `MAX_SERVE_DISABLE_TELEMETRY=1`); for standalone
+Mojo and MAX invocations outside `./kamerton` (and in container definitions), set those same
+switches (`MODULAR_TELEMETRY_ENABLED=false` and `MAX_SERVE_DISABLE_TELEMETRY=1`). Builds
 and tests of the Julia family run with `JULIA_PKG_OFFLINE=true`. During `setup`, Julia's package
 manager tells the package server its Julia version, platform and whether it runs under a CI service;
 set `JULIA_PKG_SERVER=""` in your shell (`./kamerton` passes it through) to download from the

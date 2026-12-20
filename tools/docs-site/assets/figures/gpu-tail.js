@@ -91,7 +91,7 @@ export default function mount(stage, ctx = {}) {
   const VB_H = TOP + 8 * STEP + 14;
   const grid = el('svg', {
     viewBox: `0 0 ${VB_W} ${VB_H}`, class: 'gt-grid', role: 'img',
-    'aria-label': 'The 256 threads of one workgroup, 32 per line, coloured by whether they have a value in the last workgroup.',
+    'aria-label': 'The 256 threads of one workgroup, 32 per line, colored by whether they have a value in the last workgroup.',
   }, stage.querySelector('.gt-grid-wrap'));
   const defs = el('defs', {}, grid);
   const pat = el('pattern', { id: `${uid}-hatch`, width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);

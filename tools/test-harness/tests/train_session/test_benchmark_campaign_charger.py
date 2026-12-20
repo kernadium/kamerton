@@ -23,6 +23,7 @@ from kamerton_benchmark.results.point_retries import (
 )
 from kamerton_benchmark.route_runner import runner as route_runner
 from kamerton_benchmark.route_runner.runner import RouteRunOptions, run_routes
+from kamerton_benchmark.route_runner.summary import build_route_entry
 from kamerton_benchmark.storage.store import FileStore
 from kamerton_benchmark.training_timing import runner as training_runner
 from kamerton_benchmark.training_timing.runner import TrainingRunOptions, run_training_plans
@@ -53,7 +54,7 @@ def _install_fake_campaign_runners(
         )
         (bundle_dir / "report.json").write_bytes(canonical_json_bytes(rep))
         resolved_store = target.parent_store.root.resolve(strict=True)
-        return route_runner._route_entry(
+        return build_route_entry(
             plan,
             status="succeeded",
             state_directory=(resolved_store / name).relative_to(target.root).as_posix(),

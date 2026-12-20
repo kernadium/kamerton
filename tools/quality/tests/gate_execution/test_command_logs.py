@@ -231,7 +231,9 @@ def test_should_keep_logs_separate_when_side_by_side_commands_overlap(
 
 def _recorded_gate_runs(monkeypatch: pytest.MonkeyPatch) -> list[gate_registry.GateRecording]:
     """Each registered-gate call's recording, with the gates themselves stubbed to pass."""
-    monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", lambda *_args: {})
+    monkeypatch.setattr(
+        coverage_rust_environment, "registered_gate_inputs", lambda *_args, **_kwargs: {}
+    )
     calls: list[gate_registry.GateRecording] = []
 
     def run(*_args: object, recording: gate_registry.GateRecording) -> bool:
@@ -264,7 +266,9 @@ def test_should_fail_language_when_its_command_log_folder_already_exists(
     (tmp_path / "command-logs").mkdir()
     component = _component("python_triton", "src/python/triton", ("format",))
     language = model.Language("python", (component,))
-    monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", lambda *_args: {})
+    monkeypatch.setattr(
+        coverage_rust_environment, "registered_gate_inputs", lambda *_args, **_kwargs: {}
+    )
     monkeypatch.setattr(
         gate_registry, "run_registered_gates", lambda *_args, **_kwargs: pytest.fail("ran")
     )

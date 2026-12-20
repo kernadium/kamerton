@@ -82,7 +82,7 @@ def commit_synthetic_forward_result(checkout: Path) -> ResultsPin:
 
 
 def test_should_render_exact_pinned_git_bytes_and_roster_order_when_worktree_changes(
-    checkout: Path,
+    checkout: Path, v010_root: Path
 ) -> None:
     # Given: a pinned commit with preview, did_not_run, and ran_unusable rows plus edits.
     measured = _put(checkout, canonical_json_bytes(_document()))
@@ -106,7 +106,7 @@ def test_should_render_exact_pinned_git_bytes_and_roster_order_when_worktree_cha
     second = _pin(checkout)
     _git(checkout, "replace", first.revision, second.revision)
     # When: both the docs page and repository front page project the pinned commit.
-    projected = read_preview_results(ROOT, first)
+    projected = read_preview_results(v010_root, first)
     readme = projected.markdown(repository_front_page=True)
     html, _ = render_markdown(projected.markdown())
     # Then: both preserve canonical roster order, ignore replacement refs, and refuse corrupt pins.
@@ -129,13 +129,13 @@ def test_should_render_exact_pinned_git_bytes_and_roster_order_when_worktree_cha
     record = projected.record()
     assert record["results_commit"] == first.revision and record["roster_complete"] is False
     with pytest.raises(ValueError, match="complete preview results"):
-        read_preview_results(ROOT, first, requirement="complete")
+        read_preview_results(v010_root, first, requirement="complete")
     with pytest.raises(ValueError, match="exact content-addressed"):
-        read_preview_results(ROOT, second)
+        read_preview_results(v010_root, second)
 
 
 def test_should_reject_corrupt_git_object_when_loose_blob_payload_is_altered(
-    checkout: Path,
+    checkout: Path, v010_root: Path
 ) -> None:
     # Given: a pinned commit whose loose Git blob file has been rewritten with wrong bytes.
     path = _put(checkout, canonical_json_bytes(_document()))
@@ -148,7 +148,7 @@ def test_should_reject_corrupt_git_object_when_loose_blob_payload_is_altered(
     # When: the preview results importer reads the pinned commit.
     # Then: the object hash check refuses the altered Git blob.
     with pytest.raises(ValueError, match="exact Git object bytes"):
-        read_preview_results(ROOT, pin)
+        read_preview_results(v010_root, pin)
 
 
 def test_should_fail_closed_on_explicit_bad_checkout_or_revision_when_reading_results(
@@ -182,7 +182,7 @@ def _single_ranked_route_root(checkout: Path) -> Path:
     profiles.mkdir(parents=True)
     _git(root, "init", "--object-format=sha1", "-q")
     stage_fixture_git(root)
-    shutil.copy2(ROOT / "VERSION", root / "VERSION")
+    (root / "VERSION").write_text("0.1.0\n", encoding="ascii")
     (root / "spec").mkdir()
     shutil.copy2(ROOT / "spec/engines.json", root / "spec/engines.json")
     shutil.copy2(ROOT / "spec/python-package-layout.json", root / "spec/python-package-layout.json")
@@ -373,7 +373,7 @@ def test_should_project_unranked_pytorch_training_rows_with_exact_label_when_cpu
     ],
 )
 def test_should_refuse_invalid_pinned_commit_when_docs_builder_reads_results(
-    checkout: Path, variation: str
+    checkout: Path, v010_root: Path, variation: str
 ) -> None:
     # Given: a pinned results commit containing one forbidden variation.
     document = _document()
@@ -399,12 +399,12 @@ def test_should_refuse_invalid_pinned_commit_when_docs_builder_reads_results(
     # When: the docs site builder reads the invalid pinned results commit.
     # Then: the builder refuses with the exact variation message and leaks no private strings.
     with pytest.raises(ValueError, match=error) as caught:
-        products(ROOT, _pin(checkout))
+        products(v010_root, _pin(checkout))
     assert "hidden-private-name" not in str(caught.value)
 
 
 def test_should_render_failed_checks_without_numbers_and_julia_gpu_defect_when_projected(
-    checkout: Path,
+    checkout: Path, v010_root: Path
 ) -> None:
     # Given: a failed-checks ran_unusable row and a Julia GPU row with its reviewed XLA defect.
     failed = _document()
@@ -439,12 +439,12 @@ def test_should_render_failed_checks_without_numbers_and_julia_gpu_defect_when_p
     }
     _put(checkout, canonical_json_bytes(julia))
     # When: preview results render to Markdown and repository front-page text.
-    projected = read_preview_results(ROOT, _pin(checkout))
+    projected = read_preview_results(v010_root, _pin(checkout))
     # Then: failed-checks renders cleanly without numbers and Julia GPU discloses its XLA defect.
     failed_row = next(row for row in projected.rows if row.status == "ran_unusable")
     assert failed_row.display == "Ran without a usable measurement: precision check failed"
     assert "ns/" not in failed_row.display
     for page in (projected.markdown(), projected.markdown(repository_front_page=True)):
         assert "Ran without a usable measurement: precision check failed" in page
-        assert "Known defects: Julia Reactant GPU runs with XLA tuning off on gfx1151" in page
+        assert "Known defects: Julia Reactant runs XLA with tuning switched off on gfx1151" in page
         assert "No known defects reported" not in page

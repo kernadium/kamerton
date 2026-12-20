@@ -72,6 +72,11 @@ def test_should_scope_source_identity_when_python_and_native_julia_children_laun
 
     monkeypatch.setattr(coverage_python_core, "run_child", python_child)
     monkeypatch.setattr(coverage_julia_input, "run_forwarded", native_child)
+    monkeypatch.setattr(
+        shared_tools,
+        "julia_depot_path",
+        lambda _root, *, reactant_route="cpu": {"cpu": str(tmp_path)}[reactant_route],
+    )
     # The separate actual-compiler controls own Triton's cache/compiler projection.
     monkeypatch.setattr(coverage_environment, "python_triton_child", lambda _root, child: child)
     # When: the production dispatcher launches Python and then the native Julia command.
@@ -79,11 +84,16 @@ def test_should_scope_source_identity_when_python_and_native_julia_children_laun
     returned, status = coverage_execution_commands.launch_standard_command(state, command, argv)
     native = {"id": coverage_julia_input.JULIA_NATIVE_COMMAND_IDS[0]}
     coverage_execution_commands.launch_standard_command(state, native, ("julia", "--fixture"))
-    # Then: only Python loses orchestration claims; native identity and receipt argv persist.
+    # Then: only Python loses orchestration claims; precompile and native child retain them.
     assert (returned, status) == (argv, 0)
+    python_precompile_and_native = 3
+    assert len(observed) == python_precompile_and_native
     assert observed[0] == {"PATH": "", "JULIA_DEPOT_PATH": str(tmp_path)}
-    assert observed[1] == overlay == state.julia_environment
+    assert observed[1]["REACTANT_GPU"] == "none"
+    assert observed[1]["KAMERTON_REACTANT_DEVICE_OPTIMIZER_BACKEND"] == "cpu"
     assert all(observed[1][name] == value for name, value in _ORCHESTRATION_SOURCE.items())
+    assert observed[2] == overlay == state.julia_environment
+    assert all(observed[2][name] == value for name, value in _ORCHESTRATION_SOURCE.items())
 
 
 @pytest.mark.parametrize(

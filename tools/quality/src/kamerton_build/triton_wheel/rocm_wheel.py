@@ -7,9 +7,11 @@ import hashlib
 import importlib.metadata
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 from .. import locks, shared_tools
@@ -27,7 +29,8 @@ _BUILDER = WheelSource(
     "fdd925d5c5d9f62e4b74b30d6dd7828ce236fd6ed998a08d81de62ce5a6310d6",
 )
 _WHEEL_NAME = "rocm-10.2.0-py3-none-any.whl"
-_EXPECTED_WHEEL_SHA256 = "70170cad92d1b438cfb80571b5d19c8302d9efea7fca5b0aad2dcb8546b72fba"
+_EXPECTED_WHEEL_SHA256 = "070f7d03655dcdff9199bc7961a304f55e5fc7b93622b27c27e2040e5a2be30e"
+_STORED_WHEEL_SETTING = "--config-settings=--build-option=--compression=stored"
 _BUILDER_PYTHON = (3, 14, 10)
 _BUILDER_PIP = "26.3"
 _BUILD_SECONDS = 600
@@ -114,6 +117,7 @@ def _build_once(
         "--no-cache-dir",
         "--progress-bar",
         "off",
+        _STORED_WHEEL_SETTING,
         "-w",
         str(work / "out"),
         str(source),
@@ -144,6 +148,25 @@ def _normalize_work_directory(work: Path) -> None:
     work.chmod(0o755)
 
 
+def _require_stored_wheel(wheel: Path) -> None:
+    """Fail closed if a rebuilt wheel is empty or contains any compressed member."""
+    try:
+        with zipfile.ZipFile(wheel) as archive:
+            members = archive.infolist()
+    except zipfile.BadZipFile as error:
+        raise ValueError(f"rebuilt ROCm wheel is not a valid zip archive: {wheel}") from error
+    if not members:
+        raise ValueError(f"rebuilt ROCm wheel contains no members: {wheel}")
+    compressed = sorted(
+        member.filename for member in members if member.compress_type != zipfile.ZIP_STORED
+    )
+    if compressed:
+        raise ValueError(
+            "rebuilt ROCm wheel must store every member uncompressed (ZIP_STORED); "
+            f"compressed members in {wheel}: {compressed}"
+        )
+
+
 def prepare_rocm_wheel(packages: Path, digest: str) -> None:
     """Reuse verified bytes, or build twice and compare both results with the runtime lock."""
     destination = packages / _WHEEL_NAME
@@ -152,7 +175,15 @@ def prepare_rocm_wheel(packages: Path, digest: str) -> None:
     if destination.exists():
         with destination.open("rb") as cached_archive:
             if hashlib.file_digest(cached_archive, "sha256").hexdigest() != digest:
-                raise ValueError("cached ROCm wheel differs from the locked digest")
+                move_command = shlex.join(
+                    ["mv", "-n", "--", str(destination), f"{packages.parent}/"]
+                )
+                raise ValueError(
+                    f"cached ROCm wheel differs from the locked digest: {destination}; "
+                    f"move it outside {packages} (for example: {move_command}) "
+                    "and rerun ./kamerton setup --engine python_triton "
+                    "(add --route cpu for CPU-only setup)"
+                )
         return
     builder = _select_builder_python(packages)
     # Retain both build logs and input archives for diagnosing a mismatch.
@@ -166,6 +197,7 @@ def prepare_rocm_wheel(packages: Path, digest: str) -> None:
         rebuilt_wheel = _build_once(
             work / attempt, inputs, work / _SOURCE.filename, python_executable=builder
         )
+        _require_stored_wheel(rebuilt_wheel)
         with rebuilt_wheel.open("rb") as archive:
             if hashlib.file_digest(archive, "sha256").hexdigest() != digest:
                 raise ValueError(

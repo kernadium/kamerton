@@ -20,7 +20,7 @@
 <p>The untrained network guesses [{{fact:story.forward.fp32.output.1.0|f3}}, {{fact:story.forward.fp32.output.1.1|f3}}]. Both scores are far too low. To score the miss, we subtract each guess from the truth and square it. Squaring turns every miss positive and punishes big misses extra hard.</p>
 <p>We average all {{fact:story.score_count}} squared misses across {{fact:story.rows}} evenings and {{fact:story.model.output_width}} scores. That gives a loss of {{fact:story.train.run.fp32.loss|f3}}. Our project also supports softmax cross-entropy for picking classes; this tiny story uses mean squared error. See <a href="why-a-loss.html">Why training needs a loss</a> and <a href="two-losses.html">Why two losses, and how they differ</a>.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">L = \frac{1}{B\,O} \sum_{b,o} (p_{bo} - t_{bo})^2,\qquad \frac{\partial L}{\partial p} = \frac{2(p - t)}{B\,O}</div>
 <p>In plain words: square every gap between prediction and target, then average across all rows and outputs to get the loss. For each score's starting blame, take twice the gap and divide by the total count of scores.</p>
 </details>
@@ -39,7 +39,7 @@
 <p>Running all rows at once is much faster for the chip. Adding in different orders can change the last tiny digits. Each engine locks its own order so reruns match, and tolerance rules check how close engines sit to the reference.</p>
 <p>Why not average the inputs first to save work? Imagine two days. On day one, the input is one and the guess is one too high, so their product is plus one. On day two, the input is three and the guess is one too low, so their product is minus three. Averaging those two products gives minus one, telling the weight to move up. Averaging the misses first gives zero and hides the pattern.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">\nabla_W \left(\frac{1}{B}\sum_{b=1}^{B} L_b\right) = \frac{1}{B}\sum_{b=1}^{B} \nabla_W L_b</div>
 <p>In plain words: taking the gradient of a batch's average loss matches averaging each item's gradient. Both give the exact same answer.</p>
 </details>
@@ -64,7 +64,7 @@
 <p>Here the output bias moves from {{fact:story.train.init.output_projection.bias.0|num}} to {{fact:story.train.adamw_step1.output_projection.bias.0|f4}}. The final RMSNorm scale starts at {{fact:story.train.init.final_normalization.normalization_scale.0|num}} with gradient {{fact:story.train.grad.final_normalization.normalization_scale.0|f3}}, and moves to {{fact:story.train.adamw_step1.final_normalization.normalization_scale.0|f3}}.</p>
 <p>This small step on all {{fact:story.parameter_count}} parameters across two made-up evenings shows how the parts work, not real taste. It cannot learn how tiredness and rating mix together here. One step also does not have to improve every score right away.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">w \leftarrow w\,(1 - \eta\lambda) - \eta\,\frac{g}{|g| + \varepsilon}</div>
 <p>In plain words: shrink the old weight a bit for weight decay. Next, divide the push by its own size (plus a tiny safe number). That gives roughly plus one or minus one — just the sign — so step one moves by about the learning rate.</p>
 </details>

@@ -36,6 +36,9 @@ _NAME_DIGITS = 32
 QUALITY_ENVIRONMENT = ".venv"
 QUALITY_LOCK = "requirements/quality.lock.txt"
 JULIA_SHARED_DEPOT = "build/julia/shared-depot"
+# Disable automatic Pkg precompilation during shared-depot setup so route-local build depots
+# own precompilation and GPU preferences never leak into CPU Reactant caches.
+JULIA_SHARED_DEPOT_PRECOMPILE_AUTO = "0"
 JULIA_WORK_DEPOT = "build/julia/depot"
 # Reactant_jll fixes its library build (CPU-only or ROCm) when it is precompiled, from
 # REACTANT_GPU at that moment, and a later process with another REACTANT_GPU reuses that cache
@@ -202,8 +205,8 @@ def _julia_project_digest(root: Path, relative: str) -> str:
 
 
 def julia_lock_inputs(root: Path) -> dict[str, str]:
-    """Bind the projects, preferences and the selector for Reactant's extra CPU library."""
-    inputs: dict[str, str] = {}
+    """Bind the projects, preferences, precompile policy and Reactant's extra CPU library."""
+    inputs: dict[str, str] = {"JULIA_PKG_PRECOMPILE_AUTO": JULIA_SHARED_DEPOT_PRECOMPILE_AUTO}
     for project in julia_projects(root):
         if project == JULIA_REACTANT_PROJECT:
             inputs[JULIA_CPU_ARTIFACT_HELPER] = file_digest(root, JULIA_CPU_ARTIFACT_HELPER)
@@ -466,6 +469,7 @@ __all__ = [
     "JULIA_ROCM_DEPOT_SETTING",
     "JULIA_ROCM_WORK_DEPOT",
     "JULIA_SHARED_DEPOT",
+    "JULIA_SHARED_DEPOT_PRECOMPILE_AUTO",
     "JULIA_WORK_DEPOT",
     "QUALITY_ENVIRONMENT",
     "QUALITY_LOCK",

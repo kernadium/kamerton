@@ -30,7 +30,7 @@ passed every whole-matrix check on `gfx1151`. All CPU BF16 checks passed too. On
 both engines failed the same two below-head weight-gradient row checks: scenario `1b` (`phase01`)
 `blocks.00000001.gate_projection.weight` row 38 and scenario `2b` (`apply04`)
 `blocks.00000001.up_projection.weight` row 110. Both failures trace to an exact halfway BF16
-rounding tie produced by a strongly cancelled forward BF16 matrix multiply (`up_projection[3, 38]`
+rounding tie produced by a strongly canceled forward BF16 matrix multiply (`up_projection[3, 38]`
 at `0xba3e8000` in FP32 and `gate_projection[1, 110]` at `0x39ab8000` in FP32). All three
 scalar FP32 reference profiles (`A`, `P` and `F`) landed on the exact midpoint and broke
 ties to even, so a single FP32 ULP of hardware matrix-unit accumulation difference tipped the stored

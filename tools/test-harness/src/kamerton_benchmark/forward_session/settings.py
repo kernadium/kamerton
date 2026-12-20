@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -15,9 +16,11 @@ from ..jsonio import (
     require_string,
     sha256_bytes,
 )
+from ..measurement.fitness_plan_overrides import attach_fitness_overrides
 from ..measurement.measurement_parameters import authenticated_meas, forward_session_parameters
 from ..preview.comparison_anchors import comparison_anchor_routes, verify_anchor_report_identity
 from ..preview.preview_routes import registered_routes
+from . import plan_identity
 from .parameters import SESSION_BASIS, session_route_matches
 from .time_budget import validate_time_budget
 
@@ -154,3 +157,43 @@ def _measurement_settings(root: Path, value: object) -> tuple[JsonObject, JsonOb
         },
         digests,
     )
+
+
+def build_plan_document(
+    settings: SessionSettings,
+    binding: JsonObject,
+    workload: JsonObject,
+    machine: JsonObject,
+    *,
+    profile_id: str | None = None,
+) -> JsonObject:
+    """The plan reader's own format: one session cell, the settings and this machine."""
+    parameters = deepcopy(require_object(settings.document["measurement_parameters"], "settings"))
+    parameters["lock_identity"] = machine["lock_identity"]
+    fitness = require_object(parameters["fitness"], "fitness")
+    fitness["power_profile"] = machine["power_profile"]
+    attach_fitness_overrides(fitness, machine)
+    case = settings.case
+    plan_id = plan_identity(settings.plan_id, profile_id)
+    cell: JsonObject = {
+        **deepcopy(require_object(settings.document["cell"], "cell")),
+        "cell_id": plan_id,
+        "engine_id": settings.engine_id,
+        "backend_id": settings.execution["backend_id"],
+        "profile_id": profile_id or f"{case['roster_id']}-{case['numeric_mode']}-forward-session",
+        "operation": "forward",
+        "phase_id": SESSION_BASIS,
+        "requested_execution": deepcopy(settings.execution),
+        "training_profile": workload,
+        "route_binding": binding,
+    }
+    return {
+        "schema": "kamerton.benchmark-plan/v1",
+        "plan_id": plan_id,
+        "run_mode": "development",
+        "report_kind": "benchmark",
+        "publication_eligible": False,
+        "decision_digests": deepcopy(require_object(settings.document["decision_digests"], "ids")),
+        "cells": [cell],
+        "measurement_parameters": parameters,
+    }

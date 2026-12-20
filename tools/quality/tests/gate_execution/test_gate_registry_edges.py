@@ -284,7 +284,11 @@ def _assert_compiled_family_gates(by_id: Mapping[str, QualityComponent]) -> None
         for name, commands in rust.gates.items()
         if name != "duplication"
     ]
-    target_dirs = {"CARGO_TARGET_DIR=build/rust", "CARGO_TARGET_DIR=build/wasm-educational"}
+    target_dirs = {
+        "CARGO_TARGET_DIR=build/rust",
+        "CARGO_TARGET_DIR=build/rust-release-test",
+        "CARGO_TARGET_DIR=build/wasm-educational",
+    }
     rust_channel = (
         "+"
         + tomllib.loads(

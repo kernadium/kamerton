@@ -13,7 +13,14 @@ from pathlib import Path
 from typing import cast
 
 import pytest
-from kamerton_build import changed_components, execution, gpu_authority, native_rows
+from kamerton_build import (
+    changed_components,
+    execution,
+    gpu_authority,
+    native_rows,
+    process_environment,
+)
+from kamerton_build.registry import Registry
 from kamerton_quality import gate_execution
 from kamerton_quality.coverage_rust import coverage_rust_environment
 from kamerton_quality.gate_registry import QualityComponent, SourceBudgets
@@ -321,7 +328,9 @@ def test_should_mark_the_result_partial_when_a_native_check_skipped_a_gpu_comman
     monkeypatch.setattr(execution, "_quality_ready", lambda *_args: None)
     monkeypatch.setattr(execution, "_global_checks", lambda *_args, **_kwargs: True)
     monkeypatch.setattr(changed_components, "changed_shared", lambda *_args: set())
-    monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", lambda *_args: {})
+    monkeypatch.setattr(
+        coverage_rust_environment, "registered_gate_inputs", lambda *_args, **_kwargs: {}
+    )
     bootstrap = importlib.import_module("kamerton_quality.bootstrap")
     monkeypatch.setattr(bootstrap, "require_engine_runtime", lambda *_args: None)
     monkeypatch.setattr(native_rows, "run_logged", lambda *_args, **_kwargs: 0)
@@ -371,3 +380,184 @@ def test_should_name_the_commit_and_the_worktree_state_when_a_run_starts(tmp_pat
     # Then: both name the commit, and only the second says the worktree is not clean.
     assert clean == f"source: {head}, worktree clean"
     assert dirty == f"source: {head}, worktree NOT clean"
+
+
+def _probe_child_visibility(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, parent: str | None, prefix: list[str]
+) -> dict[str, str | None]:
+    for name in _DEVICE_VARIABLES:
+        if parent is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, parent)
+    probe = (
+        "import json, os; "
+        f"print(json.dumps({{name: os.environ.get(name) for name in {_DEVICE_VARIABLES!r}}}))"
+    )
+    output_path = tmp_path / "child-visibility.json"
+    with output_path.open("wb") as output:
+        status = execution.run_command(ROOT, [*prefix, sys.executable, "-c", probe], output=output)
+    assert status == 0
+    return cast(dict[str, str | None], json.loads(output_path.read_text()))
+
+
+@pytest.mark.parametrize(
+    "parent",
+    [
+        pytest.param("-1", id="parent-minus-one"),
+        pytest.param("2", id="parent-device-2"),
+        pytest.param("", id="parent-empty"),
+        pytest.param(None, id="parent-unset"),
+    ],
+)
+@pytest.mark.parametrize(
+    "nested",
+    [
+        pytest.param("direct", id="explicit-empty-direct"),
+        pytest.param("nested-unset", id="explicit-empty-then-nested-unset"),
+        pytest.param("nested-ignore", id="explicit-empty-then-nested-ignore"),
+        pytest.param("nested-nonempty", id="explicit-empty-then-nested-nonempty"),
+        pytest.param("per-var-partial", id="explicit-empty-one-variable"),
+    ],
+)
+def test_should_keep_explicit_empty_visibility_masks_when_nested_env_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, parent: str | None, nested: str
+) -> None:
+    # Given: a real env command that explicitly hides device visibility, optionally nested.
+    env_bin = str(fixture_executable("env"))
+    hide_all = [f"{name}=" for name in _DEVICE_VARIABLES]
+    if nested == "direct":
+        prefix = [env_bin, *hide_all]
+    elif nested == "nested-unset":
+        prefix = [
+            env_bin,
+            *hide_all,
+            env_bin,
+            *[part for name in _DEVICE_VARIABLES for part in ("-u", name)],
+        ]
+    elif nested == "nested-ignore":
+        prefix = [env_bin, *hide_all, env_bin, "-i"]
+    elif nested == "nested-nonempty":
+        prefix = [env_bin, *hide_all, env_bin, *[f"{name}=0" for name in _DEVICE_VARIABLES]]
+    else:
+        prefix = [env_bin, "HIP_VISIBLE_DEVICES=", env_bin, "-u", "HIP_VISIBLE_DEVICES"]
+    # When: the real executor runs the command and inspects the child's environment.
+    observed = _probe_child_visibility(tmp_path, monkeypatch, parent, prefix)
+    # Then: explicit empty hides remain empty while untouched variables keep the parent boundary.
+    if nested == "per-var-partial":
+        expected = {
+            "HIP_VISIBLE_DEVICES": "",
+            "ROCR_VISIBLE_DEVICES": parent,
+            "CUDA_VISIBLE_DEVICES": parent,
+        }
+    else:
+        expected = dict.fromkeys(_DEVICE_VARIABLES, "")
+    assert observed == expected
+
+
+@pytest.mark.parametrize(
+    "parent",
+    [
+        pytest.param("-1", id="parent-minus-one"),
+        pytest.param("2", id="parent-device-2"),
+        pytest.param("", id="parent-empty"),
+    ],
+)
+@pytest.mark.parametrize(
+    "mode",
+    [
+        pytest.param("unset", id="env-unset"),
+        pytest.param("ignore", id="env-ignore"),
+        pytest.param("nonempty", id="env-nonempty-reassignment"),
+        pytest.param("empty-then-nonempty", id="env-empty-then-nonempty"),
+    ],
+)
+def test_should_retain_parent_visibility_when_env_unsets_clears_or_reassigns_nonempty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, parent: str, mode: str
+) -> None:
+    # Given: a restricted or hidden parent and an env prefix that does not end with an empty hide.
+    env_bin = str(fixture_executable("env"))
+    if mode == "unset":
+        prefix = [env_bin, *[part for name in _DEVICE_VARIABLES for part in ("-u", name)]]
+    elif mode == "ignore":
+        prefix = [env_bin, "-i"]
+    elif mode == "nonempty":
+        prefix = [env_bin, *[f"{name}=0" for name in _DEVICE_VARIABLES]]
+    else:
+        prefix = [
+            env_bin,
+            *[f"{name}=" for name in _DEVICE_VARIABLES],
+            *[f"{name}=0" for name in _DEVICE_VARIABLES],
+        ]
+    # When: the real executor runs the command and inspects the child's environment.
+    observed = _probe_child_visibility(tmp_path, monkeypatch, parent, prefix)
+    # Then: the parent boundary is preserved without widening.
+    assert observed == dict.fromkeys(_DEVICE_VARIABLES, parent)
+
+
+def test_should_preserve_empty_masks_on_registered_cpu_rows_when_parent_restricts_devices() -> None:
+    # Given: the live quality-gate registry rows declaring explicit empty masks or GPU unsets.
+    registry = Registry.load(ROOT)
+    rows = registry.select(None, None)
+    explicit_empty_rows: list[tuple[str, str, str, list[str]]] = []
+    gpu_unset_rows: list[list[str]] = []
+    for row in rows:
+        component_id = str(row["component_id"])
+        for source_name, gate_map in (
+            ("gates", row["gates"]),
+            (
+                "standalone_cpu_gates",
+                (row.get("development") or {}).get("standalone_cpu_gates") or {},
+            ),
+        ):
+            for gate_name, commands in gate_map.items():
+                for argv in commands:
+                    if all(f"{name}=" in argv for name in _DEVICE_VARIABLES):
+                        explicit_empty_rows.append(
+                            (component_id, source_name, gate_name, list(argv))
+                        )
+                    elif any(name in argv for name in _DEVICE_VARIABLES):
+                        gpu_unset_rows.append(list(argv))
+    # When: preserve_device_visibility rewrites every row across inherited -1, 2, empty, and unset.
+    empty_results = [
+        process_environment.parse_env_prefix(
+            process_environment.preserve_device_visibility(
+                argv, {} if parent is None else dict.fromkeys(_DEVICE_VARIABLES, parent)
+            )
+        )
+        for parent in ("-1", "2", "", None)
+        for _cid, _src, _gate, argv in explicit_empty_rows
+    ]
+    gpu_results = [
+        (
+            parent,
+            process_environment.parse_env_prefix(
+                process_environment.preserve_device_visibility(
+                    argv, {} if parent is None else dict.fromkeys(_DEVICE_VARIABLES, parent)
+                )
+            ),
+        )
+        for parent in ("-1", "2", "", None)
+        for argv in gpu_unset_rows
+    ]
+    # Then: all explicit-empty rows stay empty and all GPU unset rows retain parent restrictions.
+    julia_reactant_rows = [
+        (source_name, argv[-1])
+        for component_id, source_name, gate_name, argv in explicit_empty_rows
+        if component_id == "julia"
+        and gate_name == "test"
+        and argv[-1] == "src/julia/Kamerton/test/reactant/runtests.jl"
+    ]
+    assert sorted(julia_reactant_rows) == [
+        ("gates", "src/julia/Kamerton/test/reactant/runtests.jl"),
+        ("standalone_cpu_gates", "src/julia/Kamerton/test/reactant/runtests.jl"),
+    ]
+    assert explicit_empty_rows and gpu_unset_rows
+    assert all(
+        parsed.assignments.get(name) == "" for parsed in empty_results for name in _DEVICE_VARIABLES
+    )
+    for parent, parsed in gpu_results:
+        if parent is None:
+            assert all(name in parsed.unset for name in _DEVICE_VARIABLES)
+        else:
+            assert all(parsed.assignments.get(name) == parent for name in _DEVICE_VARIABLES)

@@ -204,7 +204,7 @@ def observe_real_session_start(
         tmp_path,
         engine_id,
         lambda root, engine, gpu_path: observe_run_identity(
-            root, engine, gpu_path, sys_root=sys_root, proc_root=proc_root
+            root, engine, gpu_path, host_roots=(sys_root, proc_root)
         ),
     )
     machine = require_object(session_start["machine"], "machine")

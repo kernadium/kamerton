@@ -5,7 +5,7 @@
 <p>The older way is SIMD. One step tells {{fact:gpu.teach.wave_width_narrow}} workers to each do one multiply-and-add on their own slot. The newer way is a matrix core. One single command multiplies two whole {{fact:gpu.teach.matrix_tile}}-by-{{fact:gpu.teach.matrix_tile}} grids (tiles) of BF16 numbers and adds them into FP32 sums.</p>
 <p>One output tile needs {{fact:gpu.tile.multiply_adds|int}} multiply-and-add steps in all. Doing {{fact:gpu.teach.wave_width_narrow}} at a time takes {{fact:gpu.tile.vector_instructions}} SIMD steps. The matrix core does the entire tile in one single step. Step counts are not real stopwatch time, because chips run each step at different speeds.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">D = A B + C \quad ({{fact:gpu.teach.matrix_tile}} \times {{fact:gpu.teach.matrix_tile}} \text{ tile})</div>
 <p>In plain words: multiply BF16 grid A by BF16 grid B and add into FP32 grid C. One matrix-core step runs across a whole wave of GPU threads.</p>
 </details>

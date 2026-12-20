@@ -34,7 +34,7 @@ def _git(checkout: Path, *arguments: str) -> str:
 
 
 def _base_row(profile_id: str, operation: str, budget_seconds: int) -> JsonObject:
-    version = (ROOT / "VERSION").read_text(encoding="ascii").strip()
+    version = "0.1.0"
     return {
         "format_version": 1,
         "kamerton_version": version,
@@ -68,7 +68,7 @@ def _base_row(profile_id: str, operation: str, budget_seconds: int) -> JsonObjec
 
 
 def test_should_render_actual_time_budget_wording_when_budget_exceeded_rows_are_projected(
-    tmp_path: Path,
+    tmp_path: Path, v010_root: Path
 ) -> None:
     # Given: a pinned results checkout carrying 1-hour training, 30-minute forward, and 2-hour rows.
     checkout = tmp_path / "results"
@@ -90,7 +90,7 @@ def test_should_render_actual_time_budget_wording_when_budget_exceeded_rows_are_
     _git(checkout, "commit", "-q", "-m", "Add time-budget preview rows")
     pin = ResultsPin(checkout, _git(checkout, "rev-parse", "HEAD"))
     # When: projecting the pinned results commit for the docs site and repository front page.
-    projected = read_preview_results(ROOT, pin)
+    projected = read_preview_results(v010_root, pin)
     # Then: every row renders its own actual configured budget with no timing number.
     for page in (projected.markdown(), projected.markdown(repository_front_page=True)):
         assert "not measured: did not finish within the 1-hour time budget" in page
@@ -172,7 +172,9 @@ def test_should_refuse_invalid_route_mode_or_extra_field_when_reading_route_name
         route_records(tmp_path)
 
 
-def _commit_rows_to_preview(tmp_path: Path, name: str, rows: list[JsonObject]) -> str:
+def _commit_rows_to_preview(
+    tmp_path: Path, name: str, rows: list[JsonObject], *, repo_root: Path = ROOT
+) -> str:
     checkout = tmp_path / name
     checkout.mkdir()
     _git(checkout, "init", "-q")
@@ -186,11 +188,11 @@ def _commit_rows_to_preview(tmp_path: Path, name: str, rows: list[JsonObject]) -
     _git(checkout, "add", "results")
     _git(checkout, "commit", "-q", "-m", "Add exported rows")
     pin = ResultsPin(checkout, _git(checkout, "rev-parse", "HEAD"))
-    return read_preview_results(ROOT, pin).markdown()
+    return read_preview_results(repo_root, pin).markdown()
 
 
 def test_should_render_first_attempt_failure_cause_when_preview_row_was_retried(
-    tmp_path: Path,
+    tmp_path: Path, v010_root: Path
 ) -> None:
     # Given: a pinned results checkout with a second-attempt row after a first-attempt crash.
     row = _base_row("diagnostic_network_2_batch1_existing_2a_streams", "forward", 600)
@@ -206,13 +208,13 @@ def test_should_render_first_attempt_failure_cause_when_preview_row_was_retried(
         "cause": "engine exited unexpectedly",
     }
     # When: projecting the pinned results commit into Markdown.
-    page = _commit_rows_to_preview(tmp_path, "retry-results", [row])
+    page = _commit_rows_to_preview(tmp_path, "retry-results", [row], repo_root=v010_root)
     # Then: the row states that the first attempt failed and gives the exact cause.
     assert "first attempt failed (crash: engine exited unexpectedly)" in page
 
 
 def test_should_render_training_skip_and_unavailable_comparison_when_projecting_docs_site(
-    tmp_path: Path,
+    tmp_path: Path, v010_root: Path
 ) -> None:
     # Given: one training row skipped after an answer-checked > 600 s forward pass, and one
     # executed training row whose matching forward comparison was unavailable (answer check failed).
@@ -251,8 +253,12 @@ def test_should_render_training_skip_and_unavailable_comparison_when_projecting_
         "forward_profile_id": "diagnostic_network_2_batch16384_existing_2a_streams",
     }
     # When: projecting each pinned results checkout into docs-site Markdown.
-    skipped_page = _commit_rows_to_preview(tmp_path, "fwd-skip-results", [skipped])
-    unavail_page = _commit_rows_to_preview(tmp_path, "fwd-unavail-results", [unavailable])
+    skipped_page = _commit_rows_to_preview(
+        tmp_path, "fwd-skip-results", [skipped], repo_root=v010_root
+    )
+    unavail_page = _commit_rows_to_preview(
+        tmp_path, "fwd-unavail-results", [unavailable], repo_root=v010_root
+    )
     # Then: skipped row displays "not attempted at this size" + linked forward evidence;
     # unavailable comparison row explains why forward comparison was unavailable, never "too slow".
     assert "not attempted at this size" in skipped_page

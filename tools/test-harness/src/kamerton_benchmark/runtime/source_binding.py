@@ -6,12 +6,16 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from kamerton_smoke.input_ownership import HARDWARE_LIMITS_COMPONENT_ID, input_consumers
-from kamerton_smoke.mojo_source_inputs import mojo_project_inputs
+from kamerton_smoke.input_ownership import (
+    HARDWARE_LIMITS_COMPONENT_ID,
+    input_consumers,
+    mojo_has_standalone_cpu_gates,
+)
+from kamerton_smoke.mojo_source_inputs import MojoConsumedInputScope, mojo_project_inputs
 
 from ..compiler_inputs.cpp import CompilerInputContext, compiler_project_inputs
 from ..compiler_inputs.cpp import retain_compiler_receipt as retain_cpp_compiler_receipt
-from ..compiler_inputs.dotnet_source_inputs import dotnet_project_inputs, dotnet_solution_inputs
+from ..compiler_inputs.dotnet_source_inputs import declared_dotnet_inputs
 from ..compiler_inputs.rust import CompilerInputContext as RustCompilerInputContext
 from ..compiler_inputs.rust import compiler_project_inputs as rust_compiler_project_inputs
 from ..compiler_inputs.rust import retain_compiler_receipt as retain_rust_compiler_receipt
@@ -22,7 +26,6 @@ from ..jsonio import (
     JsonValue,
     canonical_json_bytes,
     load_json,
-    parse_json_bytes,
     require_array,
     require_exact_fields,
     require_integer,
@@ -34,8 +37,8 @@ from ..jsonio import (
 from .benchmark_source_tree import (
     BenchmarkSourceError,
     commit_tree_object,
-    input_tree_file,
     project_consumed_versions,
+    source_json,
     untracked_input_candidates,
     verified_input_tree,
     verify_input_tree_object,
@@ -81,23 +84,7 @@ class _InputComponent:
     path: Path
 
 
-def _source_json(
-    root: Path, path: str, tree: str | None, git_executable: Path | None = None
-) -> JsonObject:
-    return (
-        load_json(root / path, "source-owned build input")
-        if tree is None
-        else parse_json_bytes(
-            input_tree_file(root, tree, path, git_executable=git_executable),
-            "original source-owned build input",
-        )
-    )
-
-
-def source_components(
-    root: Path, *, source_tree: str | None = None, git_executable: Path | None = None
-) -> tuple[_InputComponent, ...]:
-    registry = _source_json(root, _QUALITY_PATH, source_tree, git_executable)
+def _components_from_registry(registry: JsonObject) -> tuple[_InputComponent, ...]:
     return tuple(
         _InputComponent(
             require_string(row["component_id"], "source owner"),
@@ -108,7 +95,16 @@ def source_components(
     )
 
 
-def compiler_runtime_inputs(root: Path, engine_id: str) -> list[JsonValue]:
+def source_components(
+    root: Path, *, source_tree: str | None = None, git_executable: Path | None = None
+) -> tuple[_InputComponent, ...]:
+    registry = source_json(root, _QUALITY_PATH, source_tree, git_executable)
+    return _components_from_registry(registry)
+
+
+def compiler_runtime_inputs(
+    root: Path, engine_id: str, *, standalone_cpu: bool = False
+) -> list[JsonValue]:
     """Derive proof references from the source-owned layout, never from the caller's plan."""
     family = engine_id.split("_", 1)[0]
     if family not in {"cpp", "rust"}:
@@ -120,7 +116,7 @@ def compiler_runtime_inputs(root: Path, engine_id: str) -> list[JsonValue]:
         return []  # Historical explicit-input layouts do not claim compiler proof.
     references: list[JsonValue] = []
     if family == "rust":
-        retain_rust_compiler_receipt(root, engine_id, references)
+        retain_rust_compiler_receipt(root, engine_id, references, standalone_cpu=standalone_cpu)
     else:
         retain_cpp_compiler_receipt(root, engine_id, references)
     return references
@@ -135,74 +131,75 @@ def _declared_owner_family(components: tuple[_InputComponent, ...], engine_id: s
     return "cpp" if engine_id == HARDWARE_LIMITS_COMPONENT_ID else owners[0].path.parts[1]
 
 
+@dataclass(frozen=True, slots=True)
+class _DeclaredSourceOptions:
+    source_tree: str | None = None
+    git_executable: Path | None = None
+    evidence: tuple[Path, JsonObject] | None = None
+    standalone_cpu: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class _DeclaredOwner:
+    engine_id: str
+    family: str
+
+
+@dataclass(frozen=True, slots=True)
+class _DeclaredLayout:
+    layout: JsonObject
+    declaration: JsonObject
+    quality_registry: JsonObject
+
+
 def declared_source_inputs(
     root: Path,
     engine_id: str,
     *,
     source_tree: str | None = None,
     git_executable: Path | None = None,
-    evidence: tuple[Path, JsonObject] | None = None,
+    standalone_cpu: bool = False,
 ) -> tuple[tuple[str, ...], JsonObject]:
     """The builder declares its exact read set; selection is never substituted for it."""
-    components = source_components(root, source_tree=source_tree, git_executable=git_executable)
+    return _resolve_declared_source_inputs(
+        root,
+        engine_id,
+        _DeclaredSourceOptions(
+            source_tree=source_tree,
+            git_executable=git_executable,
+            standalone_cpu=standalone_cpu,
+        ),
+    )
+
+
+def _resolve_declared_source_inputs(
+    root: Path,
+    engine_id: str,
+    options: _DeclaredSourceOptions,
+) -> tuple[tuple[str, ...], JsonObject]:
+    registry = source_json(root, _QUALITY_PATH, options.source_tree, options.git_executable)
+    components = _components_from_registry(registry)
     family = _declared_owner_family(components, engine_id)
     layout_path = "spec/" + family + "-package-layout.json"
-    layout = _source_json(root, layout_path, source_tree, git_executable)
+    layout = source_json(root, layout_path, options.source_tree, options.git_executable)
     if "consumed_inputs" not in layout:
         raise BenchmarkError("BENCH_ENGINE_SOURCE", "family has not declared exact consumed inputs")
     declarations = require_object(
         layout.get("consumed_inputs"), "actual consumed-input declarations"
     )
     declaration = require_object(declarations.get(engine_id), "actual engine consumed inputs")
-    if family == "python":
-        require_exact_fields(
-            declaration, frozenset({"versions_path", "version_keys"}), "consumed inputs"
-        )
-        paths = python_project_inputs(
-            root, engine_id, layout, source_tree=source_tree, git_executable=git_executable
-        )
-    elif family == "rust" and "compiler_inputs" in declaration:
-        require_exact_fields(
-            declaration,
-            frozenset({"compiler_inputs", "build_index", "versions_path", "version_keys"}),
-            "consumed inputs",
-        )
-        paths = rust_compiler_project_inputs(
-            root,
-            engine_id,
-            declaration,
-            RustCompilerInputContext(source_tree, git_executable, evidence),
-        )
-    elif family == "cpp" and "compiler_inputs" in declaration:
-        require_exact_fields(
-            declaration,
-            frozenset({"compiler_inputs", "versions_path", "version_keys"}),
-            "native compiler inputs",
-        )
-        paths = compiler_project_inputs(
-            root,
-            engine_id,
-            declaration,
-            CompilerInputContext(source_tree, git_executable, evidence),
-        )
-    elif family == "dotnet" and (
-        "dotnet_projects" in declaration or "dotnet_solution" in declaration
-    ):
-        paths = _declared_dotnet_inputs(root, engine_id, declaration, source_tree, git_executable)
-    elif family == "mojo":
-        paths = mojo_project_inputs(
-            root, layout, source_tree=source_tree, git_executable=git_executable
-        )
-    else:
-        require_exact_fields(
-            declaration, frozenset({"paths", "versions_path", "version_keys"}), "consumed inputs"
-        )
-        paths = tuple(
-            validate_relative_path(require_string(value, "consumed input"), "consumed input")
-            for value in require_array(declaration["paths"], "consumed-input paths")
-        )
+    paths = _declared_family_paths(
+        root,
+        _DeclaredOwner(engine_id=engine_id, family=family),
+        _DeclaredLayout(layout=layout, declaration=declaration, quality_registry=registry),
+        options,
+    )
     versions = project_consumed_versions(
-        root, paths, declaration, source_tree=source_tree, git_executable=git_executable
+        root,
+        paths,
+        declaration,
+        source_tree=options.source_tree,
+        git_executable=options.git_executable,
     )
     if not {_QUALITY_PATH, layout_path}.issubset(paths):
         raise BenchmarkError("BENCH_ENGINE_SOURCE", "consumed declaration omits its build metadata")
@@ -211,82 +208,82 @@ def declared_source_inputs(
     return paths, versions
 
 
-def _declared_dotnet_inputs(
+def _declared_family_paths(
     root: Path,
-    engine_id: str,
-    declaration: JsonObject,
-    source_tree: str | None,
-    git_executable: Path | None,
+    owner: _DeclaredOwner,
+    metadata: _DeclaredLayout,
+    options: _DeclaredSourceOptions,
 ) -> tuple[str, ...]:
-    """Authenticate the declared build root(s) and exact registered build before discovery."""
-    if "dotnet_solution" in declaration:
+    if owner.family == "python":
         require_exact_fields(
-            declaration,
-            frozenset({"dotnet_solution", "versions_path", "version_keys"}),
+            metadata.declaration, frozenset({"versions_path", "version_keys"}), "consumed inputs"
+        )
+        return python_project_inputs(
+            root,
+            owner.engine_id,
+            metadata.layout,
+            source_tree=options.source_tree,
+            git_executable=options.git_executable,
+        )
+    if owner.family == "rust" and "compiler_inputs" in metadata.declaration:
+        require_exact_fields(
+            metadata.declaration,
+            frozenset({"compiler_inputs", "build_index", "versions_path", "version_keys"}),
             "consumed inputs",
         )
-        solution = require_string(declaration["dotnet_solution"], "build solution root")
-        _verify_dotnet_build(root, engine_id, (solution,), source_tree, git_executable)
-        return dotnet_solution_inputs(
-            root, solution, source_tree=source_tree, git_executable=git_executable
+        return rust_compiler_project_inputs(
+            root,
+            owner.engine_id,
+            metadata.declaration,
+            RustCompilerInputContext(
+                options.source_tree,
+                options.git_executable,
+                options.evidence,
+                standalone_cpu=options.standalone_cpu,
+            ),
+        )
+    if owner.family == "cpp" and "compiler_inputs" in metadata.declaration:
+        require_exact_fields(
+            metadata.declaration,
+            frozenset({"compiler_inputs", "versions_path", "version_keys"}),
+            "native compiler inputs",
+        )
+        return compiler_project_inputs(
+            root,
+            owner.engine_id,
+            metadata.declaration,
+            CompilerInputContext(options.source_tree, options.git_executable, options.evidence),
+        )
+    if owner.family == "dotnet" and (
+        "dotnet_projects" in metadata.declaration or "dotnet_solution" in metadata.declaration
+    ):
+        return declared_dotnet_inputs(
+            root,
+            owner.engine_id,
+            metadata.declaration,
+            options.source_tree,
+            options.git_executable,
+        )
+    if owner.family == "mojo":
+        return mojo_project_inputs(
+            root,
+            metadata.layout,
+            scope=MojoConsumedInputScope(
+                standalone_cpu=options.standalone_cpu,
+                require_standalone_static=mojo_has_standalone_cpu_gates(metadata.quality_registry),
+            ),
+            source_tree=options.source_tree,
+            git_executable=options.git_executable,
         )
     require_exact_fields(
-        declaration,
-        frozenset({"dotnet_projects", "versions_path", "version_keys"}),
+        metadata.declaration,
+        frozenset({"paths", "versions_path", "version_keys"}),
         "consumed inputs",
     )
-    projects = tuple(
-        require_string(value, "project")
-        for value in require_array(declaration["dotnet_projects"], "build project roots")
+    return tuple(
+        validate_relative_path(require_string(value, "consumed input"), "consumed input")
+        for value in require_array(metadata.declaration["paths"], "consumed-input paths")
     )
-    _verify_dotnet_build(root, engine_id, projects, source_tree, git_executable)
-    return dotnet_project_inputs(
-        root, projects, source_tree=source_tree, git_executable=git_executable
-    )
-
-
-def _verify_dotnet_build(
-    root: Path,
-    engine_id: str,
-    projects: tuple[str, ...],
-    tree: str | None,
-    git_executable: Path | None = None,
-) -> None:
-    registry = _source_json(root, _QUALITY_PATH, tree, git_executable)
-    row = next(
-        require_object(value, "source owner")
-        for value in require_array(registry["components"], "owners")
-        if require_object(value, "source owner")["component_id"] == engine_id
-    )
-    commands = require_array(require_object(row["gates"], "registered gates").get("build"), "build")
-    profile = [
-        "--configuration",
-        "Release",
-        "--nologo",
-        "-p:ContinuousIntegrationBuild=true",
-        "-p:Deterministic=true",
-        "-p:RunAnalyzers=true",
-        "-p:TreatWarningsAsErrors=true",
-        "-p:UseSharedCompilation=false",
-        "-nodeReuse:false",
-        "--no-restore",
-    ]
-    actual: list[str] = []
-    for value in commands:
-        command = require_array(value, "registered project build")
-        if (
-            len(command) != len(profile) + 3
-            or command[:2] != ["dotnet", "build"]
-            or command[3:] != profile
-        ):
-            raise BenchmarkError(
-                "BENCH_ENGINE_SOURCE", "registered build profile has unresolved input effects"
-            )
-        actual.append(require_string(command[2], "registered build project"))
-    if tuple(sorted(set(actual))) != projects or len(actual) != len(projects):
-        raise BenchmarkError(
-            "BENCH_ENGINE_SOURCE", "registered build no longer matches its exact input provider"
-        )
 
 
 def consumed_versions(document: JsonObject) -> JsonObject:
@@ -341,10 +338,13 @@ def capture_source_binding(
     *,
     git_executable: Path | None = None,
     public_commit: str | None = None,
+    standalone_cpu: bool = False,
 ) -> JsonObject:
     """Only a separately supplied release commit may appear in a public source projection."""
     try:
-        paths, versions = declared_source_inputs(root, engine_id, git_executable=git_executable)
+        paths, versions = declared_source_inputs(
+            root, engine_id, git_executable=git_executable, standalone_cpu=standalone_cpu
+        )
         components = source_components(root)
         if any(
             engine_id in input_consumers(path, components)
@@ -356,7 +356,11 @@ def capture_source_binding(
             root, engine_id, tree.commit, (paths, versions), git_executable=git_executable
         )
         committed = declared_source_inputs(
-            root, engine_id, source_tree=tree.tree, git_executable=git_executable
+            root,
+            engine_id,
+            source_tree=tree.tree,
+            git_executable=git_executable,
+            standalone_cpu=standalone_cpu,
         )
         if committed != (paths, versions):
             raise BenchmarkSourceError("consumed declaration differs from its recorded Git tree")
@@ -471,11 +475,14 @@ def verify_source_binding(
         raise BenchmarkError("BENCH_ENGINE_SOURCE", "source object format and tree differ")
     try:
         # The source tree, not a current checkout or supplied metadata directory, owns this graph.
-        paths, versions = declared_source_inputs(
+        paths, versions = _resolve_declared_source_inputs(
             source_root,
             engine_id,
-            source_tree=tree,
-            evidence=(_declaration_root, binding),
+            _DeclaredSourceOptions(
+                source_tree=tree,
+                evidence=(_declaration_root, binding),
+                standalone_cpu=binding.get("standalone_cpu_build") is True,
+            ),
         )
         require_consumed_versions(binding, versions)
         if binding.get("source_input_paths") != list(paths):

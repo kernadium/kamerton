@@ -26,6 +26,7 @@ from kamerton_benchmark.publication.public_rows.validation import (
     NOT_ATTEMPTED_AT_THIS_SIZE_REASON,
     PREVIEW_POINTS,
     REASON_DESCRIPTIONS,
+    V010_PUBLIC_COMMIT,
     validate_public_result,
 )
 from kamerton_benchmark.publication.public_rows.work import registered_point_work
@@ -74,6 +75,12 @@ from .models import (
 )
 from .reproduction import ReleasedCode, Reproduction, reproduction
 from .run_durations import RunDurationDiscovery, discover_run_durations
+from .v011_policy import (
+    measured_on_version_notice,
+    reused_v010_row_note,
+    run_times_measured_on_version_notice,
+    validate_v011_release_sources,
+)
 
 _RESULT = re.compile(rb"100644 blob ([0-9a-f]{40})\t(([0-9a-f]{64})\.json)")
 
@@ -89,6 +96,7 @@ class _ProjectionSource:
     released_code: ReleasedCode | None
     hardware: ResultsHardwareContext
     earlier_released_code: ReleasedCode | None = None
+    strict_v011_v010_only: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,7 +106,11 @@ class _RowRateContext:
 
 
 def _validate_blob_document(
-    content: bytes, root: Path, hardware: ResultsHardwareContext
+    content: bytes,
+    root: Path,
+    hardware: ResultsHardwareContext,
+    *,
+    require_pinned_v010: bool = False,
 ) -> JsonObject:
     try:
         document = parse_json_bytes(content, "public benchmark result")
@@ -108,7 +120,12 @@ def _validate_blob_document(
         raise ValueError("public benchmark result is not canonical JSON")
     try:
         binding = binding_for_document(document, root, hardware)
-        validate_public_result(document, root=root, hardware_binding=binding)
+        validate_public_result(
+            document,
+            root=root,
+            hardware_binding=binding,
+            require_pinned_v010=require_pinned_v010,
+        )
     except BenchmarkError as error:
         if error.code == "BENCH_SCHEMA_FIELDS":
             raise ValueError(
@@ -201,7 +218,9 @@ def _row(
     content = object_bytes(source.runner, "blob", blob)
     if hashlib.sha256(content).hexdigest() != expected:
         raise ValueError("cannot read exact content-addressed result bytes from Git")
-    document = _validate_blob_document(content, source.root, source.hardware)
+    document = _validate_blob_document(
+        content, source.root, source.hardware, require_pinned_v010=source.strict_v011_v010_only
+    )
     profile = str(document["profile_id"])
     if profile not in PREVIEW_POINTS:
         raise ValueError("public result is not for one of the three fixed preview points")
@@ -233,6 +252,7 @@ def _row(
         route=pending.reproduction.route,
         released_code=source.released_code,
         earlier_released_code=source.earlier_released_code,
+        strict_v011_v010_only=source.strict_v011_v010_only,
     )
     row = ResultRow(
         identity,
@@ -253,6 +273,13 @@ def _row(
         "not measured",
         labels,
         median_ns=Decimal(str(values["median"])) if status == "preview" else None,
+        reused_v010_note=reused_v010_row_note(
+            engine_id=identity.engine_id,
+            backend_id=identity.backend_id,
+            target=identity.target,
+            status=status,
+            strict_v011_v010_only=source.strict_v011_v010_only,
+        ),
     )
     return identity, row, rate_ctx
 
@@ -409,6 +436,23 @@ def results_input_paths(root: Path) -> tuple[Path, ...]:
     )
 
 
+def _expected_source_commits(
+    pin: ResultsPin, formatted: tuple[ResultRow, ...], *, strict_v011: bool
+) -> tuple[str, ...]:
+    if strict_v011:
+        return (V010_PUBLIC_COMMIT,)
+    return tuple(
+        dict.fromkeys(
+            commit
+            for commit in (
+                pin.public_source_revision,
+                *(row.reproduction.source_revision for row in formatted),
+            )
+            if commit is not None
+        )
+    )
+
+
 def _read_preview_results(
     root: Path, pin: ResultsPin | None, *, requirement: ResultsRequirement = "partial"
 ) -> PreviewResults:
@@ -427,23 +471,31 @@ def _read_preview_results(
     )
     if not entries:
         return PreviewResults(revision=pin.revision)
+    checkout_version = (root / "VERSION").read_text(encoding="ascii").strip()
+    strict_v011 = validate_v011_release_sources(
+        checkout_version,
+        pin.earlier_public_source_revision,
+        earlier_released_code,
+    )
     rows = _pending_rows(root)
     rate_contexts: dict[ResultIdentity, _RowRateContext] = {}
-    source = _ProjectionSource(root, runner, released_code, hardware, earlier_released_code)
+    source = _ProjectionSource(
+        root, runner, released_code, hardware, earlier_released_code, strict_v011
+    )
     for entry in entries:
         identity, row, rate_ctx = _row(source, entry, rows)
         rows[identity] = row
         rate_contexts[identity] = rate_ctx
     formatted = _format_machine_reference_rows(rows, rate_contexts)
-    expected_commits = tuple(
-        dict.fromkeys(
-            commit
-            for commit in (
-                pin.public_source_revision,
-                *(row.reproduction.source_revision for row in formatted),
-            )
-            if commit is not None
-        )
+    expected_commits = _expected_source_commits(pin, formatted, strict_v011=strict_v011)
+    measured_revisions = tuple(
+        row.reproduction.source_revision for row in formatted if row.status != "missing"
+    )
+    notice = measured_on_version_notice(
+        earlier_released_code, measured_revisions, strict_v011_v010_only=strict_v011
+    )
+    run_times_notice = run_times_measured_on_version_notice(
+        earlier_released_code, measured_revisions, strict_v011_v010_only=strict_v011
     )
     expected_route_ids = tuple(dict.fromkeys(row.reproduction.route for row in formatted))
     executed_route_ids = tuple(
@@ -478,4 +530,6 @@ def _read_preview_results(
         formatted,
         run_durations=run_durations,
         slow_engine_limitations=slow_notes,
+        measured_on_version_notice=notice,
+        run_times_measured_on_version_notice=run_times_notice,
     )

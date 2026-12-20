@@ -87,10 +87,10 @@ compiles its own code; no start reuses compiled code from another start (governe
    completed at least one interval; an even-count median is the mean of the two middle values).
    Every point with at least one completed interval shows its time (unless it fails a check that no
    label covers), and with two or more intervals shows its range (fastest and slowest interval
-   estimate; no standard deviation is published). A
-   complete 9-interval point is steady when `observed_range_over_median <= 0.10` (unrounded;
-   exactly 10% passes); otherwise it keeps its time and is labeled `"not steady"`. A partial point
-   gets no steadiness verdict.
+   estimate; no standard deviation is published). The range is the spread within that one run. A
+   rerun on another day can fall outside it. A complete 9-interval point is steady when
+   `observed_range_over_median <= 0.10` (unrounded; exactly 10% passes); otherwise it keeps its
+   time and is labeled `"not steady"`. A partial point gets no steadiness verdict.
 
 **Repeatability (training):** Authenticated state digests are compared only among starts with equal
 total completed steps, warm-up included; a complete point compares all three starts. For a partial
@@ -105,7 +105,7 @@ carries no label.
 ## Clock boundary, limits, labels, and second attempts
 
 The neutral harness starts the measured clock immediately before transferring each measured
-`RUN(N)` and stops only after receiving its completed-work acknowledgement, including actual device
+`RUN(N)` and stops only after receiving its completed-work acknowledgment, including actual device
 completion (never on enqueue or future). Ordinary bookkeeping, supervision, and one control
 exchange stay inside the interval; this is not pure kernel time. Process launch, authentication,
 model loading, and compilation through `READY` (`load_to_ready` and `preparation_to_ready`),
@@ -145,7 +145,7 @@ measured interval and are separately disclosed.
     under normal limits and records why the forward comparison is unavailable, never `"too slow"`.
 - **Post-clock-work watch (`FINISH` duration, training only):** On training sessions
   (`ordinary_train_session_completed_work_v1`), the harness records external `FINISH` duration (from
-  transferring `FINISH` to receiving its acknowledgement) on every calibration and scored start.
+  transferring `FINISH` to receiving its acknowledgment) on every calibration and scored start.
   When `N > 1`, the harness also runs one separate short reference session finishing after `RUN(1)`.
   The finish-growth value
   (`(min(scored FINISH) - reference FINISH) / median(scored measured RUN)`) is reported with every

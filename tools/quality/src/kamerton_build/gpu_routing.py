@@ -19,11 +19,14 @@ if TYPE_CHECKING:
 
 
 def require_route(rows: tuple[dict[str, Any], ...], route: str | None) -> None:
-    """Every selected row offers the route: its own scope, or a declared split of a mixed row."""
+    """Every selected row offers the route: its own scope, or a declared split/CPU alternative."""
     for row in rows:
         development = row["development"]
         offered = development["route"]
-        split = offered == "mixed" and "command_routes" in development and route in {"cpu", "gpu"}
+        split = offered == "mixed" and (
+            (bool(development.get("command_routes")) and route in {"cpu", "gpu"})
+            or (route == "cpu" and bool(development.get("standalone_cpu_gates")))
+        )
         if route and route != offered and not split:
             raise BuildError(
                 f"{row['component_id']} registered gates have {offered} scope, not {route}; "
@@ -39,6 +42,28 @@ def _routed(
     route: str | None,
 ) -> dict[str, tuple[tuple[tuple[str, ...], str | None], ...]]:
     """Per gate, each command a route runs with the route its row declares for it (None: none)."""
+    standalone = (
+        development.get("standalone_cpu_gates")
+        if route == "cpu" and development is not None
+        else None
+    )
+    if standalone is not None:
+        declared = development.get("command_routes") if development is not None else None
+        routed_standalone: dict[str, tuple[tuple[tuple[str, ...], str | None], ...]] = {}
+        for gate, commands in gates.items():
+            if gate in standalone:
+                routed_standalone[gate] = tuple(
+                    (tuple(command), "cpu") for command in standalone[gate]
+                )
+            elif declared is not None and gate in declared:
+                kept = tuple(
+                    (command, command_route)
+                    for command, command_route in zip(commands, declared[gate], strict=True)
+                    if command_route in {"cpu", "both", "both_gpu_free"}
+                )
+                if kept:
+                    routed_standalone[gate] = kept
+        return routed_standalone
     if route not in {"cpu", "gpu"} or development is None or "command_routes" not in development:
         declared = development.get("command_routes") if development is not None else None
         return {

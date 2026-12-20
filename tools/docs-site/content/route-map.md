@@ -42,7 +42,7 @@ Generated directly from `spec/engines.json`, `spec/*-package-layout.json`,
 - [Route and evidence explorer](lab-inventory.html) lets you filter declared routes interactively.
 - [Choose an engine](engines.html) groups engines by lineage with code locations and benchmark
   profiles.
-- [How the engine code is organised](engine-structure.html) shows the shared `ARCH-001` concern
+- [How the engine code is organized](engine-structure.html) shows the shared `ARCH-001` concern
   areas and core operators.
 - [What is verified, and known limits](limitations.html) states per-scenario verification status and
   device restrictions.

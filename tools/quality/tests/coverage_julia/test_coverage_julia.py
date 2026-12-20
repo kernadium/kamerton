@@ -83,6 +83,8 @@ def test_should_launch_the_bound_host_when_a_registered_julia_command_executes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Given: an activated host/environment, not a PATH-searchable caller substitution
+    root = Path(__file__).resolve().parents[4]
+    _write(tmp_path, "spec/quality-gates.json", (root / "spec/quality-gates.json").read_bytes())
     state = coverage_execution._RunState(
         tmp_path,
         coverage_execution.default_coverage_paths(tmp_path),
@@ -99,6 +101,12 @@ def test_should_launch_the_bound_host_when_a_registered_julia_command_executes(
         return 0
 
     monkeypatch.setattr(coverage_julia_input, "run_forwarded", complete)
+    (tmp_path / "cpu").mkdir()
+    monkeypatch.setattr(
+        shared_tools,
+        "julia_depot_path",
+        lambda root, *, reactant_route="cpu": str(root / reactant_route),
+    )
     command = {
         "id": coverage_julia_input.JULIA_NATIVE_COMMAND_IDS[1],
         "argv": ["julia", "--startup-file=no", "fixture.jl"],
@@ -106,13 +114,17 @@ def test_should_launch_the_bound_host_when_a_registered_julia_command_executes(
     }
     # When: the existing outer launch dispatch selects the Julia-owned command
     argv, exit_code = coverage_execution._launch_command(state, command)
-    # Then: receipt argv stays logical while the process uses the exact resolved host
+    # Then: precompile and receipt argv both use the exact resolved host; receipt stays logical
     assert argv == tuple(command["argv"])
     assert exit_code == 0
     assert state.julia_host is not None
+    precompile_and_command = 2
+    assert len(observed) == precompile_and_command
     assert observed[0][0][0] == state.julia_host.as_posix()
-    assert observed[0][1]["env"] == state.julia_environment
-    assert observed[0][1]["cwd"] == state.root
+    assert observed[0][0][-2:] == ("src/julia/Kamerton/quality.jl", "build-cpu")
+    assert observed[1][0][0] == state.julia_host.as_posix()
+    assert observed[1][1]["env"] == state.julia_environment
+    assert observed[1][1]["cwd"] == state.root
 
 
 @pytest.mark.parametrize(

@@ -37,6 +37,21 @@ _EXPECTED_CPU_GROUPS = [
     "test-calibrated-comparisons-cpu",
 ]
 
+_EXPECTED_CPU_ONLY_GROUPS = [
+    "test-mojo-build-metadata-host",
+    "test",
+    "test-strict",
+    "test-session-transport",
+    "test-max-link-transport-cpu-only",
+    "test-max-link-file-hash-cpu-only",
+    "test-native-process",
+    "test-formatter-shim-aot",
+    "test-configuration-codec-aot",
+    "test-max-compiled-image-host",
+    "test-max-compiled-candidate-host",
+    "test-calibrated-comparisons-cpu",
+]
+
 
 def _run_with_stub(
     target: str, fail_target: str | None = None, extra_args: tuple[str, ...] = ()
@@ -123,6 +138,27 @@ class WhenMojoGateOrchestrationRunsUnderParallelMake(unittest.TestCase):
         self.assertNotEqual(returncode, 0)
         self.assertEqual(sorted(trace), sorted(_EXPECTED_CPU_GROUPS))
         self.assertEqual(len(trace), len(_EXPECTED_CPU_GROUPS))
+
+    def test_should_dispatch_cpu_only_groups_without_rocm_targets_when_standalone_cpu_runs(
+        self,
+    ) -> None:
+        # Given: Stubbed sub-make targets under test-mojo-cpu-only-gates.
+        # When: CPU-only gates execute in parallel, serially, and with one failing group.
+        par_rc, par_trace = _run_with_stub("test-mojo-cpu-only-gates")
+        ser_rc, ser_trace = _run_with_stub(
+            "test-mojo-cpu-only-gates", extra_args=("MOJO_CPU_GATE_JOBS=1",)
+        )
+        fail_rc, fail_trace = _run_with_stub("test-mojo-cpu-only-gates", fail_target="test")
+        # Then: exact CPU-only target list runs without HSA/ROCm host targets, aggregating failures.
+        self.assertEqual(par_rc, 0)
+        self.assertEqual(sorted(par_trace), sorted(_EXPECTED_CPU_ONLY_GROUPS))
+        self.assertEqual(len(par_trace), len(_EXPECTED_CPU_ONLY_GROUPS))
+        self.assertEqual(ser_rc, 0)
+        self.assertEqual(ser_trace, _EXPECTED_CPU_ONLY_GROUPS)
+        self.assertNotIn("test-max-query-transport-host", ser_trace)
+        self.assertNotIn("test-max-link-file-hash-host", ser_trace)
+        self.assertNotEqual(fail_rc, 0)
+        self.assertEqual(sorted(fail_trace), sorted(_EXPECTED_CPU_ONLY_GROUPS))
 
     def test_should_override_parent_test_jobs_when_cpu_gates_dispatch_submakes(self) -> None:
         # Given: A real submake probe invoked via test-mojo-cpu-gates under a conflicting

@@ -13,7 +13,7 @@ from kamerton_smoke.input_ownership import (
     materialize_answer_inputs,
 )
 
-from ..jsonio import JsonObject
+from ..jsonio import JsonObject, load_json, parse_json_bytes
 from .benchmark_source_versions import project_versions_from_payload
 from .git_runner import (
     HEX_OBJECT_ID_PATTERN as _HEX_OBJECT_ID,
@@ -330,6 +330,20 @@ def input_tree_file(
     return _open_runner(root, git_executable).execute("cat-file", "blob", f"{tree}:{path}")
 
 
+def source_json(
+    root: Path, path: str, tree: str | None, git_executable: Path | None = None
+) -> JsonObject:
+    """Read a source-owned JSON input from the live tree or an authenticated Git tree object."""
+    return (
+        load_json(root / path, "source-owned build input")
+        if tree is None
+        else parse_json_bytes(
+            input_tree_file(root, tree, path, git_executable=git_executable),
+            "original source-owned build input",
+        )
+    )
+
+
 def project_consumed_versions(
     root: Path,
     consumed_paths: Sequence[str],
@@ -369,6 +383,7 @@ __all__ = [
     "input_tree_file",
     "input_tree_paths",
     "project_consumed_versions",
+    "source_json",
     "tracked_input_paths",
     "tree_entries",
     "untracked_input_candidates",

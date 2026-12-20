@@ -28,6 +28,17 @@ _LIBOMP_AFFINITY_DISABLED_ROUTES = frozenset(
 )
 
 
+_DEVICE_VISIBILITY_VARIABLES = (
+    "HIP_VISIBLE_DEVICES",
+    "ROCR_VISIBLE_DEVICES",
+    "CUDA_VISIBLE_DEVICES",
+)
+
+
+def _hide_cpu_devices(child: dict[str, str]) -> None:
+    child.update(dict.fromkeys(_DEVICE_VISIBILITY_VARIABLES, ""))
+
+
 def uses_runtime(engine: str) -> bool:
     return has_registered_runtime(engine) or has_interpreted_admission(engine)
 
@@ -129,6 +140,10 @@ def runtime_environment(root: Path, execution: JsonObject, base: dict[str, str])
                 "BENCH_RUNTIME_UNAVAILABLE", "Julia needs its authenticated existing shared depot"
             ) from error
         child["JULIA_LOAD_PATH"] = "@:@stdlib"
+        if registered.runs_on_host_cpu and any(
+            name in child for name in _DEVICE_VISIBILITY_VARIABLES
+        ):
+            _hide_cpu_devices(child)
         return child
     package = engine.removeprefix("python_")
     child["PYTHONPATH"] = ":".join(
@@ -145,5 +160,5 @@ def runtime_environment(root: Path, execution: JsonObject, base: dict[str, str])
     if (engine, execution.get("target_id")) in _LIBOMP_AFFINITY_DISABLED_ROUTES:
         child["KMP_AFFINITY"] = "disabled"
     if execution["device_id"] == "cpu":
-        child.update(HIP_VISIBLE_DEVICES="", ROCR_VISIBLE_DEVICES="", CUDA_VISIBLE_DEVICES="")
+        _hide_cpu_devices(child)
     return child

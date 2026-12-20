@@ -25,7 +25,7 @@
   "act": {
    "label": "inputs and hidden values",
    "short": "values",
-   "meaning": "numbers flowing forward through the network: the input, the hidden values, the normalised values, the predictions",
+   "meaning": "numbers flowing forward through the network: the input, the hidden values, the normalized values, the predictions",
    "css_var": "--xp-act",
    "viz": "--viz-1",
    "classes": {
@@ -326,11 +326,11 @@
     "optim.sgd",
     "optim.muon"
    ],
-   "expert": "s, the learned RMSNorm scale, initialised to ones."
+   "expert": "s, the learned RMSNorm scale, initialized to ones."
   },
   "normalized": {
    "symbol": "n",
-   "name": "normalised values",
+   "name": "normalized values",
    "meaning": "The hidden values after evening out their size: the same direction, a typical size of about 1.",
    "token": "act",
    "videos": [
@@ -342,7 +342,7 @@
   "up_projection": {
    "symbol": null,
    "name": "up projection",
-   "meaning": "Two neurons that each multiply and add the normalised values with their own up weights.",
+   "meaning": "Two neurons that each multiply and add the normalized values with their own up weights.",
    "token": "w",
    "videos": [
     "inference",
@@ -512,7 +512,7 @@
    "aliases": [
     "n<sub>f</sub>"
    ],
-   "name": "final normalised values",
+   "name": "final normalized values",
    "meaning": "The new hidden values after one last evening out of their size.",
    "token": "act",
    "videos": [

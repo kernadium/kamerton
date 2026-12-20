@@ -43,6 +43,11 @@ PYTORCH_COMPARISON_NOTE = (
     "comparison with PyTorch in eager mode, without its compiler, with this benchmark's BF16 "
     "and thread settings."
 )
+JAX_GPU_TRAINING_CACHE_NOTE = (
+    "The scored starts of the JAX GPU training point share one compiled-code cache with its "
+    "calibration start, so their warm-up can reuse the program that the calibration start "
+    "compiled; the timed steps are not affected."
+)
 OUTPUT_CHECK_NOTE = (
     "Output check: compares the retained final forward outputs of checked timed sessions "
     "(not warm-up runs and not training) with the answer of the project's canonical reference "
@@ -292,6 +297,7 @@ def collect_output_check_escalations(
 
 __all__ = [
     "FRAMING_SENTENCE",
+    "JAX_GPU_TRAINING_CACHE_NOTE",
     "OUTPUT_CHECK_NOTE",
     "PYTORCH_COMPARISON_NOTE",
     "RANKING_RULE_NOTE",

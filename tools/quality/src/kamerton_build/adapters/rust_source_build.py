@@ -28,37 +28,18 @@ from .rust_source_inputs import (
     compiler_input_paths,
     compiler_read_paths,
 )
-
-_SOURCE_PHASE = "KAMERTON_RUST_SOURCE_PHASE"
-_FILTERED_ARG_COUNT = 5
-_VALUE_OPTIONS = frozenset(
-    {
-        "--manifest-path",
-        "-p",
-        "--package",
-        "--features",
-        "--target",
-        "--target-dir",
-        "--profile",
-        "--config",
-        "--jobs",
-        "-j",
-        "--exclude",
-        "--test",
-        "--bin",
-        "--example",
-        "--bench",
-    }
+from .rust_source_recipes import (
+    STANDALONE_CPU_FLAG,
+    CargoRecipe,
+    bound_build_argv,
+    compiler_command,
+    load_recipe,
+    metadata_command,
+    metadata_manifest,
 )
 
-
-@dataclass(frozen=True)
-class _Recipe:
-    command: list[str]
-    declaration: dict[str, Any]
-    anchor: tuple[str, ...]
-    crate: dict[str, Any]
-    gate: str
+_SOURCE_PHASE = "KAMERTON_RUST_SOURCE_PHASE"
+_BASE_ARG_COUNT = 3
 
 
 @dataclass(frozen=True)
@@ -85,110 +66,14 @@ class CompilerBinding:
     siblings: tuple[CompilerBinding, ...] = ()
 
 
-def _registered_gate_commands(row: dict[str, Any], gate: str) -> list[list[str]]:
-    commands = list(row["gates"][gate])
-    pre_push = row.get("pre_push_gates")
-    if isinstance(pre_push, dict):
-        commands.extend(pre_push.get(gate, ()))
-    return commands
-
-
-def bound_build_argv(
-    root: Path, engine: str, command: list[str], *, gate: str = "build"
-) -> list[str]:
-    """Wrap exact engine recipes; doc/vendor-only tests do not produce engine records."""
-    if not engine.startswith("rust_") or "cargo" not in command or gate not in {"build", "test"}:
-        return command
-    if "--doc" in command or ("--lib" in command and "--all-targets" not in command):
-        return command
-    registry = json.loads((root / "spec/quality-gates.json").read_bytes())
-    rows = [row for row in registry["components"] if row["component_id"] == engine]
-    commands = _registered_gate_commands(rows[0], gate) if len(rows) == 1 else []
-    if len(rows) != 1 or command not in commands:
-        raise SourceInputError("Rust source binding requires an exact registered Cargo recipe")
-    layout = json.loads((root / "spec/rust-package-layout.json").read_bytes())
-    crate = next(row for row in layout["crates"] if row["owner"] == "engine:" + engine)
-    packages = [command[index + 1] for index, word in enumerate(command) if word == "-p"]
-    if crate["crate_name"] not in packages:
-        return command
-    index = commands.index(command)
-    return [
-        "/usr/bin/env",
-        "PYTHONPATH=canonical-reference/src:canonical-reference:tools/quality/src:tools/test-harness/src",
-        "PYTHONDONTWRITEBYTECODE=1",
-        sys.executable,
-        "-m",
-        "kamerton_build.adapters.rust_source_build",
-        engine,
-        gate,
-        str(index),
-    ]
-
-
-def _cargo_option(command: list[str], key: str) -> str:
-    if command.count(key) != 1 or command.index(key) + 1 == len(command):
-        raise SourceInputError("registered Cargo option is absent or ambiguous")
-    return command[command.index(key) + 1]
-
-
-def metadata_command(command: list[str], manifest: str) -> list[str]:
-    """Retain the selected Cargo compiler flags, platform and feature resolution."""
-    cargo = command.index("cargo")
-    prefix = command[: cargo + 2]
-    if "--target-dir" in command:
-        directory = _cargo_option(command, "--target-dir")
-        environment = [word for word in command[:cargo] if not word.startswith("CARGO_TARGET_DIR=")]
-        if not environment:
-            environment = ["env"]
-        prefix = [*environment, "CARGO_TARGET_DIR=" + directory, *command[cargo : cargo + 2]]
-    result = [
-        *prefix,
-        "metadata",
-        "--manifest-path",
-        manifest,
-        "--format-version",
-        "1",
-        "--locked",
-        "--offline",
-        "--filter-platform",
-        _cargo_option(command, "--target"),
-    ]
-    result.extend(
-        option for option in ("--no-default-features", "--all-features") if option in command
-    )
-    if "--features" in command:
-        result.extend(("--features", _cargo_option(command, "--features")))
-    return result
-
-
-def _compiler_command(command: list[str], gate: str) -> list[str]:
-    """Remove only test runtime filtering/harness arguments, never compilation selections."""
-    start = command.index("cargo") + 3
-    result = list(command[:start])
-    expect_value = False
-    for word in command[start:]:
-        if word == "--":
-            break
-        if expect_value:
-            result.append(word)
-            expect_value = False
-        elif word in _VALUE_OPTIONS:
-            result.append(word)
-            expect_value = True
-        elif word.startswith("-"):
-            result.append(word)
-        elif gate != "test":
-            raise SourceInputError("unsupported positional Cargo compilation argument")
-        elif re.fullmatch(r"[A-Za-z0-9_:]+", word) is None:
-            raise SourceInputError("unsupported test runtime filter")
-    if expect_value:
-        raise SourceInputError("Cargo compilation option has no value")
-    return result
-
-
-def _execute(root: Path, command: list[str], path: Path, engine: str) -> tuple[int, bytes]:
+def _execute(
+    root: Path, command: list[str], path: Path, engine: str, *, standalone_cpu: bool = False
+) -> tuple[int, bytes]:
     native = rust_native_inputs.registered_native_inputs(
-        root, os.environ, selected_engines=frozenset({engine})
+        root,
+        os.environ,
+        selected_engines=frozenset({engine}),
+        standalone_cpu_engines=frozenset({engine}) if standalone_cpu else frozenset(),
     )
     with path.open("xb") as output:
         code = command_runner.run_command(
@@ -197,8 +82,10 @@ def _execute(root: Path, command: list[str], path: Path, engine: str) -> tuple[i
     return int(code), path.read_bytes()
 
 
-def _captured(root: Path, command: list[str], path: Path, engine: str) -> bytes:
-    code, payload = _execute(root, command, path, engine)
+def _captured(
+    root: Path, command: list[str], path: Path, engine: str, *, standalone_cpu: bool = False
+) -> bytes:
+    code, payload = _execute(root, command, path, engine, standalone_cpu=standalone_cpu)
     if code:
         raise SourceInputError(f"configured Cargo command failed ({code}); retained {path}")
     return payload
@@ -215,50 +102,13 @@ def _build_output(messages: list[dict[str, Any]], package: str) -> Path:
     return matches[0]
 
 
-def _recipe(root: Path, engine: str, gate: str, index: int) -> _Recipe:
-    registry = json.loads((root / "spec/quality-gates.json").read_bytes())
-    row = next(row for row in registry["components"] if row["component_id"] == engine)
-    commands = _registered_gate_commands(row, gate) if gate in {"build", "test"} else []
-    if gate not in {"build", "test"} or index < 0 or index >= len(commands):
-        raise SourceInputError("unsupported registered Cargo recipe selection")
-    command = commands[index]
-    if "--locked" not in command or "--offline" not in command or gate not in command:
-        raise SourceInputError("registered Cargo recipe changed its closed offline shape")
-    layout = json.loads((root / "spec/rust-package-layout.json").read_bytes())
-    declaration = layout["consumed_inputs"][engine]
-    if gate == "build":
-        configured = layout["configured_inputs"][engine][index]
-        if configured["argv"] != command:
-            raise SourceInputError("configured Cargo declaration differs from registered argv")
-    crate = next(crate for crate in layout["crates"] if crate["owner"] == "engine:" + engine)
-    # These actual recipe reads establish the producing commit, not the compiler closure.
-    anchor = tuple(
-        sorted(
-            {
-                crate["manifest_path"],
-                "spec/quality-gates.json",
-                "spec/rust-package-layout.json",
-                declaration["versions_path"],
-            },
-            key=lambda value: value.encode("utf-8"),
-        )
-    )
-    return _Recipe(command, declaration, anchor, crate, gate)
-
-
-def _metadata_manifest(command: list[str], crate_manifest: str) -> str:
-    if "--features" in command and "/" in _cargo_option(command, "--features"):
-        return _cargo_option(command, "--manifest-path")
-    return crate_manifest
-
-
 def _shared_sibling_bindings(
     root: Path,
     engine: str,
-    recipe: _Recipe,
+    recipe: CargoRecipe,
     discovery: CompilerDiscovery,
 ) -> tuple[CompilerBinding, ...]:
-    if recipe.gate != "build":
+    if recipe.gate != "build" or recipe.standalone_cpu:
         return ()
     registry = json.loads((root / "spec/quality-gates.json").read_bytes())
     layout = json.loads((root / "spec/rust-package-layout.json").read_bytes())
@@ -304,23 +154,28 @@ def _shared_sibling_bindings(
     return tuple(siblings)
 
 
-def _discover(root: Path, engine: str, recipe: _Recipe, attempt: Path) -> CompilerBinding:
+def _discover(root: Path, engine: str, recipe: CargoRecipe, attempt: Path) -> CompilerBinding:
     # This initial tree is an anchor only. Test inputs are not claimed before compiler discovery.
     anchor = verified_input_tree(root, recipe.anchor)
     metadata = json.loads(
         _captured(
             root,
             metadata_command(
-                recipe.command, _metadata_manifest(recipe.command, recipe.crate["manifest_path"])
+                recipe.command, metadata_manifest(recipe.command, recipe.crate["manifest_path"])
             ),
             attempt / "metadata.json",
             engine,
+            standalone_cpu=recipe.standalone_cpu,
         )
     )
-    check = _compiler_command(recipe.command, recipe.gate)
+    check = compiler_command(recipe.command, recipe.gate)
     check[check.index(recipe.gate)] = "check"
     check.append("--message-format=json")
-    messages = cargo_messages(_captured(root, check, attempt / "check.jsonl", engine))
+    messages = cargo_messages(
+        _captured(
+            root, check, attempt / "check.jsonl", engine, standalone_cpu=recipe.standalone_cpu
+        )
+    )
     discovery = CompilerDiscovery(metadata, messages, attempt, anchor.commit)
     primary = bind_discovered_inputs(root, engine, recipe.declaration, recipe.crate, discovery)
     siblings = _shared_sibling_bindings(root, engine, recipe, discovery)
@@ -430,7 +285,7 @@ def _compile_prefix(payload: bytes) -> bytes:
 
 
 def _retain_build_inputs(
-    binding: CompilerBinding, recipe: _Recipe, index: int, messages: list[dict[str, Any]]
+    binding: CompilerBinding, recipe: CargoRecipe, index: int, messages: list[dict[str, Any]]
 ) -> None:
     receipt = {
         "schema": RECEIPT_SCHEMA,
@@ -457,11 +312,65 @@ def _retain_build_inputs(
         raise SourceInputError("retained compiler evidence differs from embedded source inputs")
     payload = json.dumps(receipt, separators=(",", ":"), sort_keys=True).encode("utf-8")
     (binding.attempt / "compiler-inputs.json").write_bytes(payload)
-    # Each registered shipping target retains its own identity; WASM is never relabelled native.
-    target = binding.attempt.parent / f"build-{index}-compiler-inputs.json"
+    # Each registered shipping target retains its own identity; standalone CPU stays separate.
+    receipt_prefix = "standalone-cpu-build" if recipe.standalone_cpu else "build"
+    target = binding.attempt.parent / f"{receipt_prefix}-{index}-compiler-inputs.json"
     if target.is_symlink():
         raise SourceInputError("Rust compiler receipt destination is a symlink")
     target.write_bytes(payload)
+
+
+@dataclass(frozen=True)
+class _BuildOptions:
+    gate: str = "build"
+    test_filter: str | None = None
+    standalone_cpu: bool = False
+
+
+def _run_build(
+    root: Path,
+    engine: str,
+    index: int,
+    recipe: CargoRecipe,
+    options: _BuildOptions,
+) -> int:
+    directory = root / "build/rust-source" / engine
+    directory.mkdir(parents=True, exist_ok=True)
+    prefix = (
+        f"standalone-cpu-{options.gate}-{index}-"
+        if options.standalone_cpu
+        else f"{options.gate}-{index}-"
+    )
+    attempt = Path(tempfile.mkdtemp(prefix=prefix, dir=directory))
+    binding = _discover(root, engine, recipe, attempt)
+    final = compiler_command(recipe.command, options.gate)
+    if options.gate == "test":
+        final.append("--no-run")
+    final.append("--message-format=json")
+    compile_payload = _captured(
+        root, final, attempt / "compile.jsonl", engine, standalone_cpu=options.standalone_cpu
+    )
+    messages = cargo_messages(compile_payload)
+    verify_final_inputs(binding, messages)
+    (attempt / "source-binding.json").write_bytes(binding.encoded)
+    print(f"Rust configured source tree {binding.source.tree}; retained {attempt}", file=sys.stderr)
+    if options.gate == "build":
+        _retain_build_inputs(binding, recipe, index, messages)
+        return 0
+    command = list(recipe.command)
+    if options.test_filter is not None:
+        if re.fullmatch(r"[A-Za-z0-9_:]+", options.test_filter) is None or "--" in command:
+            raise SourceInputError("unsupported focused test selection")
+        command.append(options.test_filter)
+    marker = command.index("--") if "--" in command else len(command)
+    command.insert(marker, "--message-format=json")
+    code, payload = _execute(
+        root, command, attempt / "tests.log", engine, standalone_cpu=options.standalone_cpu
+    )
+    prefix_bytes = _compile_prefix(payload)
+    verify_final_inputs(binding, cargo_messages(prefix_bytes))
+    _report_test_output(payload[len(prefix_bytes) :])
+    return code
 
 
 def build(
@@ -473,34 +382,35 @@ def build(
     test_filter: str | None = None,
 ) -> int:
     """Check configured inputs, compile once, then run the requested existing test route."""
-    recipe = _recipe(root, engine, gate, index)
-    directory = root / "build/rust-source" / engine
-    directory.mkdir(parents=True, exist_ok=True)
-    attempt = Path(tempfile.mkdtemp(prefix=f"{gate}-{index}-", dir=directory))
-    binding = _discover(root, engine, recipe, attempt)
-    final = _compiler_command(recipe.command, gate)
-    if gate == "test":
-        final.append("--no-run")
-    final.append("--message-format=json")
-    messages = cargo_messages(_captured(root, final, attempt / "compile.jsonl", engine))
-    verify_final_inputs(binding, messages)
-    (attempt / "source-binding.json").write_bytes(binding.encoded)
-    print(f"Rust configured source tree {binding.source.tree}; retained {attempt}", file=sys.stderr)
-    if gate == "build":
-        _retain_build_inputs(binding, recipe, index, messages)
-        return 0
-    command = list(recipe.command)
-    if test_filter is not None:
-        if re.fullmatch(r"[A-Za-z0-9_:]+", test_filter) is None or "--" in command:
-            raise SourceInputError("unsupported focused test selection")
-        command.append(test_filter)
-    marker = command.index("--") if "--" in command else len(command)
-    command.insert(marker, "--message-format=json")
-    code, payload = _execute(root, command, attempt / "tests.log", engine)
-    prefix = _compile_prefix(payload)
-    verify_final_inputs(binding, cargo_messages(prefix))
-    _report_test_output(payload[len(prefix) :])
-    return code
+    recipe = load_recipe(root, engine, gate, index)
+    return _run_build(root, engine, index, recipe, _BuildOptions(gate, test_filter))
+
+
+def build_standalone_cpu(
+    root: Path,
+    engine: str,
+    index: int,
+    *,
+    gate: str = "build",
+    test_filter: str | None = None,
+) -> int:
+    """Check authenticated standalone CPU inputs, compile once, and retain a separate receipt."""
+    recipe = load_recipe(root, engine, gate, index, standalone_cpu=True)
+    return _run_build(
+        root, engine, index, recipe, _BuildOptions(gate, test_filter, standalone_cpu=True)
+    )
+
+
+def _parse_cli_arguments(argv: list[str]) -> tuple[str, str, int, str | None, bool]:
+    if len(argv) < _BASE_ARG_COUNT:
+        raise SourceInputError("missing engine, gate, or index argument")
+    engine, gate, index = argv[0], argv[1], int(argv[2])
+    rest = argv[_BASE_ARG_COUNT:]
+    standalone_cpu = STANDALONE_CPU_FLAG in rest
+    extras = [item for item in rest if item != STANDALONE_CPU_FLAG]
+    if len(extras) > 1 or any(item.startswith("-") for item in extras):
+        raise SourceInputError("unsupported rust_source_build CLI options")
+    return engine, gate, index, (extras[0] if extras else None), standalone_cpu
 
 
 def _report_test_output(output: bytes) -> None:
@@ -514,14 +424,30 @@ def _report_test_output(output: bytes) -> None:
     sys.stdout.buffer.flush()
 
 
+__all__ = [
+    "CompilerBinding",
+    "CompilerDiscovery",
+    "bind_discovered_inputs",
+    "bound_build_argv",
+    "build",
+    "build_standalone_cpu",
+    "metadata_command",
+    "verify_final_inputs",
+]
+
+
 if __name__ == "__main__":
     try:
-        result = build(
+        cli_engine, cli_gate, cli_index, cli_filter, cli_standalone = _parse_cli_arguments(
+            sys.argv[1:]
+        )
+        runner = build_standalone_cpu if cli_standalone else build
+        result = runner(
             Path.cwd().resolve(strict=True),
-            sys.argv[1],
-            int(sys.argv[3]),
-            gate=sys.argv[2],
-            test_filter=sys.argv[4] if len(sys.argv) == _FILTERED_ARG_COUNT else None,
+            cli_engine,
+            cli_index,
+            gate=cli_gate,
+            test_filter=cli_filter,
         )
     except (SourceInputError, OSError, ValueError, KeyError, IndexError, StopIteration) as error:
         print(f"Rust configured source refused: {error}", file=sys.stderr)

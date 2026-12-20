@@ -40,6 +40,7 @@ from ..runtime.pytorch_fp32_guard import (
 from ..runtime.registered_runtime_gpu import RuntimeObservation, verify_registered_gpu_observation
 from ..runtime.route_inputs import closed_environment, cpp_build_intent
 from ..runtime.source_binding import bound_source_environment, source_projection
+from ..runtime.standalone_cpu_build import standalone_cpu_flag
 from ..storage.capability_payloads import verify_capability_payloads
 from ..streams import verify_stream_record
 from ..supervision.worker import WorkerClient
@@ -108,6 +109,7 @@ def verify_measurement_binding(raw: JsonObject, cell: BenchmarkCell) -> None:
         names += ("build_outputs", "producer_identity_sha256")
     if (
         any(binding[name] != declaration[name] for name in names)
+        or standalone_cpu_flag(binding) != standalone_cpu_flag(declaration)
         or binding["environment"]
         != bound_source_environment(
             closed_environment(require_object(declaration["environment"], "declared environment")),

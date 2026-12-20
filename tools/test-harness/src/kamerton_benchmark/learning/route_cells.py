@@ -17,6 +17,7 @@ from ..forward_session.route_outputs import (
     rust_outputs,
 )
 from ..forward_session.runtime_observation import (
+    ObservationOptions,
     authenticate_runtime_observation,
     observe_session_runtime,
 )
@@ -37,6 +38,7 @@ from ..measurement.measurement_routes import runtime_input_closure
 from ..models import BenchmarkPlan, load_plan
 from ..runtime.route_inputs import make_cpp_build_intent, validate_route_references
 from ..runtime.runtime_identity import source_identity
+from ..runtime.standalone_cpu_build import require_rocm_preflight_without_standalone
 from ..storage.artifacts import file_record
 from ..storage.store import FileStore
 from .datasets import DEFAULT_DATASET
@@ -136,9 +138,20 @@ def _runtime_binding(
             if options.runtime_observation is not None:
                 raise
     if observation is None and options.observe_runtime:
+        route_row = runtime_route(root, settings.execution)
+        require_rocm_preflight_without_standalone(
+            root,
+            settings.engine_id,
+            settings.execution,
+            route=route_row,
+            environment=base_environment,
+        )
         gpu_argument = None if gpu_device_path is None else Path(gpu_device_path)
         observed = observe_session_runtime(
-            root, route.template_path, options.lock_path, gpu_device_path=gpu_argument
+            root,
+            route.template_path,
+            options.lock_path,
+            options=ObservationOptions(gpu_device_path=gpu_argument),
         )
         reference = require_object(observed["runtime_observation"], "runtime observation")
         observation = authenticate_runtime_observation(
@@ -238,8 +251,7 @@ def _compiled_route_binding(
         with closing(FileStore(staging)) as staging_store:
             argv, outputs, runtime = rust_outputs(
                 root,
-                staging_store,
-                staging.relative_to(root),
+                (staging_store, staging.relative_to(root)),
                 route.engine_id,
                 cast(JsonObject, child_environment),
             )

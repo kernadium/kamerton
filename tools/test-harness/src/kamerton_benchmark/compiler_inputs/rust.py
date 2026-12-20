@@ -34,6 +34,7 @@ class CompilerInputContext:
     source_tree: str | None = None
     git_executable: Path | None = None
     evidence: tuple[Path, JsonObject] | None = None
+    standalone_cpu: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,10 +45,19 @@ class NativeProducer:
     argv: JsonValue
 
 
-def _receipt_path(declaration: JsonObject) -> str:
-    return validate_relative_path(
+def _receipt_path(declaration: JsonObject, *, standalone_cpu: bool = False) -> str:
+    declared = validate_relative_path(
         require_string(declaration.get("compiler_inputs"), "Rust compiler receipt"),
         "Rust compiler receipt",
+    )
+    if not standalone_cpu:
+        return declared
+    path = Path(declared)
+    if not path.name.startswith("build-"):
+        raise SourceInputError("standalone CPU Rust receipt cannot be derived from declaration")
+    return validate_relative_path(
+        (path.parent / f"standalone-cpu-{path.name}").as_posix(),
+        "standalone CPU Rust compiler receipt",
     )
 
 
@@ -98,7 +108,12 @@ def _registered_command(
     ]
     if len(rows) != 1:
         raise SourceInputError("Rust compiler receipt owner is absent or ambiguous")
-    commands = require_array(require_object(rows[0]["gates"], "gates")["build"], "build")
+    if context.standalone_cpu:
+        development = require_object(rows[0].get("development"), "development")
+        standalone = require_object(development.get("standalone_cpu_gates"), "standalone CPU gates")
+        commands = require_array(standalone.get("build"), "standalone CPU build")
+    else:
+        commands = require_array(require_object(rows[0]["gates"], "gates")["build"], "build")
     if not 0 <= index < len(commands):
         raise SourceInputError("Rust compiler receipt build index is outside registered recipes")
     return commands[index]
@@ -108,7 +123,7 @@ def compiler_project_inputs(
     root: Path, engine: str, declaration: JsonObject, context: CompilerInputContext
 ) -> tuple[str, ...]:
     """Require prior actual native build data; retained replay never launches Cargo."""
-    path = _receipt_path(declaration)
+    path = _receipt_path(declaration, standalone_cpu=context.standalone_cpu)
     index = declaration["build_index"]
     if type(index) is not int:
         raise SourceInputError("Rust native build index is not an integer")
@@ -158,7 +173,9 @@ def verified_native_producer(
         ) from error
 
 
-def retain_compiler_receipt(root: Path, engine: str, runtime: list[JsonValue]) -> None:
+def retain_compiler_receipt(
+    root: Path, engine: str, runtime: list[JsonValue], *, standalone_cpu: bool = False
+) -> None:
     """Carry the native read-set proof through ordinary authenticated runtime payloads."""
     if not engine.startswith("rust_"):
         return
@@ -169,7 +186,7 @@ def retain_compiler_receipt(root: Path, engine: str, runtime: list[JsonValue]) -
     )
     if "compiler_inputs" not in declaration:
         return  # Historical explicit declarations are replayed using their original source tree.
-    path = _receipt_path(declaration)
+    path = _receipt_path(declaration, standalone_cpu=standalone_cpu)
     if any(require_object(value, "runtime input")["path"] == path for value in runtime):
         raise BenchmarkError("BENCH_ENGINE_SOURCE", "Rust compiler receipt is duplicated")
     payload = _payload(root, path)

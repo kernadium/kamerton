@@ -77,7 +77,7 @@ export function storyFocus(guide, video) {
 // ---------- bridges ----------
 // Each chapter ends with a quiet bridge card (storyboard "bridge"): Guided "The same ideas, written as maths"
 // leads to the chapter's Expert steps, Expert "The same ideas, in plain words" to its Guided steps.
-const BRIDGE_FALLBACK = { guided: 'The same ideas, written as maths', expert: 'The same ideas, in plain words' };
+const BRIDGE_FALLBACK = { guided: 'The same ideas, written as math', expert: 'The same ideas, in plain words' };
 /** A chapter's bridge for one track: { text, to: [step ids of the other track], track: the other track }, or null. */
 export function bridgeOf(guide, videos, chapter, track) {
   for (const v of [].concat(videos)) {

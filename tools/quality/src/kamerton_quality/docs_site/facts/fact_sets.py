@@ -131,10 +131,10 @@ def _vocab_symbol_table(normative: dict[str, object]) -> str:
     )
     return (
         '<section class="glossary-symbols">'
-        '<h2 id="maths-symbols">Kamerton names and usual maths symbols</h2>'
+        '<h2 id="maths-symbols">Kamerton names and usual math symbols</h2>'
         "<p>Kamerton spells every concept out in full words across all languages "
         "(<code>VOCAB-001</code>). This table maps our names to the short "
-        "maths symbols and loop letters used in papers and textbooks.</p>"
+        "math symbols and loop letters used in papers and textbooks.</p>"
         '<div class="table-wrap"><table>'
         '<thead><tr><th scope="col">Kamerton name</th>'
         '<th scope="col">Usual symbol</th>'

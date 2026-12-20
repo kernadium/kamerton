@@ -18,7 +18,7 @@
 <li><strong>Muon</strong> treats a whole block weight table as one unit. First it scales the push table by its overall size (its Frobenius norm). Then it runs {{fact:story.muon.iterations|count_word}} quick polish rounds (with fixed constants about {{fact:story.muon.coefficients.0|sig5}}, {{fact:story.muon.coefficients.1|sig5}}, and {{fact:story.muon.coefficients.2|sig5}}) so no single loud direction drowns out quieter ones. Single-list weights like scales and biases keep AdamW.</li>
 </ul>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">X \leftarrow aX + (b\,XX^\top + c\,(XX^\top)^2)X</div>
 <p>In plain words: each polish round multiplies the push table by its flipped copy (rows swapped with columns). Then it blends three parts with those fixed numbers to balance every direction.</p>
 </details>

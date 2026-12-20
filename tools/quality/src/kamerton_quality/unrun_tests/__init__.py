@@ -88,8 +88,20 @@ def _gate_commands(root: Path, gate_name: str) -> list[list[str]]:
     return commands
 
 
+def _standalone_gate_commands(root: Path, gate_name: str) -> list[list[str]]:
+    document = load_json_object(root / "spec/quality-gates.json")
+    commands: list[list[str]] = []
+    for component in cast(list[dict[str, Any]], document["components"]):
+        development = component.get("development")
+        if isinstance(development, Mapping):
+            standalone = development.get("standalone_cpu_gates")
+            if isinstance(standalone, Mapping):
+                commands.extend(list(command) for command in standalone.get(gate_name, []))
+    return commands
+
+
 def _test_commands(root: Path) -> list[list[str]]:
-    return _gate_commands(root, "test")
+    return _gate_commands(root, "test") + _standalone_gate_commands(root, "test")
 
 
 def _read(root: Path, name: str) -> str:

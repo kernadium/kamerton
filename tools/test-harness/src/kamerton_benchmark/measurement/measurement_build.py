@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import os
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -78,15 +79,22 @@ def native_builds_match(candidate: JsonObject, current: JsonObject) -> bool:
     return original is not None and observed is not None and original == observed
 
 
+@dataclass(frozen=True, slots=True)
+class BuildRunOptions:
+    timeout_seconds: int
+    standalone_cpu: bool = False
+
+
 def registered_build(
     root: Path,
     engine_id: str,
     environment: dict[str, str],
     log_root: Path,
     *,
-    timeout_seconds: int,
+    options: BuildRunOptions,
 ) -> list[JsonValue]:
-    commands = registered_build_commands(root, engine_id)
+    timeout_seconds, standalone_cpu = options.timeout_seconds, options.standalone_cpu
+    commands = registered_build_commands(root, engine_id, standalone_cpu=standalone_cpu)
     build_environment = dict(environment)
     if engine_id == "julia" and "KAMERTON_JULIA_ROCM_DEPOT_PATH" not in build_environment:
         shared = importlib.import_module("kamerton_build.shared_tools")
@@ -94,9 +102,10 @@ def registered_build(
             build_environment["JULIA_DEPOT_PATH"] = shared.julia_depot_path(
                 root, reactant_route="cpu"
             )
-            build_environment["KAMERTON_JULIA_ROCM_DEPOT_PATH"] = shared.julia_depot_path(
-                root, reactant_route="rocm"
-            )
+            if not standalone_cpu:
+                build_environment["KAMERTON_JULIA_ROCM_DEPOT_PATH"] = shared.julia_depot_path(
+                    root, reactant_route="rocm"
+                )
         except (RuntimeError, OSError) as error:
             raise BenchmarkError(
                 "BENCH_ENGINE_BUILD", "failed to resolve Reactant build depots"
@@ -182,6 +191,12 @@ def _build_command_environment_matches(command_environment: JsonValue, binding: 
     if depots is None:
         return False
     rocm_setting, expected_cpu, expected_rocm = depots
+    if binding.get("standalone_cpu_build") is True:
+        if recorded.get("JULIA_DEPOT_PATH") != expected_cpu or rocm_setting in recorded:
+            return False
+        return {key: value for key, value in recorded.items() if key != "JULIA_DEPOT_PATH"} == {
+            key: value for key, value in bound.items() if key != "JULIA_DEPOT_PATH"
+        }
     if (
         recorded.get("JULIA_DEPOT_PATH") != expected_cpu
         or recorded.get(rocm_setting) != expected_rocm
@@ -217,7 +232,9 @@ def verify_build_responses(bundle: Path, binding: JsonObject, timeout_seconds: i
             verify_stream_record(directory, response[name], "build " + name)
 
 
-def registered_build_commands(root: Path, engine_id: str) -> list[JsonValue]:
+def registered_build_commands(
+    root: Path, engine_id: str, *, standalone_cpu: bool = False
+) -> list[JsonValue]:
     registry = load_json(root / "spec/quality-gates.json", "actual quality registry")
     rows = [
         require_object(value, "component")
@@ -226,10 +243,21 @@ def registered_build_commands(root: Path, engine_id: str) -> list[JsonValue]:
     selected = [row for row in rows if row.get("component_id") == engine_id]
     if len(selected) != 1:
         raise BenchmarkError("BENCH_ENGINE_BUILD", "registered engine build component is absent")
-    gates = require_object(selected[0].get("gates"), "gates")
-    if "build" not in gates:
-        raise BenchmarkError("BENCH_ENGINE_BUILD", "this component has no registered build route")
-    commands = require_array(gates["build"], "build commands")
+    if standalone_cpu:
+        development = require_object(selected[0].get("development"), "development")
+        standalone = require_object(development.get("standalone_cpu_gates"), "standalone CPU gates")
+        if "build" not in standalone:
+            raise BenchmarkError(
+                "BENCH_ENGINE_BUILD", "this component has no standalone CPU build route"
+            )
+        commands = require_array(standalone["build"], "standalone CPU build commands")
+    else:
+        gates = require_object(selected[0].get("gates"), "gates")
+        if "build" not in gates:
+            raise BenchmarkError(
+                "BENCH_ENGINE_BUILD", "this component has no registered build route"
+            )
+        commands = require_array(gates["build"], "build commands")
     if not commands:
         raise BenchmarkError("BENCH_ENGINE_BUILD", "registered build route is empty")
     for value in commands:
@@ -239,7 +267,11 @@ def registered_build_commands(root: Path, engine_id: str) -> list[JsonValue]:
 
 
 def build_configuration(
-    commands: list[JsonValue], *, measured: bool, producer: NativeProducer | None = None
+    commands: list[JsonValue],
+    *,
+    measured: bool,
+    producer: NativeProducer | None = None,
+    standalone_cpu: bool = False,
 ) -> JsonObject:
     """Attest only explicit optimized, non-instrumented ordinary build commands.
 
@@ -256,7 +288,9 @@ def build_configuration(
     ]
     cmake_configurations: dict[str, bool] = {}
     optimization_states = [
-        _command_optimization(require_array(command, "argv"), cmake_configurations)
+        _command_optimization(
+            require_array(command, "argv"), cmake_configurations, standalone_cpu=standalone_cpu
+        )
         for command in attested
     ]
     optimized = bool(optimization_states) and all(optimization_states)
@@ -305,7 +339,9 @@ def _producer_command(commands: list[JsonValue], producer: NativeProducer) -> Js
     return commands[producer.build_index]
 
 
-def _command_optimization(command: list[JsonValue], configured: dict[str, bool]) -> bool:
+def _command_optimization(
+    command: list[JsonValue], configured: dict[str, bool], *, standalone_cpu: bool = False
+) -> bool:
     """Every contributing command needs its own profile, or its exact CMake configure join."""
     julia = _julia_optimization_state(command)
     if julia is not None:
@@ -313,7 +349,15 @@ def _command_optimization(command: list[JsonValue], configured: dict[str, bool])
     arguments = [require_string(value, "build argument") for value in command]
     if arguments and Path(arguments[0]).name == "cmake":
         return _cmake_optimization(arguments, configured)
-    return any(value in {"Release", "--release"} for value in arguments)
+    release_markers = (
+        {"Release", "--release", "Release-cpu"}
+        if standalone_cpu
+        else {
+            "Release",
+            "--release",
+        }
+    )
+    return any(value in release_markers for value in arguments)
 
 
 def _option_value(arguments: list[str], option: str) -> str | None:

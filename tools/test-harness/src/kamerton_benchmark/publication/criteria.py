@@ -140,6 +140,12 @@ CRITERIA: tuple[tuple[int, str, str, bool], ...] = (
     ),
 )
 
+# PUB-09 when the run used --standalone-cpu-build: an explicit non-publishable build mode.
+STANDALONE_CPU_BUILD_NONPUBLISHABLE = "BENCH_STANDALONE_CPU_BUILD"
+STANDALONE_CPU_BUILD_NONPUBLISHABLE_DETAIL = (
+    "Run used --standalone-cpu-build; standalone CPU results are never publishable."
+)
+
 # PUB-13 when repeats were compared and differ: an observed failure, not missing evidence.
 REPEATABILITY_MISMATCHED = "BENCH_REPEATABILITY_MISMATCHED"
 REPEATABILITY_MISMATCHED_DETAIL = (

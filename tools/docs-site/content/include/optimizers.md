@@ -46,5 +46,5 @@ conformance, a real learning check, a benchmark result, or release authority.
 
 The [interactive player](lab-trace.html) shows captured optimizer state, variant curves,
 the actual Muon working stores, and an explicitly requested two-weight landscape/dip toy.
-These are labelled fictional teaching examples, not a tuned comparison.
+These are labeled fictional teaching examples, not a tuned comparison.
 :::

@@ -271,13 +271,13 @@ def _populate_representative_results(checkout: Path) -> list[bytes]:
 
 
 def test_should_render_output_check_row_words_and_table_note_when_results_are_projected(
-    checkout: Path,
+    checkout: Path, v010_root: Path
 ) -> None:
     # Given: pinned forward (passed with/without derived TOL-001, failed, unchecked) and training.
     _populate_representative_results(checkout)
     pin = _pin(checkout)
     # When: rendering docs-site Markdown, HTML, and repository front-page Markdown.
-    projected = read_preview_results(ROOT, pin)
+    projected = read_preview_results(v010_root, pin)
     docs_md = projected.markdown()
     readme_md = projected.markdown(repository_front_page=True)
     html, _ = render_markdown(docs_md)
@@ -323,7 +323,7 @@ def test_should_render_output_check_row_words_and_table_note_when_results_are_pr
 
 
 def test_should_never_render_forbidden_publication_phrases_when_exports_and_pages_render(
-    checkout: Path,
+    checkout: Path, v010_root: Path
 ) -> None:
     # Given: representative passed, failed, unchecked, training, did_not_run, and ran_unusable rows.
     payloads = _populate_representative_results(checkout)
@@ -354,7 +354,7 @@ def test_should_never_render_forbidden_publication_phrases_when_exports_and_page
     _put(checkout, payloads[-1])
     pin = _pin(checkout)
     # When: projecting rows to docs-site Markdown, rendered HTML, README, and results JSON.
-    projected = read_preview_results(ROOT, pin)
+    projected = read_preview_results(v010_root, pin)
     docs_md = projected.markdown()
     html, _ = render_markdown(docs_md)
     artifacts = [
@@ -383,7 +383,7 @@ def test_should_never_render_forbidden_publication_phrases_when_exports_and_page
     ],
 )
 def test_should_refuse_malformed_output_check_when_docs_reader_loads_results(
-    checkout: Path, mutation: str, expected_error: str
+    checkout: Path, v010_root: Path, mutation: str, expected_error: str
 ) -> None:
     # Given: a pinned commit whose public result row has a missing or malformed output_check.
     document = _document()
@@ -416,11 +416,11 @@ def test_should_refuse_malformed_output_check_when_docs_reader_loads_results(
     # When: the docs-site results reader imports the pinned commit.
     # Then: import fails closed with the exact expected validation error.
     with pytest.raises(ValueError, match=expected_error):
-        read_preview_results(ROOT, pin)
+        read_preview_results(v010_root, pin)
 
 
 def test_should_render_not_assessable_scaling_and_warmup_notes_when_projected(
-    checkout: Path,
+    checkout: Path, v010_root: Path
 ) -> None:
     # Given: pinned single-forward (4.16% spread) and slow-training (1.69% spread) preview rows.
     fwd = _document()
@@ -462,7 +462,7 @@ def test_should_render_not_assessable_scaling_and_warmup_notes_when_projected(
     _put(checkout, canonical_json_bytes(fwd))
     _put(checkout, canonical_json_bytes(trn))
     # When: both rows render to docs-site and repository front-page Markdown.
-    projected = read_preview_results(ROOT, _pin(checkout))
+    projected = read_preview_results(v010_root, _pin(checkout))
     # Then: exact doubling and warm-up notes appear beside each row's interval count and spread.
     expected_scaling = (
         "doubling check not assessed: one forward exceeds the 10-second target; "

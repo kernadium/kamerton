@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Kamerton.Educational.Tests.Runner;
 using Kamerton.RunnerSupport.Session;
 using Kamerton.TestSupport.Runner;
 using Xunit;
@@ -26,8 +27,7 @@ public sealed partial class OrdinarySessionProcessChannelTests
             return;
         }
         ProcessStartInfo start = ChildStart();
-        using Process process = Process.Start(start)
-            ?? throw new InvalidOperationException("Process-channel fixture did not start.");
+        using Process process = RunnerProcessParityTests.StartProcessUnderDeploymentGate(start);
         Task<string> error = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         try
         {

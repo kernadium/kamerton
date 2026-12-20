@@ -61,6 +61,19 @@ _ROCM_CLANG_DIRTY = f"{_ROCM_CLANG_EXACT}-dirty"
         pytest.param(">=157,<160", "157.0rc1", False, id="bounded-lower-preview-refused"),
         pytest.param(">=157,<160", "160.0rc1", False, id="bounded-upper-preview-refused"),
         pytest.param(">=157,<160", "160.0", False, id="bounded-upper-exclusive"),
+        pytest.param(">=13.3,<=16.2.1", "13.3", True, id="inclusive-lower-exact"),
+        pytest.param(">=13.3,<=16.2.1", "13.3.0", True, id="inclusive-lower-patch-zero"),
+        pytest.param(">=13.3,<=16.2.1", "16.2.1", True, id="inclusive-upper-exact"),
+        pytest.param(">=13.3,<=16.2.1", "16.2.1rc1", True, id="inclusive-upper-preview"),
+        pytest.param(">=13.3,<=16.2.1", "13.2", False, id="inclusive-below-lower"),
+        pytest.param(">=13.3,<=16.2.1", "13.2.9", False, id="inclusive-below-lower-patch"),
+        pytest.param(">=13.3,<=16.2.1", "13.3.0rc1", False, id="inclusive-lower-preview-refused"),
+        pytest.param(">=13.3,<=16.2.1", "16.2.1.1", False, id="inclusive-above-upper-micro"),
+        pytest.param(">=13.3,<=16.2.1", "16.2.1.post1", False, id="inclusive-above-upper-post"),
+        pytest.param(">=13.3,<=16.2.1", "16.2.2rc1", False, id="inclusive-above-upper-next-rc"),
+        pytest.param(">=13.3,<=16.2.1", "16.2.2", False, id="inclusive-above-upper-patch"),
+        pytest.param(">=13.3,<=16.2.1", "16.3", False, id="inclusive-above-upper-minor"),
+        pytest.param(">=13.3,<=16.2.1", "13.3.0-6ubuntu2", False, id="inclusive-opaque-refused"),
         pytest.param("==24.0.0git", "24.0.0git", True, id="opaque-git-exact"),
         pytest.param("==24.0.0git", "24.0.0git9", False, id="opaque-git-suffix-refused"),
         pytest.param("==Mojo 1.2.0 (2016d0cd)", "Mojo 1.2.0 (2016d0cd)", True, id="opaque-mojo"),
@@ -92,14 +105,21 @@ def test_should_match_pep440_and_opaque_versions_when_predicate_is_evaluated(
         pytest.param("", "non-empty", id="empty"),
         pytest.param("1.99.1", "Unsupported version predicate clause", id="bare-version"),
         pytest.param("~=3.14", "Unsupported version predicate clause", id="compatible-op"),
-        pytest.param("<=160", "Unsupported version predicate clause", id="lte-op"),
+        pytest.param(">157", "Unsupported version predicate clause", id="gt-op"),
+        pytest.param("!=157", "Unsupported version predicate clause", id="ne-op"),
+        pytest.param("<=16.2.*", "concrete PEP 440 version", id="lte-series-refused"),
         pytest.param(">=24.0.0git", "opaque/unparseable", id="opaque-git-min"),
         pytest.param(">=nightly-2026-08-27", "opaque/unparseable", id="opaque-nightly-min"),
         pytest.param("<Mojo 1.2.0 (2016d0cd)", "opaque/unparseable", id="opaque-mojo-max"),
+        pytest.param("<=Mojo 1.2.0 (2016d0cd)", "opaque/unparseable", id="opaque-mojo-lte"),
         pytest.param("==3.*", r"major\.minor\.\*", id="single-segment-series"),
         pytest.param("==nightly.*", r"major\.minor\.\*", id="opaque-series"),
         pytest.param(">=160,<157", "strictly less", id="inverted-bounds"),
+        pytest.param(">=16.3,<=13.3", "strictly less", id="inverted-inclusive-bounds"),
+        pytest.param(">=16.2.1,<=16.2.1", "strictly less", id="equal-inclusive-bounds"),
         pytest.param(">=157,>=158", "Duplicate range operator", id="duplicate-min"),
+        pytest.param(">=13.3,<16.3,<=16.2.1", "Duplicate range operator", id="both-upper-ops"),
+        pytest.param("<=16.2.1,<=16.3", "Duplicate range operator", id="duplicate-lte"),
         pytest.param(">=157,", "Malformed version predicate", id="trailing-comma"),
     ),
 )
@@ -260,6 +280,28 @@ def test_should_treat_embedded_star_opaque_string_as_literal_when_parsed() -> No
         pytest.param(">=1.11", "1.13.2", True, "1.13.2", id="ninja"),
         pytest.param(">=2.25", "git version 2.56.0", True, "2.56.0", id="git"),
         pytest.param(">=4.3", "GNU Make 4.4.1\nBuilt for x86_64", True, "4.4.1", id="gnu-make"),
+        pytest.param(
+            ">=4.3",
+            "wrapper notice: no version here\n"
+            "Copyright (C) 1988-2023 Free Software Foundation, Inc.",
+            False,
+            "wrapper notice: no version here",
+            id="gnu-copyright-line2-not-parsed-as-tagged-version",
+        ),
+        pytest.param(
+            ">=4.3",
+            "Copyright (C) 1988-2023 Free Software Foundation, Inc.\nGNU Make 3.8",
+            False,
+            "3.8",
+            id="gnu-copyright-line1-does-not-mask-make-version-line2",
+        ),
+        pytest.param(
+            ">=4.3",
+            "Copyright (C) 1988-2023 Free Software Foundation, Inc.",
+            False,
+            "Copyright (C) 1988-2023 Free Software Foundation, Inc.",
+            id="gnu-copyright-only-banner-refused",
+        ),
         pytest.param("==3.14.*", "Python 3.14.10", True, "3.14.10", id="cpython"),
         pytest.param(
             "==1.2.0 (2016d0cd)",
@@ -341,8 +383,6 @@ def test_should_enforce_approved_requirements_and_reasons_when_registry_loads(
     assert families["rust"]["tool_version_reasons"]["node"] == "exact until tested"
     assert families["python"]["tool_versions"]["node"] == "==26.14.0"
     assert families["python"]["tool_version_reasons"]["node"] == "exact until tested"
-    assert families["mojo"]["tool_versions"]["cc"] == "==16.2.1"
-    assert families["mojo"]["tool_version_reasons"]["cc"] == "exact until tested"
     assert families["mojo"]["tool_versions"]["mblack"] == "==0.2.dev2"
     rocm_clang = str(cpp.DEFAULT_ROCM_ROOT / "lib/llvm/bin/clang++")
     assert _ROCM_CLANG_REV in families["cpp"]["tool_versions"][rocm_clang]

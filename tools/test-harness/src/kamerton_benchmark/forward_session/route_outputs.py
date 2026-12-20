@@ -30,6 +30,10 @@ from ..measurement.measurement_build import registered_build_commands
 from ..runtime.build_stamp import require_current_stamp
 from ..runtime.dotnet_adapters import dotnet_adapter, is_dotnet_engine, resolve_executable
 from ..runtime.registered_output_staging import StagingSource, stage_registered_outputs
+from ..runtime.standalone_cpu_build import (
+    MOJO_STANDALONE_CPU_OUTPUT,
+    refuse_samefile_or_symlink_alias,
+)
 from ..storage.artifacts import file_record
 from ..storage.store import FileStore
 from .runtime_routes import runtime_outputs, runtime_route, uses_runtime
@@ -108,17 +112,17 @@ def dotnet_outputs(
 
 
 def route_command_and_outputs(
-    root: Path, engine_id: str, execution: JsonObject
+    root: Path, engine_id: str, execution: JsonObject, *, standalone_cpu: bool = False
 ) -> tuple[list[str], list[JsonObject], list[JsonObject]]:
     """Resolve one registered engine's launch argv, built outputs, and runtime inputs."""
     if uses_runtime(engine_id):
         return runtime_outputs(root, engine_id)
     if engine_id == "mojo":
-        return mojo_outputs(root)
+        return mojo_outputs(root, standalone_cpu=standalone_cpu)
     if engine_id in {"cpp_hip", "cpp_kokkos"}:
         return cpp_outputs(root, engine_id, execution)
     if engine_id.startswith("rust_"):
-        binary = rust_executable(root, engine_id)
+        binary = rust_executable(root, engine_id, standalone_cpu=standalone_cpu)
         return (
             [str(binary)],
             [_output_record(root, binary)],
@@ -128,10 +132,12 @@ def route_command_and_outputs(
 
 
 def built_outputs(
-    root: Path, engine_id: str, execution: JsonObject
+    root: Path, engine_id: str, execution: JsonObject, *, standalone_cpu: bool = False
 ) -> tuple[list[JsonObject], list[JsonObject]]:
     """The built files a plan binds and their runtime inputs, read in place before any staging."""
-    _argv, outputs, runtime = route_command_and_outputs(root, engine_id, execution)
+    _argv, outputs, runtime = route_command_and_outputs(
+        root, engine_id, execution, standalone_cpu=standalone_cpu
+    )
     return outputs, runtime
 
 
@@ -188,8 +194,10 @@ def cpp_outputs(
     )
 
 
-def mojo_outputs(root: Path) -> tuple[list[str], list[JsonObject], list[JsonObject]]:
-    """Bind the shipping AOT image in place; its native support is linked into that image."""
+def mojo_outputs(
+    root: Path, *, standalone_cpu: bool = False
+) -> tuple[list[str], list[JsonObject], list[JsonObject]]:
+    """Bind the shipping or standalone CPU AOT image in place, refusing mixed/CPU aliases."""
     layout = load_json(root / "spec/mojo-package-layout.json", "Mojo package layout")
     rows = [
         require_object(value, "Mojo engine")
@@ -199,26 +207,48 @@ def mojo_outputs(root: Path) -> tuple[list[str], list[JsonObject], list[JsonObje
     if len(rows) != 1:
         raise BenchmarkError("BENCH_ENGINE_LAYOUT", "Mojo shipping executable is ambiguous")
     executable = require_object(rows[0]["executable"], "Mojo executable")
-    path = validate_relative_path(
+    mixed_path = validate_relative_path(
         require_string(executable["output_path"], "Mojo output"), "Mojo output"
     )
-    binary = root / path
-    if not binary.is_file():
+    mixed_binary = root / mixed_path
+    if standalone_cpu:
+        binary = root / MOJO_STANDALONE_CPU_OUTPUT
+        if not binary.is_file():
+            raise BenchmarkError(
+                "BENCH_ENGINE_BUILD",
+                "build Mojo standalone CPU engine (--route cpu) before preparing its plan",
+            )
+        refuse_samefile_or_symlink_alias(binary, mixed_binary, "Mojo standalone CPU executable")
+        return (
+            [str(binary)],
+            [_output_record(root, binary)],
+            [
+                file_record(root, root / "src/mojo/Makefile"),
+                file_record(root, root / "src/mojo/quality-gates.mk"),
+            ],
+        )
+    if not mixed_binary.is_file():
         raise BenchmarkError("BENCH_ENGINE_BUILD", "build the engine before preparing its plan")
     # The build recipe records the installed SDK requirements. Existing compiler-input and
     # capability joins still authenticate the producer; this is not a runtime-library audit.
     return (
-        [str(binary)],
-        [_output_record(root, binary)],
+        [str(mixed_binary)],
+        [_output_record(root, mixed_binary)],
         [file_record(root, root / "src/mojo/Makefile")],
     )
 
 
 def rust_outputs(
-    root: Path, store: FileStore, directory: Path, engine_id: str, child: JsonObject
+    root: Path,
+    storage: tuple[FileStore, Path],
+    engine_id: str,
+    child: JsonObject,
+    *,
+    standalone_cpu: bool = False,
 ) -> tuple[list[str], list[JsonObject], list[JsonObject]]:
     """Cargo links its output twice, so the run uses a checked, separately staged copy."""
-    binary = rust_executable(root, engine_id)
+    store, directory = storage
+    binary = rust_executable(root, engine_id, standalone_cpu=standalone_cpu)
     record = _output_record(root, binary)
     store.create_once_json(
         store.root / "dependency-witness.json", dependency_witness(binary, record, child)
@@ -227,7 +257,11 @@ def rust_outputs(
     (root / directory / "deployment").mkdir()
     with closing(FileStore(root / directory / "deployment")) as deployment:
         staged, receipt = stage_registered_outputs(
-            root, [record], binary, deployment, source=StagingSource(engine_id, witness)
+            root,
+            [record],
+            binary,
+            deployment,
+            source=StagingSource(engine_id, witness, standalone_cpu=standalone_cpu),
         )
     if receipt is None:
         raise BenchmarkError("BENCH_OUTPUT_STAGING", "expected a multiply linked Cargo output")
@@ -235,19 +269,33 @@ def rust_outputs(
     return [str(staged)], [record], runtime
 
 
-def rust_executable(root: Path, engine_id: str) -> Path:
-    """Follow the registered native build: its target directory, target triple and release."""
+def _rust_binary_from_command(root: Path, engine_id: str, raw_command: JsonValue) -> Path:
     command = [
-        require_string(item, "build argument")
-        for item in require_array(registered_build_commands(root, engine_id)[0], "build argv")
+        require_string(item, "build argument") for item in require_array(raw_command, "build argv")
     ]
     target = next((item for item in command if item.startswith("CARGO_TARGET_DIR=")), None)
     if target is None or "--release" not in command or "--target" not in command:
         raise BenchmarkError("BENCH_ENGINE_BUILD", "the native build is not a release target build")
     triple = command[command.index("--target") + 1]
-    binary = root / target.partition("=")[2] / triple / "release" / f"kamerton-engine-{engine_id}"
+    return root / target.partition("=")[2] / triple / "release" / f"kamerton-engine-{engine_id}"
+
+
+def rust_executable(root: Path, engine_id: str, *, standalone_cpu: bool = False) -> Path:
+    """Follow the registered native or standalone CPU build target directory, triple and release."""
+    binary = _rust_binary_from_command(
+        root,
+        engine_id,
+        registered_build_commands(root, engine_id, standalone_cpu=standalone_cpu)[0],
+    )
     if not binary.is_file():
         raise BenchmarkError("BENCH_ENGINE_BUILD", "build the engine before preparing its plan")
+    if standalone_cpu:
+        mixed_binary = _rust_binary_from_command(
+            root, engine_id, registered_build_commands(root, engine_id, standalone_cpu=False)[0]
+        )
+        refuse_samefile_or_symlink_alias(
+            binary, mixed_binary, f"{engine_id} standalone CPU executable"
+        )
     return binary
 
 

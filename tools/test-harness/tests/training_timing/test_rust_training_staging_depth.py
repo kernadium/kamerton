@@ -44,7 +44,7 @@ def _install_real_rust_staging_checkout(tmp_path: Path, monkeypatch: pytest.Monk
     monkeypatch.setattr(
         route_outputs,
         "rust_executable",
-        lambda _root, _engine_id: rust_binary,
+        lambda _root, _engine_id, **_kwargs: rust_binary,
     )
     monkeypatch.setattr(
         route_outputs,

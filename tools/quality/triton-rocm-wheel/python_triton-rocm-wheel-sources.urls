@@ -1,5 +1,5 @@
 # Binary sources for setup. Expected hashes come from the runtime and installer locks.
-# Build rocm separately using python_triton-rocm-wheel-build.txt.
+# Build rocm separately using python_triton-rocm-wheel-build.md.
 amd-torch-device-gfx1151 https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx1151/amd_torch_device_gfx1151-2.15.0%2Brocm10.2.0-cp314-cp314-linux_x86_64.whl
 amd-torch-device-gfx115x https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx115x/amd_torch_device_gfx115x-2.15.0%2Brocm10.2.0-cp314-cp314-linux_x86_64.whl
 amd-torch-device-gfx12-0 https://stable.repo.amd.com/rocm/pytorch/whl-next/amd-torch-device-gfx12-0/amd_torch_device_gfx12_0-2.15.0%2Brocm10.2.0-cp314-cp314-linux_x86_64.whl

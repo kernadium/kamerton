@@ -62,12 +62,84 @@ fn binary32_bits(values: &[f32]) -> Vec<u32> {
     values.iter().map(|value| value.to_bits()).collect()
 }
 
-fn assert_known_nonuniform_result(result: &SoftmaxCrossEntropyForwardResult) {
-    assert_eq!(binary32_bits(result.loss().values()), [0x3D94_8F50]);
-    assert_eq!(
-        binary32_bits(result.softmax_probability().values()),
-        [0x3F61_7BEA, 0x3DF4_20A9, 0x3C93_57D1, 0x3F7B_6541]
+fn assert_within_ulp(label: &str, actual: f32, expected: f32, max_ulp: u32) {
+    assert!(
+        actual.is_finite() && expected.is_finite(),
+        "{label} must be finite (observed {actual:?}, reference {expected:?})"
     );
+    assert_eq!(
+        actual.is_sign_positive(),
+        expected.is_sign_positive(),
+        "{label} sign mismatch (observed {:#010x}, reference {:#010x})",
+        actual.to_bits(),
+        expected.to_bits()
+    );
+    assert!(
+        actual.to_bits().abs_diff(expected.to_bits()) <= max_ulp,
+        "{label} {:#010x} exceeded {max_ulp} ULP from binary64 reference {:#010x}",
+        actual.to_bits(),
+        expected.to_bits()
+    );
+}
+
+// Derived binary32 ULP bounds for the 2x2 fixture `[[2.0, 0.0], [-1.0, 3.0]]` with targets `[0, 1]`.
+//
+// Elementary-function input model: glibc 2.39 x86_64 `libm-test-ulps` lists known maximum errors
+// (observed test maxima, not mathematical guarantees) of 1 ULP for `float exp` and 1 ULP for
+// `float log1p` under round-to-nearest-even. Each primitive `expf`/`log1pf` call is modeled as
+// landing within +/-1 binary32 ULP of the nearest binary32 value at its actual input, with ordinary
+// binary32 addition, division, and halving rounded to nearest, ties to even.
+//
+// Exact shifts are `-2.0` (row 0) and `-4.0` (row 1); each target sits at its row maximum (delta 0).
+// - Row 0: `expf(-2.0)` in `0x3e0a9554..=0x3e0a9556`, `d0 = RN32(1.0 + e0)` in `{0x3f9152aa,
+//   0x3f9152ab}`, giving `(1/d0, e0/d0)` offsets `(+1,-1)`, `(-1,0)`, `(-1,+1)` and `log1pf(e0)` in
+//   `0x3e01f969..=0x3e01f96c`.
+// - Row 1: `expf(-4.0)` in `0x3c960aad..=0x3c960aaf`, `d1 = RN32(1.0 + e1) = 0x3f82582b`, giving
+//   `(e1/d1, 1/d1)` offsets `(-1,0)`, `(0,0)`, `(+1,0)` and `log1pf(e1)` in `0x3c94af27..=0x3c94af2b`.
+//
+// Across all 3^4 = 81 primitive combinations:
+// - Mean loss `RN32(row0_loss + row1_loss) / 2.0` spans `0x3d948f4e..=0x3d948f51`, i.e. `-2..=+1`
+//   ULP from the binary64 reference `0x3d948f50` -> symmetric bound `2` ULP.
+// - Per-element probability distances in storage order have maxima `[1, 1, 1, 0]` ULP -> case
+//   bound `1` ULP.
+const KNOWN_NONUNIFORM_LOSS_MAX_ULP: u32 = 2;
+const KNOWN_NONUNIFORM_PROBABILITY_MAX_ULP: u32 = 1;
+
+fn assert_known_nonuniform_result(result: &SoftmaxCrossEntropyForwardResult) {
+    let first_row = binary64_softmax_reference(&[2.0, 0.0], 0);
+    let second_row = binary64_softmax_reference(&[-1.0, 3.0], 1);
+    let expected_loss =
+        ((first_row.expected_loss_binary64 + second_row.expected_loss_binary64) / 2.0) as f32;
+    let expected_probabilities: Vec<f32> = first_row
+        .expected_probabilities
+        .into_iter()
+        .chain(second_row.expected_probabilities)
+        .collect();
+
+    let observed_loss = result.loss().values();
+    let observed_probabilities = result.softmax_probability().values();
+    assert_eq!(result.loss().shape().dimensions(), &[]);
+    assert_eq!(observed_loss.len(), 1);
+    assert_eq!(result.softmax_probability().shape().dimensions(), &[2, 2]);
+    assert_eq!(observed_probabilities.len(), expected_probabilities.len());
+    assert_within_ulp(
+        "loss",
+        observed_loss[0],
+        expected_loss,
+        KNOWN_NONUNIFORM_LOSS_MAX_ULP,
+    );
+    for (index, (&actual, &expected)) in observed_probabilities
+        .iter()
+        .zip(&expected_probabilities)
+        .enumerate()
+    {
+        assert_within_ulp(
+            &format!("probability[{index}]"),
+            actual,
+            expected,
+            KNOWN_NONUNIFORM_PROBABILITY_MAX_ULP,
+        );
+    }
 }
 
 #[rstest]
@@ -340,6 +412,7 @@ fn should_leave_cache_unchanged_when_forward_arithmetic_is_nonfinite() -> Result
 }
 
 struct SoftmaxBinary64Reference {
+    expected_loss_binary64: f64,
     expected_loss: f32,
     expected_probabilities: Vec<f32>,
 }
@@ -376,12 +449,14 @@ fn binary64_softmax_reference(logit_values: &[f32], target_class: u32) -> Softma
     }
     let denominator = 1.0_f64 + non_maximum_sum;
     let target_logit = f64::from(logit_values[target_class as usize]);
-    let expected_loss = (non_maximum_sum.ln_1p() + (row_maximum - target_logit)) as f32;
+    let expected_loss_binary64 = non_maximum_sum.ln_1p() + (row_maximum - target_logit);
+    let expected_loss = expected_loss_binary64 as f32;
     let expected_probabilities = exponentials
         .into_iter()
         .map(|value| (value / denominator) as f32)
         .collect();
     SoftmaxBinary64Reference {
+        expected_loss_binary64,
         expected_loss,
         expected_probabilities,
     }
@@ -430,25 +505,17 @@ fn should_match_binary64_softmax_within_stated_ulp_and_denominator_order_on_mult
     // Then: outputs stay within the stated ULP bounds of binary64 and satisfy each row invariant.
     let observed_loss = observed.loss().values()[0];
     let observed_probabilities = observed.softmax_probability().values();
-    assert!(
-        observed_loss
-            .to_bits()
-            .abs_diff(reference.expected_loss.to_bits())
-            <= max_loss_ulp,
-        "loss {:#010x} exceeded {max_loss_ulp} ULP from binary64 reference {:#010x}",
-        observed_loss.to_bits(),
-        reference.expected_loss.to_bits()
-    );
+    assert_within_ulp("loss", observed_loss, reference.expected_loss, max_loss_ulp);
     for (index, (&actual, &expected)) in observed_probabilities
         .iter()
         .zip(&reference.expected_probabilities)
         .enumerate()
     {
-        assert!(
-            actual.to_bits().abs_diff(expected.to_bits()) <= max_probability_ulp,
-            "probability[{index}] {:#010x} exceeded {max_probability_ulp} ULP from binary64 reference {:#010x}",
-            actual.to_bits(),
-            expected.to_bits()
+        assert_within_ulp(
+            &format!("probability[{index}]"),
+            actual,
+            expected,
+            max_probability_ulp,
         );
     }
     match row_invariant {

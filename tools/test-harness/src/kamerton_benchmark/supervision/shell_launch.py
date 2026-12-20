@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import ctypes
 import fcntl
 import os
+import platform
 import stat
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -19,7 +22,56 @@ from ..jsonio import (
 )
 
 SHELL_HEADER = b"#!/bin/sh\n"
-_SEALS = fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL
+
+
+def _compute_seal_mask() -> int | None:
+    try:
+        return int(fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL)
+    except AttributeError:
+        if sys.platform != "linux":
+            return None
+        return (
+            int(getattr(fcntl, "F_SEAL_WRITE", 8))
+            | int(getattr(fcntl, "F_SEAL_GROW", 4))
+            | int(getattr(fcntl, "F_SEAL_SHRINK", 2))
+            | int(getattr(fcntl, "F_SEAL_SEAL", 1))
+        )
+
+
+_SEALS: int | None = _compute_seal_mask()
+
+
+def _create_sealable_memfd_linux(name: str) -> int:
+    """Create a sealable Linux memfd only when Python omits os.memfd_create or MFD_* flags."""
+    if sys.platform != "linux":
+        raise BenchmarkError("BENCH_ENGINE_LAUNCH", "memfd_create is unavailable")
+    flags = int(getattr(os, "MFD_CLOEXEC", 1)) | int(getattr(os, "MFD_ALLOW_SEALING", 2))
+    create = getattr(os, "memfd_create", None)
+    if create is not None:
+        return int(create(name, flags))
+    if platform.machine() != "x86_64":
+        raise BenchmarkError("BENCH_ENGINE_LAUNCH", "memfd_create is unavailable")
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.argtypes = [ctypes.c_long, ctypes.c_char_p, ctypes.c_uint]
+    libc.syscall.restype = ctypes.c_long
+    descriptor = int(libc.syscall(319, name.encode("utf-8"), flags))
+    if descriptor < 0:
+        error_code = ctypes.get_errno()
+        raise OSError(error_code, os.strerror(error_code))
+    return descriptor
+
+
+def _add_seals_linux(descriptor: int) -> None:
+    """Apply Linux memfd seals only when Python omits fcntl.F_ADD_SEALS or F_SEAL_*."""
+    if sys.platform != "linux":
+        raise BenchmarkError("BENCH_ENGINE_LAUNCH", "fcntl seal attributes are unavailable")
+    seals = (
+        int(getattr(fcntl, "F_SEAL_WRITE", 8))
+        | int(getattr(fcntl, "F_SEAL_GROW", 4))
+        | int(getattr(fcntl, "F_SEAL_SHRINK", 2))
+        | int(getattr(fcntl, "F_SEAL_SEAL", 1))
+    )
+    fcntl.fcntl(descriptor, int(getattr(fcntl, "F_ADD_SEALS", 1033)), seals)
 
 
 class ShellLaunch(NamedTuple):
@@ -71,12 +123,23 @@ def _sealed_snapshot(descriptor: int, expected_sha256: str) -> int:
         raise BenchmarkError(
             "BENCH_ENGINE_LAUNCH", "exact launcher snapshot differs from bound bytes"
         )
-    writable = os.memfd_create("kamerton-verified-launcher", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
+    try:
+        writable = os.memfd_create(
+            "kamerton-verified-launcher", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING
+        )
+    except AttributeError:
+        writable = _create_sealable_memfd_linux("kamerton-verified-launcher")
     try:
         remaining = memoryview(payload)
         while remaining:
             remaining = remaining[os.write(writable, remaining) :]
-        fcntl.fcntl(writable, fcntl.F_ADD_SEALS, _SEALS)
+        if _SEALS is None:
+            _add_seals_linux(writable)
+        else:
+            try:
+                fcntl.fcntl(writable, fcntl.F_ADD_SEALS, _SEALS)
+            except AttributeError:
+                _add_seals_linux(writable)
         if os.pread(writable, len(payload) + 1, 0) != payload:
             raise BenchmarkError("BENCH_ENGINE_LAUNCH", "sealed launcher bytes differ")
         return os.open(f"/proc/self/fd/{writable}", os.O_RDONLY | os.O_CLOEXEC)

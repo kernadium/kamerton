@@ -32,7 +32,10 @@ def test_should_print_every_test_line_when_a_rust_test_route_runs(
     streams = {"compile.jsonl": (0, _COMPILE), "tests.log": (_FAILED_RUN, _COMPILE + _LIBTEST)}
     retained: list[Path] = []
 
-    def execute(_root: Path, _command: list[str], path: Path, _engine: str) -> tuple[int, bytes]:
+    def execute(
+        _root: Path, _command: list[str], path: Path, _engine: str, *, standalone_cpu: bool = False
+    ) -> tuple[int, bytes]:
+        assert not standalone_cpu
         code, payload = streams[path.name]
         path.write_bytes(payload)
         retained.append(path)
@@ -40,11 +43,9 @@ def test_should_print_every_test_line_when_a_rust_test_route_runs(
 
     recipe = SimpleNamespace(command=["cargo", "test", "--locked", "--", "--test-threads=1"])
     binding = SimpleNamespace(encoded=b"{}", source=SimpleNamespace(tree="0" * 40))
-    monkeypatch.setattr(rust_source_build, "_recipe", lambda *_arguments: recipe)
-    monkeypatch.setattr(rust_source_build, "_discover", lambda *_arguments: binding)
-    monkeypatch.setattr(
-        rust_source_build, "_compiler_command", lambda command, _gate: list(command)
-    )
+    monkeypatch.setattr(rust_source_build, "load_recipe", lambda *_arguments, **_kwargs: recipe)
+    monkeypatch.setattr(rust_source_build, "_discover", lambda *_arguments, **_kwargs: binding)
+    monkeypatch.setattr(rust_source_build, "compiler_command", lambda command, _gate: list(command))
     monkeypatch.setattr(rust_source_build, "verify_final_inputs", lambda *_arguments: None)
     monkeypatch.setattr(rust_source_build, "_execute", execute)
     # When: the route runs

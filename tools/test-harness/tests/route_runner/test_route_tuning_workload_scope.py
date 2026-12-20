@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 from kamerton_benchmark.forward_session.plan_preparation import PreparationOptions
+from kamerton_benchmark.forward_session.runtime_observation import ObservationOptions
 from kamerton_benchmark.jsonio import (
     BenchmarkError,
     JsonObject,
@@ -93,10 +94,9 @@ def _install_jax_cli_stubs(
         settings_path: Path,
         _lock: Path,
         *,
-        gpu_device_path: Path | None = None,
-        fitness_overrides: tuple[str, ...] = (),
+        options: ObservationOptions | None = None,
     ) -> JsonObject:
-        del gpu_device_path, fitness_overrides
+        del options
         return {"runtime_observation": {"path": f"obs/{settings_path.stem}.json"}}
 
     def fake_prepare(

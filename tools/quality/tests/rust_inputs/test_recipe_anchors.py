@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 
 import pytest
-from kamerton_build.adapters import rust_source_build
 from kamerton_build.adapters import rust_source_inputs as inputs
+from kamerton_build.adapters import rust_source_recipes
 from kamerton_quality.registry_values import require_literal_argv
 from kamerton_smoke.source_inputs import SourceInputError
 
@@ -34,7 +34,7 @@ def test_should_anchor_only_actual_recipe_metadata_when_test_inputs_are_not_yet_
     # Given: source-owned Cargo argv and version projection, with no manual paths declaration.
     command = _source(tmp_path)
     # When: the ordinary adapter resolves its producing-commit anchor before compiler discovery.
-    recipe = rust_source_build._recipe(tmp_path, "rust_educational", "test", 0)
+    recipe = rust_source_recipes.load_recipe(tmp_path, "rust_educational", "test", 0)
     # Then: the final compiler closure is not guessed from a persisted input vector.
     assert recipe.command == command
     assert "paths" not in recipe.declaration
@@ -61,9 +61,9 @@ def test_should_preserve_configured_argv_equality_when_build_recipe_inputs_are_d
     # Then: removing a manual file vector never permits an unrelated configured command.
     if crossed:
         with pytest.raises(SourceInputError, match="differs from registered argv"):
-            rust_source_build._recipe(tmp_path, "rust_educational", "build", 0)
+            rust_source_recipes.load_recipe(tmp_path, "rust_educational", "build", 0)
     else:
-        recipe = rust_source_build._recipe(tmp_path, "rust_educational", "build", 0)
+        recipe = rust_source_recipes.load_recipe(tmp_path, "rust_educational", "build", 0)
         assert recipe.command == command
         assert "paths" not in recipe.declaration
 

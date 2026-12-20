@@ -110,7 +110,7 @@ def test_should_bind_the_gpu_observation_when_preparing_a_gpu_session(
             "measurement_parameters": _settings.document["measurement_parameters"],
         }
 
-    monkeypatch.setattr(plan_preparation, "_plan_document", plan_document)
+    monkeypatch.setattr(plan_preparation, "build_plan_document", plan_document)
     # When: the selected observation directory changes, without changing portable settings.
     with closing(_history(tmp_path)) as history:
         first = prepare_session_plan(
@@ -214,18 +214,18 @@ def _other_lock(_monkeypatch: pytest.MonkeyPatch, lock: Path) -> Path:
 
 def _rebuilt_engine(monkeypatch: pytest.MonkeyPatch, lock: Path) -> Path:
     built = ([_record("engine.dll", "f")], [_record("global.json", "e")])
-    monkeypatch.setattr(plan_preparation, "built_outputs", lambda *_arguments: built)
+    monkeypatch.setattr(plan_preparation, "built_outputs", lambda *_arguments, **_keywords: built)
     monkeypatch.setattr(
         plan_preparation,
         "_route_binding",
-        lambda *_arguments: {"build_outputs": [_record("engine.dll", "f")]},
+        lambda *_arguments, **_keywords: {"build_outputs": [_record("engine.dll", "f")]},
     )
     return lock
 
 
 def _other_runtime_input(monkeypatch: pytest.MonkeyPatch, lock: Path) -> Path:
     built = ([_record("engine.dll", "d")], [_record("global.json", "f")])
-    monkeypatch.setattr(plan_preparation, "built_outputs", lambda *_arguments: built)
+    monkeypatch.setattr(plan_preparation, "built_outputs", lambda *_arguments, **_keywords: built)
     return lock
 
 
@@ -301,7 +301,11 @@ def test_should_record_no_machine_local_tuning_setting_when_the_shell_sets_them(
     routed: list[JsonObject] = []
 
     def route_binding(
-        _root: Path, _storage: object, _settings: SessionSettings, child: JsonObject
+        _root: Path,
+        _storage: object,
+        _settings: SessionSettings,
+        child: JsonObject,
+        **_keywords: object,
     ) -> JsonObject:
         routed.append(deepcopy(child))
         return {"build_outputs": [_record("engine.dll", "d")]}

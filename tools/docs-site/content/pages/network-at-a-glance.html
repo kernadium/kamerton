@@ -6,7 +6,7 @@
 <p>The network outputs two scores: how much I might enjoy the film, and how sleepy I might feel after. These are plain scores, not odds. A person still decides. Both evenings here are <strong>made-up examples</strong>, not real survey data.</p>
 <p>Our teaching network is tiny so we can show every single number on screen. It takes {{fact:story.model.input_width}} inputs, keeps a working width of {{fact:story.model.model_width}}, uses {{fact:story.model.intermediate_width}} hidden neurons inside {{fact:story.model.block_count|count_word}} block, and gives {{fact:story.model.output_width}} outputs. It runs {{fact:story.rows}} evenings together as one batch, with a tiny safety number of {{fact:story.model.rms_epsilon|sig1}} in RMSNorm. In total it holds {{fact:story.parameter_count}} trainable numbers. You can test much bigger sizes in the <a href="model-calculator.html">model calculator</a>.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">h_0 = x W_{\mathrm{in}}^{\top},\qquad h_{k+1} = h_k + \mathrm{SwiGLU}_k(\mathrm{RMSNorm}_k(h_k)),\qquad p = \mathrm{RMSNorm}_f(h_K)\, W_{\mathrm{out}}^{\top} + b_{\mathrm{out}}</div>
 <p>In plain words: multiply the input by the first weight table to start the list. Each block evens out a copy with RMSNorm, filters it with SwiGLU, and adds the result back onto the list. At the end, even out the list once more, multiply by the output weights, and add the optional output bias.</p>
 </details>
@@ -48,7 +48,7 @@
 <li><strong>Loss.</strong> Evening 2 (rating {{fact:story.train.story.rating_out_of_10.1}}/{{fact:story.rating_scale}}, tiredness {{fact:story.train.tiny.input.1.1|f1}}): <span class="tex">p[2]</span> = ({{fact:story.forward.fp32.output.1.0|f7}}, {{fact:story.forward.fp32.output.1.1|f7}}) against <span class="tex">t[2]</span> = ({{fact:story.train.tiny.target.1.0|f1}}, {{fact:story.train.tiny.target.1.1|f1}}). Mean squared error over the batch: <span class="tex">L</span> = {{fact:story.train.run.fp32.loss|f7}}.</li>
 </ol>
 </div>
-<aside class="callout" data-kind="note"><p>Every number on these pages comes from our reference run on the tiny network and the two film evenings. Sliders rerun the same maths live in your browser and say so. Starting weights come from one fixed seed. If the reference changes, these digits update at build time.</p></aside>
+<aside class="callout" data-kind="note"><p>Every number on these pages comes from our reference run on the tiny network and the two film evenings. Sliders rerun the same math live in your browser and say so. Starting weights come from one fixed seed. If the reference changes, these digits update at build time.</p></aside>
 
 <h2 id="graph-in-detail">The graph in detail</h2>
 <!-- include:network -->

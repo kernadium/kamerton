@@ -31,9 +31,10 @@ textbook symbols; see [How to read this project](how-to-read-this-project.html#l
 
 ## Are there published speed or memory rankings?
 
-No. Benchmark policy keeps `publishable=false` unless every publication criterion passes. No
-ranking table or speed claim is published from diagnostic runs or incomplete evidence. See
-[Results](results.html) and [What is verified, and known limits](limitations.html).
+Places on the results page are preview places. No qualified ranking is published: benchmark policy
+keeps `publishable=false` unless every publication criterion passes. No ranking table or speed
+claim is published from diagnostic runs or incomplete evidence. See [Results](results.html) and
+[What is verified, and known limits](limitations.html).
 
 ## How are speed, memory, and energy measured?
 

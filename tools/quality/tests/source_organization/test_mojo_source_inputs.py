@@ -102,14 +102,32 @@ class BuildMetadataTests(unittest.TestCase):
                 metadata.consumed_versions(root)
 
     def _folder_declaration(
-        self, static_paths: tuple[str, ...], source_folders: tuple[str, ...]
+        self,
+        static_paths: tuple[str, ...],
+        source_folders: tuple[str, ...],
+        *,
+        standalone_static_paths: tuple[str, ...] | None = (
+            "tools/test-harness/src/kamerton_smoke/mojo_standalone_recipe.py",
+        ),
     ) -> dict[str, object]:
-        return {
+        declaration: dict[str, object] = {
             "formatter_workspace": "src/rust/Cargo.toml",
             "source_folders": list(source_folders),
             "static_paths": list(static_paths),
             **metadata.version_declaration(),
         }
+        if standalone_static_paths is not None:
+            declaration["standalone_cpu_static_paths"] = list(standalone_static_paths)
+        return declaration
+
+    def _write_quality_registry(self, root: Path, *, standalone: bool = True) -> None:
+        development: dict[str, object] = {"family": "mojo", "route": "mixed"}
+        if standalone:
+            development["standalone_cpu_gates"] = {"build": [["make", "Release-cpu"]]}
+        registry = {"components": [{"component_id": "mojo", "development": development}]}
+        path = root / "spec/quality-gates.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(registry), encoding="utf-8")
 
     def test_should_keep_commit_private_when_shared_verified_tree_is_consumed(self) -> None:
         # Given: explicit synthetic source objects, not a claim of native Git proof.
@@ -127,6 +145,7 @@ class BuildMetadataTests(unittest.TestCase):
             layout = root / paths[0]
             layout.parent.mkdir(parents=True)
             layout.write_text(json.dumps({"consumed_inputs": {"mojo": declaration}}))
+            self._write_quality_registry(root)
             observed = SimpleNamespace(tree="a" * 40, commit="private-internal-commit")
             with (
                 patch.object(metadata, "consumed_versions", return_value=(versions, versions)),
@@ -153,6 +172,7 @@ class BuildMetadataTests(unittest.TestCase):
             }
             declaration = self._folder_declaration(("wrong",), ("src/mojo/kamerton_mojo/kernels",))
             path.write_text(json.dumps({"consumed_inputs": {"mojo": declaration}}))
+            self._write_quality_registry(root)
             with (
                 patch.object(metadata, "consumed_versions", return_value=(versions, versions)),
                 patch.object(metadata, "shipping_inputs", return_value=("actual",)),
@@ -176,6 +196,7 @@ class BuildMetadataTests(unittest.TestCase):
             path.parent.mkdir(parents=True)
             declaration = self._folder_declaration(paths, ("src/mojo/kamerton_mojo/kernels",))
             path.write_text(json.dumps({"consumed_inputs": {"mojo": declaration}}))
+            self._write_quality_registry(root)
             with (
                 patch.object(metadata, "consumed_versions", return_value=(versions, versions)),
                 patch.object(metadata, "shipping_inputs", return_value=paths),
@@ -228,13 +249,13 @@ class BuildMetadataTests(unittest.TestCase):
         self.assertIn("source_folders", declared)
         self.assertNotIn("paths", declared)
         baseline = metadata.shipping_inputs(root)
-        # When: folder-level validation evaluates both the real closure and an added unified kernel.
-        metadata.validate_mojo_consumed_inputs(
-            root,
-            layout,
-            baseline,
+        shipping_scope = metadata.MojoConsumedInputScope(
+            standalone_cpu=False,
+            require_standalone_static=True,
             expected_versions=metadata.version_declaration(),
         )
+        # When: folder-level validation evaluates both the real closure and an added unified kernel.
+        metadata.validate_mojo_consumed_inputs(root, layout, baseline, scope=shipping_scope)
         extended = tuple(
             sorted(
                 {
@@ -245,12 +266,7 @@ class BuildMetadataTests(unittest.TestCase):
                 key=lambda item: item.encode("utf-8"),
             )
         )
-        metadata.validate_mojo_consumed_inputs(
-            root,
-            layout,
-            extended,
-            expected_versions=metadata.version_declaration(),
-        )
+        metadata.validate_mojo_consumed_inputs(root, layout, extended, scope=shipping_scope)
         # Then: the live closure and a new kernel inside a declared folder both pass.
         self.assertGreater(len(extended), len(baseline))
 
@@ -261,6 +277,11 @@ class BuildMetadataTests(unittest.TestCase):
         root = _ROOT
         layout = json.loads((root / "spec/mojo-package-layout.json").read_bytes())
         baseline = metadata.shipping_inputs(root)
+        shipping_scope = metadata.MojoConsumedInputScope(
+            standalone_cpu=False,
+            require_standalone_static=True,
+            expected_versions=metadata.version_declaration(),
+        )
         # When: an undeclared file, broad root, flat paths declaration, or missing anchor arrives.
         # Then: each defect is refused with its exact validation error.
         for rogue in (
@@ -268,13 +289,11 @@ class BuildMetadataTests(unittest.TestCase):
             "src/mojo/kamerton_mojo/stray.mojo",
             "src/mojo/rogue/hack.mojo",
             "src/rust/optimized/src/lib.rs",
+            "tools/test-harness/src/kamerton_smoke/mojo_standalone_recipe.py",
         ):
             with self.assertRaisesRegex(ValueError, "outside declared folder ownership"):
                 metadata.validate_mojo_consumed_inputs(
-                    root,
-                    layout,
-                    (*baseline, rogue),
-                    expected_versions=metadata.version_declaration(),
+                    root, layout, (*baseline, rogue), scope=shipping_scope
                 )
         for bad_folder, expected_match in (
             ("src/mojo", "invalid or too broad"),
@@ -289,10 +308,7 @@ class BuildMetadataTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, expected_match):
                 metadata.validate_mojo_consumed_inputs(
-                    root,
-                    mutated,
-                    baseline,
-                    expected_versions=metadata.version_declaration(),
+                    root, mutated, baseline, scope=shipping_scope
                 )
         flat_paths = json.loads(json.dumps(layout))
         flat_paths["consumed_inputs"]["mojo"] = {
@@ -300,19 +316,186 @@ class BuildMetadataTests(unittest.TestCase):
             **metadata.version_declaration(),
         }
         with self.assertRaisesRegex(ValueError, "actual build meanings"):
-            metadata.validate_mojo_consumed_inputs(
-                root,
-                flat_paths,
-                baseline,
-                expected_versions=metadata.version_declaration(),
-            )
+            metadata.validate_mojo_consumed_inputs(root, flat_paths, baseline, scope=shipping_scope)
         with self.assertRaisesRegex(ValueError, "missing static"):
             metadata.validate_mojo_consumed_inputs(
                 root,
                 layout,
                 tuple(path for path in baseline if path != "src/mojo/Makefile"),
-                expected_versions=metadata.version_declaration(),
+                scope=shipping_scope,
             )
+
+
+class StandaloneCpuBuildMetadataTests(unittest.TestCase):
+    def test_should_bind_cpu_only_native_stub_when_standalone_cpu_is_selected(self) -> None:
+        # Given: the live standalone CPU-only Mojo recipe.
+        root = _ROOT
+        metadata.verify_standalone_cpu_recipe(root)
+        # When: standalone_cpu_inputs resolves its exact inputs and build_metadata gets a receipt.
+        paths = metadata.standalone_cpu_inputs(root)
+        # Then: the CPU-only stub and shared policy header are bound instead of HSA transport,
+        # and attaching any GPU receipt to a standalone CPU build is refused.
+        self.assertIn("src/mojo/native/max_gpu_query_transport_cpu_only.c", paths)
+        self.assertIn("src/mojo/native/max_gpu_query_abi.h", paths)
+        self.assertIn("src/mojo/native/max_gpu_memory_policy.h", paths)
+        self.assertNotIn("src/mojo/native/max_gpu_query_transport.c", paths)
+        with self.assertRaisesRegex(ValueError, "compiled-route receipt"):
+            metadata.build_metadata(root, standalone_cpu=True, receipt=Path("receipt.json"))
+        original_makefile = (root / "src/mojo/Makefile").read_text()
+        original_gates = (root / "src/mojo/quality-gates.mk").read_text()
+        mutations = (
+            (
+                "linker-only-swap",
+                '-Xlinker "$(FINAL_ROOT)/$(MAX_QUERY_TRANSPORT_CPU_OBJECT)"',
+                '-Xlinker "$(FINAL_ROOT)/$(MAX_QUERY_TRANSPORT_OBJECT)"',
+                "linker or output",
+            ),
+            (
+                "metadata-flag-removed",
+                "$(call mojo_build_embedded_inputs,"
+                "$(NATIVE_BUILD_INPUT_CPU_OBJECT),,--standalone-cpu)",
+                "$(call mojo_build_embedded_inputs,$(NATIVE_BUILD_INPUT_CPU_OBJECT),,)",
+                "metadata input",
+            ),
+            (
+                "output-only-swap",
+                '-o "$(MOJO_CPU_ONLY_ENGINE)"',
+                '-o "$(MOJO_GATE_ENGINE)"',
+                "linker or output",
+            ),
+            (
+                "prerequisite-only-swap",
+                "$(MAX_QUERY_TRANSPORT_CPU_OBJECT) $(MAX_LINK_TRANSPORT_OBJECT)",
+                "$(MAX_QUERY_TRANSPORT_OBJECT) $(MAX_LINK_TRANSPORT_OBJECT)",
+                "link input set",
+            ),
+        )
+        for case_id, old_text, new_text, expected_match in mutations:
+            with self.subTest(case_id=case_id), tempfile.TemporaryDirectory() as directory:
+                fixture = Path(directory)
+                makefile = fixture / "src/mojo/Makefile"
+                makefile.parent.mkdir(parents=True)
+                gates = fixture / "src/mojo/quality-gates.mk"
+                makefile.write_text(original_makefile)
+                assert old_text in original_gates
+                gates.write_text(original_gates.replace(old_text, new_text, 1))
+                with self.assertRaisesRegex(ValueError, expected_match):
+                    metadata.verify_standalone_cpu_recipe(fixture)
+
+    def _mojo_scope(self, *, standalone_cpu: bool, require_standalone_static: bool) -> object:
+        return metadata.MojoConsumedInputScope(
+            standalone_cpu=standalone_cpu,
+            require_standalone_static=require_standalone_static,
+            expected_versions=metadata.version_declaration(),
+        )
+
+    def test_should_validate_standalone_static_paths_when_route_inputs_are_checked(
+        self,
+    ) -> None:
+        # Given: the live 6-key layout and real shipping vs standalone CPU input closures.
+        root = _ROOT
+        layout = json.loads((root / "spec/mojo-package-layout.json").read_bytes())
+        shipping = metadata.shipping_inputs(root)
+        standalone = metadata.standalone_cpu_inputs(root)
+        recipe = "tools/test-harness/src/kamerton_smoke/mojo_standalone_recipe.py"
+        standalone_scope = self._mojo_scope(standalone_cpu=True, require_standalone_static=True)
+        shipping_scope = self._mojo_scope(standalone_cpu=False, require_standalone_static=True)
+        # When: valid standalone inputs and path-membership defects are validated.
+        metadata.validate_mojo_consumed_inputs(root, layout, standalone, scope=standalone_scope)
+        # Then: missing/extra standalone paths, overlap, and non-recipe entries all refuse.
+        with self.assertRaisesRegex(ValueError, "missing static"):
+            metadata.validate_mojo_consumed_inputs(
+                root,
+                layout,
+                tuple(path for path in standalone if path != recipe),
+                scope=standalone_scope,
+            )
+        with self.assertRaisesRegex(ValueError, "outside declared folder ownership"):
+            metadata.validate_mojo_consumed_inputs(
+                root, layout, (*standalone, "src/mojo/rogue/extra.mojo"), scope=standalone_scope
+            )
+        overlap_layout = json.loads(json.dumps(layout))
+        overlap_layout["consumed_inputs"]["mojo"]["static_paths"] = sorted(
+            {*overlap_layout["consumed_inputs"]["mojo"]["static_paths"], recipe},
+            key=lambda item: item.encode("utf-8"),
+        )
+        with self.assertRaisesRegex(ValueError, "must not duplicate static_paths"):
+            metadata.validate_mojo_consumed_inputs(
+                root, overlap_layout, standalone, scope=standalone_scope
+            )
+        formatter_layout = json.loads(json.dumps(layout))
+        formatter_layout["consumed_inputs"]["mojo"]["standalone_cpu_static_paths"] = [
+            "src/rust/Cargo.toml",
+            recipe,
+        ]
+        for case_scope, case_inputs in (
+            (shipping_scope, shipping),
+            (standalone_scope, standalone),
+        ):
+            with self.assertRaisesRegex(ValueError, "only the standalone CPU recipe module"):
+                metadata.validate_mojo_consumed_inputs(
+                    root, formatter_layout, case_inputs, scope=case_scope
+                )
+
+    def test_should_refuse_bound_tree_schema_mismatches_when_standalone_key_differs(
+        self,
+    ) -> None:
+        # Given: the live 6-key layout/registry and legacy 5-key copies without standalone gates.
+        root = _ROOT
+        layout = json.loads((root / "spec/mojo-package-layout.json").read_bytes())
+        quality_registry = json.loads((root / "spec/quality-gates.json").read_bytes())
+        shipping = metadata.shipping_inputs(root)
+        standalone = metadata.standalone_cpu_inputs(root)
+        legacy_layout = json.loads(json.dumps(layout))
+        del legacy_layout["consumed_inputs"]["mojo"]["standalone_cpu_static_paths"]
+        legacy_registry = json.loads(json.dumps(quality_registry))
+        for row in legacy_registry["components"]:
+            if row["component_id"] == "mojo":
+                row["development"].pop("standalone_cpu_gates", None)
+        legacy_scope = self._mojo_scope(standalone_cpu=False, require_standalone_static=False)
+        modern_scope = self._mojo_scope(standalone_cpu=False, require_standalone_static=True)
+        # When: legacy and modern layouts are checked against matching and mismatched scopes.
+        self.assertTrue(metadata.mojo_has_standalone_cpu_gates(quality_registry))
+        self.assertFalse(metadata.mojo_has_standalone_cpu_gates(legacy_registry))
+        metadata.validate_mojo_consumed_inputs(root, legacy_layout, shipping, scope=legacy_scope)
+        # Then: every 5-vs-6 key mismatch and undeclared standalone request is refused.
+        with self.assertRaisesRegex(ValueError, "actual build meanings"):
+            metadata.validate_mojo_consumed_inputs(
+                root, legacy_layout, shipping, scope=modern_scope
+            )
+        with self.assertRaisesRegex(ValueError, "actual build meanings"):
+            metadata.validate_mojo_consumed_inputs(root, layout, shipping, scope=legacy_scope)
+        with self.assertRaisesRegex(ValueError, "not declared by this tree's quality registry"):
+            metadata.validate_mojo_consumed_inputs(
+                root,
+                legacy_layout,
+                standalone,
+                scope=self._mojo_scope(standalone_cpu=True, require_standalone_static=False),
+            )
+
+    def test_should_refuse_malformed_standalone_gates_and_positional_scope_when_checked(
+        self,
+    ) -> None:
+        # Given: copies of the live quality registry with empty, malformed, or absent Mojo blocks.
+        quality_registry = json.loads((_ROOT / "spec/quality-gates.json").read_bytes())
+        # When: mojo_has_standalone_cpu_gates evaluates each malformed registry and scope runs.
+        # Then: malformed/empty standalone_cpu_gates, missing development, and positional args fail.
+        bad_values: tuple[object, ...] = ({}, None, [])
+        for bad_value in bad_values:
+            malformed_registry = json.loads(json.dumps(quality_registry))
+            for row in malformed_registry["components"]:
+                if row["component_id"] == "mojo":
+                    row["development"]["standalone_cpu_gates"] = bad_value
+            with self.assertRaisesRegex(ValueError, "empty or malformed"):
+                metadata.mojo_has_standalone_cpu_gates(malformed_registry)
+        missing_dev_registry = json.loads(json.dumps(quality_registry))
+        for row in missing_dev_registry["components"]:
+            if row["component_id"] == "mojo":
+                del row["development"]
+        with self.assertRaisesRegex(ValueError, "development declaration is missing or malformed"):
+            metadata.mojo_has_standalone_cpu_gates(missing_dev_registry)
+        with self.assertRaises(TypeError):
+            metadata.MojoConsumedInputScope(False, True)
 
 
 if __name__ == "__main__":

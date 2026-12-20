@@ -24,7 +24,10 @@ from kamerton_benchmark.jsonio import (
 )
 from kamerton_benchmark.machine.readiness import observe_readiness
 from kamerton_benchmark.measurement import measurement_routes
-from kamerton_benchmark.measurement.measurement_build import registered_build_commands
+from kamerton_benchmark.measurement.measurement_build import (
+    BuildRunOptions,
+    registered_build_commands,
+)
 from kamerton_benchmark.measurement.measurement_work import StorageContext
 from kamerton_benchmark.measurement.session_measurement import SESSION_TIMING_SCOPE
 from kamerton_benchmark.models import load_plan
@@ -95,9 +98,14 @@ def install_fake_route_build(
     builds: list[int] = []
 
     def fake_build(
-        root: Path, engine_id: str, environment: dict[str, str], logs: Path, *, timeout_seconds: int
+        root: Path,
+        engine_id: str,
+        environment: dict[str, str],
+        logs: Path,
+        *,
+        options: BuildRunOptions,
     ) -> list[JsonValue]:
-        commands = stub_build(root, engine_id, environment, logs, timeout_seconds=timeout_seconds)
+        commands = stub_build(root, engine_id, environment, logs, options=options)
         builds.append(len(builds) + 1)
         # Different serialized proof bytes force binding to use the post-build reference.
         proof = load_json(root / receipt_path, "TEST_ONLY rebuilt compiler proof")

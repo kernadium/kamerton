@@ -67,9 +67,14 @@ def permit_source_git_only(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, .
 
 
 def synthetic_source_identity(
-    _root: Path, *, engine_id: str, git_executable: Path | None = None
+    _root: Path,
+    *,
+    engine_id: str,
+    git_executable: Path | None = None,
+    standalone_cpu: bool = False,
 ) -> JsonObject:
     """Complete explicit test-only source projection, never an observed production read set."""
+    del standalone_cpu
     assert engine_id, "the fake source caller must name its engine owner"
     assert git_executable is None or isinstance(git_executable, Path)
     return {
@@ -84,11 +89,18 @@ def synthetic_source_identity(
 
 
 def committed_synthetic_source_identity(
-    root: Path, *, engine_id: str, git_executable: Path | None = None
+    root: Path,
+    *,
+    engine_id: str,
+    git_executable: Path | None = None,
+    standalone_cpu: bool = False,
 ) -> JsonObject:
     """Capture real Git objects for the explicit fake-builder read set, not a real build."""
     return capture_source_binding(
-        root, engine_id, git_executable=git_executable or _git_executable()
+        root,
+        engine_id,
+        git_executable=git_executable or _git_executable(),
+        standalone_cpu=standalone_cpu,
     )
 
 

@@ -48,7 +48,7 @@ pytest==9.2.0 \
 rfc8785==0.1.4 \
     --hash=sha256:520d690b448ecf0703691c76e1a34a24ddcd4fc5bc41d589cb7c58ec651bcd48
 rocm==10.2.0 \
-    --hash=sha256:70170cad92d1b438cfb80571b5d19c8302d9efea7fca5b0aad2dcb8546b72fba
+    --hash=sha256:070f7d03655dcdff9199bc7961a304f55e5fc7b93622b27c27e2040e5a2be30e
 rocm-bootstrap==0.3.0 \
     --hash=sha256:62d0160ecdd86f7132dbab9aec257cb2c96327df2592b0633aa6bb56399cc095
 rocm-sdk-core==10.2.0 \

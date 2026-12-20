@@ -7,11 +7,12 @@ import secrets
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Protocol, cast
 
 from ..jsonio import BenchmarkError, JsonObject, JsonValue, canonical_json_bytes, require_string
 from ..preview.preview_page import write_page
 from ..runtime.git_runner import HEX_OBJECT_ID_PATTERN
+from ..runtime.standalone_cpu_build import STANDALONE_CPU_BUILD_FIELD
 from ..storage.store import FileStore
 
 SUMMARY_SCHEMA = "kamerton.route-run-summary/v1"
@@ -58,6 +59,87 @@ def _source_commit_field(source_commit: str | None) -> JsonObject:
     if HEX_OBJECT_ID_PATTERN.fullmatch(source_commit) is None:
         raise BenchmarkError("BENCH_ENGINE_SOURCE", "summary source_commit must be a Git commit")
     return {"source_commit": source_commit}
+
+
+class RouteEntryDescriptor(Protocol):
+    """Route identity fields recorded on every routes-summary.json entry."""
+
+    @property
+    def route_id(self) -> str: ...
+    @property
+    def engine_id(self) -> str: ...
+    @property
+    def backend_id(self) -> str: ...
+    @property
+    def device(self) -> str: ...
+
+
+class RouteEntryPlan(Protocol):
+    """Resolved route plan fields needed to format one routes-summary.json entry."""
+
+    @property
+    def descriptor(self) -> RouteEntryDescriptor: ...
+    @property
+    def tuning_roots(self) -> tuple[str, ...]: ...
+    @property
+    def reads_tuning_phase(self) -> bool: ...
+
+
+def build_route_entry(
+    plan: RouteEntryPlan,
+    *,
+    status: str,
+    state_directory: str | None,
+    tuning_fill_status: str,
+    details: JsonObject,
+) -> JsonObject:
+    """Build one canonical routes-summary.json route entry."""
+    return {
+        "route_id": plan.descriptor.route_id,
+        "engine_id": plan.descriptor.engine_id,
+        "backend_id": plan.descriptor.backend_id,
+        "device": plan.descriptor.device,
+        "status": status,
+        "state_directory": state_directory,
+        "tuning_roots": list(plan.tuning_roots),
+        "reads_tuning_phase": plan.reads_tuning_phase,
+        "tuning_fill_status": tuning_fill_status,
+        **(
+            {
+                "choice_source": details["choice_source"],
+                "tuning_applied": details["tuning_applied"],
+                "launch_choice_sources": details["launch_choice_sources"],
+            }
+            if "choice_source" in details
+            else {}
+        ),
+        "result_bundle": details.get("result_bundle"),
+        "median_ns": details.get("median_ns"),
+        **({"reason": details["reason"]} if isinstance(details.get("reason"), str) else {}),
+        "reference_check": details.get("reference_check"),
+        "error_code": details.get("error_code"),
+        "error_message": details.get("error_message"),
+        **(
+            {"exit_status": details["exit_status"]}
+            if details.get("exit_status") is not None
+            else {}
+        ),
+        **(
+            {"has_valid_failed_report": True}
+            if details.get("has_valid_failed_report") is True
+            else {}
+        ),
+        **(
+            {STANDALONE_CPU_BUILD_FIELD: True}
+            if details.get(STANDALONE_CPU_BUILD_FIELD) is True
+            else {}
+        ),
+        **(
+            {"wall_duration_ns": details["wall_duration_ns"]}
+            if type(details.get("wall_duration_ns")) is int
+            else {}
+        ),
+    }
 
 
 def build_dry_run_summary(context: SummaryContext, routes: Sequence[JsonObject]) -> JsonObject:
@@ -210,9 +292,12 @@ def attach_prior_route_attempt(
 __all__ = [
     "SUMMARY_FILENAME",
     "SUMMARY_SCHEMA",
+    "RouteEntryDescriptor",
+    "RouteEntryPlan",
     "SummaryContext",
     "attach_prior_route_attempt",
     "build_dry_run_summary",
+    "build_route_entry",
     "build_summary",
     "failure_message",
     "fsync_directory",

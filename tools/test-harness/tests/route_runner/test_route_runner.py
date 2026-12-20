@@ -17,6 +17,7 @@ from kamerton_benchmark.forward_session.reference.words import (
     FAILED_OUTPUT_CHECK_REASONS,
     NOT_ASSESSED_AGAINST_TOL001,
 )
+from kamerton_benchmark.forward_session.runtime_observation import ObservationOptions
 from kamerton_benchmark.jsonio import (
     BenchmarkError,
     JsonObject,
@@ -86,11 +87,11 @@ def _install_runner_stubs(
         settings_path: Path,
         _lock: Path,
         *,
-        gpu_device_path: Path | None = None,
-        fitness_overrides: tuple[str, ...] = (),
+        options: ObservationOptions | None = None,
     ) -> JsonObject:
-        del fitness_overrides
-        events.observed.append((settings_path.name, gpu_device_path))
+        events.observed.append(
+            (settings_path.name, None if options is None else options.gpu_device_path)
+        )
         return {"runtime_observation": {"path": f"obs/{settings_path.stem}.json"}}
 
     def fake_prepare(
@@ -123,6 +124,7 @@ def _install_runner_stubs(
         del allow_identical_replay
         return check_hook(bundle)
 
+    monkeypatch.setattr(route_runner, "require_rocm_preflight", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(route_runner, "observe_session_runtime", fake_observe)
     monkeypatch.setattr(route_runner, "prepare_session_plan", fake_prepare)
     monkeypatch.setattr(route_tuning, "execute_plan_in_store", fake_execute)

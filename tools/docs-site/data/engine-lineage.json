@@ -10,7 +10,7 @@
     {
       "id": "optimized-native",
       "title": "Hand-optimized native CPU engines",
-      "guided": "Fast CPU engines built from the same maths as the educational code. They handle several outputs at once with SIMD, fast codecs, and reused prediction memory.",
+      "guided": "Fast CPU engines built from the same math as the educational code. They handle several outputs at once with SIMD, fast codecs, and reused prediction memory.",
       "expert": "Hand-tuned native CPU engines applying register- or output-tiled SIMD matrix multiplication, vectorized codecs and resident prediction storage while honoring identical protocol and numerical contracts."
     },
     {
@@ -22,7 +22,7 @@
     {
       "id": "gpu-kernel",
       "title": "Direct GPU kernel engines",
-      "guided": "Engines whose GPU kernels are written straight for graphics chips. They control how teams of GPU threads load data and run matrix maths.",
+      "guided": "Engines whose GPU kernels are written straight for graphics chips. They control how teams of GPU threads load data and run matrix math.",
       "expert": "Low-level GPU implementations authoring explicit device kernels and vendor matrix-product dispatches (HIP/hipBLASLt, Kokkos, Triton, CubeCL) with direct control over launch geometry and memory residency."
     }
   ],

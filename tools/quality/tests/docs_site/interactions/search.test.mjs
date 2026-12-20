@@ -87,6 +87,7 @@ test('should find canonical glossary terms across synonyms, spellings, hyphens a
     ['8-bit optimizer state', 'glossary.html#optimizer-state-q8', null],
     ['q8 state', 'glossary.html#optimizer-state-q8', 'q8 state'],
     ['Q8-State', 'glossary.html#optimizer-state-q8', 'q8 state'],
+    ['quanti', 'glossary.html#optimizer-state-q8', 'quantized moments'],
     ['quantised moments', 'glossary.html#optimizer-state-q8', 'quantised moments'],
     ['quantized moments', 'glossary.html#optimizer-state-q8', 'quantized moments'],
     ['8-bit moments', 'glossary.html#optimizer-state-q8', '8-bit moments'],

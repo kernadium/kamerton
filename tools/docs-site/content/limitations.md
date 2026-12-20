@@ -82,10 +82,10 @@ The check report attached to each release lists, engine by engine, which scenari
 - **BF16 storage is declared, not attested.** Each engine declares BF16 storage through its own
   types, and some engines have tests that refuse a mismatched storage type. No project-wide check
   confirms the physical storage along a whole executed route. Outside packed matrix-multiply
-  operands, the Mojo processor route keeps its unpacked tensor views, decoded parameters and
-  optimizer state, and returned outputs and losses, BF16 codes included, in 8-byte slots: four
-  times the size of the 2-byte BF16 value; its working compute buffers keep each value at its own
-  size. That is a property of this engine's design, not of Mojo.
+  operands, the Mojo processor route keeps its unpacked tensor views, decoded parameters, and
+  returned outputs and losses, BF16 codes included, in 8-byte slots: four times the size of the
+  2-byte BF16 value. Its working compute buffers and its optimizer state keep each value at its
+  own size. That is a property of this engine's design, not of Mojo.
 - **Two positions without a per-row gradient verdict.** The per-row check compares every row of the
   weight gradients below the output layer against the reference where its wrong-answer control
   passes. In scenario 1a, for the block 1 down-projection and gate weight gradients, the per-row
@@ -99,8 +99,9 @@ The check report attached to each release lists, engine by engine, which scenari
   full numerical or multi-device qualification. In addition, Modular MAX 26.7.0
   implements `use_tf32=False` only on NVIDIA SM100 matmul dispatch and fails `gfx1151` AMDGPU
   compilation when set to `False`, so
-  `src/mojo/kamerton_mojo/kernels/modular_matrix_multiplication.mojo` keeps `use_tf32=True` (no
-  TF32 hardware path exists on AMD RDNA 3.5, so keeping it changes zero output bits on `gfx1151`).
+  `src/mojo/kamerton_mojo/kernels/modular_matrix_multiplication.mojo` keeps `use_tf32=True`. No
+  output comparison between `True` and `False` is possible on this toolchain; AMD RDNA 3.5 has no
+  documented TF32 instruction.
 - C++ Kokkos widens BF16 operands to FP32 before its Kokkos Kernels matrix multiplication. In the
   Kokkos Kernels {{fact:tool.kokkos_kernels}} builds we tested, FP32 matrix multiplication can use a tuned math library
   (BLAS on the CPU, rocBLAS on the GPU), but BF16 inputs do not use those paths.
@@ -113,6 +114,12 @@ The check report attached to each release lists, engine by engine, which scenari
   multiplication. With native BF16 multiplication on this GPU, two weights exceed their limit in a
   four-step training check that uses the engine's own gradients. Our other GPU engines do not run
   that check.
+- **The Python Triton engine computes its own exponential in the cross-entropy loss.** In the
+  Python Triton engine, we compute the exponential in the cross-entropy loss with our own
+  single-precision function instead of Triton's built-in one. `spec/decisions/NUMERICS-001.json`
+  asks for pinned standard-library functions, so this departs from that rule. The published forward
+  timings do not evaluate a loss, and the published training timings use mean squared error.
+  Neither runs this function.
 
 ## Routes and devices
 

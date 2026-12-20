@@ -33,6 +33,7 @@ from kamerton_benchmark.results.point_retries import (
 )
 from kamerton_benchmark.route_runner import runner as route_runner
 from kamerton_benchmark.route_runner.runner import RouteRunOptions, run_routes
+from kamerton_benchmark.route_runner.summary import build_route_entry
 from kamerton_benchmark.storage.store import FileStore
 from kamerton_benchmark.training_timing import runner as training_runner
 from kamerton_benchmark.training_timing.runner import TrainingRunOptions, run_training_plans
@@ -129,14 +130,14 @@ def _install_three_route_failures(
             details: JsonObject = {"error_code": code, "error_message": msg}
             if ref_check is not None:
                 details["reference_check"] = ref_check
-            return route_runner._route_entry(
+            return build_route_entry(
                 plan,
                 status="failed",
                 state_directory=state_rel,
                 tuning_fill_status="not_applicable",
                 details=details,
             )
-        return route_runner._route_entry(
+        return build_route_entry(
             plan,
             status="succeeded",
             state_directory=state_rel,

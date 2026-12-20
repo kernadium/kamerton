@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import sys
 import time
 from collections.abc import Sequence
 from contextlib import closing
@@ -21,7 +22,7 @@ from typing import cast
 
 from ..comparison.timing_routes import discover_timing_routes
 from ..forward_session.plan_preparation import PreparationOptions, prepare_session_plan
-from ..forward_session.runtime_observation import observe_session_runtime
+from ..forward_session.runtime_observation import ObservationOptions, observe_session_runtime
 from ..forward_session.runtime_routes import runtime_route, uses_runtime
 from ..jsonio import (
     BenchmarkError,
@@ -47,6 +48,11 @@ from ..publication.same_computation import (
 )
 from ..publication.tuning_phase import reads_tuning_phase
 from ..runtime.git_runner import checkout_head_commit
+from ..runtime.standalone_cpu_build import (
+    STANDALONE_CPU_BUILD_FIELD,
+    require_rocm_preflight,
+    validate_standalone_cpu_selection,
+)
 from ..storage.store import FileStore
 from . import tuning
 from .retries import (
@@ -63,6 +69,7 @@ from .summary import (
     SUMMARY_SCHEMA,
     SummaryContext,
     build_dry_run_summary,
+    build_route_entry,
     failure_message,
     require_clean_summary_target,
     write_output_copy,
@@ -101,6 +108,7 @@ class RouteRunOptions:
     fitness_overrides: tuple[str, ...] = ()
     output_path: Path | None = None
     sysfs_drm_root: Path = Path("/sys/class/drm")
+    standalone_cpu_build: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,7 +181,9 @@ def _resolve_tuning_store(plans: Sequence[_RoutePlan], explicit: Path | None) ->
     return None
 
 
-def _validate_options(plans: Sequence[_RoutePlan], options: RouteRunOptions) -> Path | None:
+def _validate_options(
+    root: Path, plans: Sequence[_RoutePlan], options: RouteRunOptions
+) -> Path | None:
     if options.tuning_fill not in _TUNING_FILL_MODES:
         raise BenchmarkError(
             "BENCH_ARGUMENTS", f"unsupported tuning fill mode: {options.tuning_fill}"
@@ -186,6 +196,10 @@ def _validate_options(plans: Sequence[_RoutePlan], options: RouteRunOptions) -> 
     elif not options.lock_path.is_absolute() or ".." in options.lock_path.parts:
         raise BenchmarkError("BENCH_MEASUREMENT_LOCK", "machine lock must be a clean absolute path")
     gpu_plans = [plan for plan in plans if plan.target == "gpu"]
+    if options.standalone_cpu_build:
+        validate_standalone_cpu_selection(
+            root, tuple(plan.descriptor.engine_id for plan in plans), has_gpu=bool(gpu_plans)
+        )
     if options.gpu_device_path is not None:
         if not gpu_plans:
             raise BenchmarkError(
@@ -206,7 +220,7 @@ def _dry_run_projection(
     context: SummaryContext,
 ) -> JsonObject:
     routes: list[JsonObject] = [
-        _route_entry(
+        build_route_entry(
             plan,
             status="planned",
             state_directory=None,
@@ -222,7 +236,7 @@ def _dry_run_projection(
                     ),
                 ),
             ),
-            details={},
+            details={STANDALONE_CPU_BUILD_FIELD: True} if options.standalone_cpu_build else {},
         )
         for plan in plans
     ]
@@ -274,61 +288,17 @@ def _run_reference_check(
     return summary, refusal
 
 
-def _route_entry(
-    plan: _RoutePlan,
-    *,
-    status: str,
-    state_directory: str | None,
-    tuning_fill_status: str,
-    details: JsonObject,
-) -> JsonObject:
-    return {
-        "route_id": plan.descriptor.route_id,
-        "engine_id": plan.descriptor.engine_id,
-        "backend_id": plan.descriptor.backend_id,
-        "device": plan.descriptor.device,
-        "status": status,
-        "state_directory": state_directory,
-        "tuning_roots": list(plan.tuning_roots),
-        "reads_tuning_phase": plan.reads_tuning_phase,
-        "tuning_fill_status": tuning_fill_status,
-        **(
-            {
-                "choice_source": details["choice_source"],
-                "tuning_applied": details["tuning_applied"],
-                "launch_choice_sources": details["launch_choice_sources"],
-            }
-            if "choice_source" in details
-            else {}
-        ),
-        "result_bundle": details.get("result_bundle"),
-        "median_ns": details.get("median_ns"),
-        **({"reason": details["reason"]} if isinstance(details.get("reason"), str) else {}),
-        "reference_check": details.get("reference_check"),
-        "error_code": details.get("error_code"),
-        "error_message": details.get("error_message"),
-        **(
-            {"exit_status": details["exit_status"]}
-            if details.get("exit_status") is not None
-            else {}
-        ),
-        **(
-            {"has_valid_failed_report": True}
-            if details.get("has_valid_failed_report") is True
-            else {}
-        ),
-        **(
-            {"wall_duration_ns": details["wall_duration_ns"]}
-            if type(details.get("wall_duration_ns")) is int
-            else {}
-        ),
-    }
-
-
 def _resolve_route_inputs(
     root: Path, plan: _RoutePlan, options: RouteRunOptions
 ) -> tuple[Path | None, Path | None]:
     assert options.lock_path is not None
+    if not options.standalone_cpu_build:
+        require_rocm_preflight(
+            root,
+            plan.descriptor.engine_id,
+            plan.descriptor.requested_execution,
+            route=plan.route_row,
+        )
     gpu_path: Path | None = None
     if plan.target == "gpu":
         resolved = resolve_gpu_device_path(
@@ -344,8 +314,11 @@ def _resolve_route_inputs(
             root,
             plan.descriptor.template_path,
             options.lock_path,
-            gpu_device_path=gpu_path,
-            fitness_overrides=options.fitness_overrides,
+            options=ObservationOptions(
+                gpu_device_path=gpu_path,
+                fitness_overrides=options.fitness_overrides,
+                standalone_cpu_build=options.standalone_cpu_build,
+            ),
         )
         obs_ref = require_object(observed["runtime_observation"], "runtime observation")
         runtime_obs_path = Path(require_string(obs_ref["path"], "runtime observation path"))
@@ -381,6 +354,7 @@ def _prepare_and_measure_route(
             runtime_observation=runtime_obs_path,
             workload_profile=options.workload_profile,
             fitness_overrides=options.fitness_overrides,
+            standalone_cpu_build=options.standalone_cpu_build,
         ),
     )
     correctness_plan = Path(
@@ -468,7 +442,9 @@ def _run_one_route(
                 target.root, (target.parent_store, route_store), plan, options, progress
             )
         details["wall_duration_ns"] = max(1, time.perf_counter_ns() - started_ns)
-        return _route_entry(
+        if options.standalone_cpu_build:
+            details[STANDALONE_CPU_BUILD_FIELD] = True
+        return build_route_entry(
             plan,
             status=status,
             state_directory=progress.state_directory,
@@ -476,12 +452,15 @@ def _run_one_route(
             details=details,
         )
     except (BenchmarkError, OSError, ValueError) as error:
-        return _route_entry(
+        failure_details = route_failure_details(error, max(1, time.perf_counter_ns() - started_ns))
+        if options.standalone_cpu_build:
+            failure_details[STANDALONE_CPU_BUILD_FIELD] = True
+        return build_route_entry(
             plan,
             status="failed",
             state_directory=progress.state_directory,
             tuning_fill_status=progress.tuning_fill_status,
-            details=route_failure_details(error, max(1, time.perf_counter_ns() - started_ns)),
+            details=failure_details,
         )
 
 
@@ -489,9 +468,17 @@ def run_routes(root: Path, store: FileStore, options: RouteRunOptions) -> JsonOb
     """Run every selected registered forward-session route and persist a complete summary."""
     resolved_root = root.resolve(strict=True)
     plans = select_routes(resolved_root, device=options.device, route_selectors=options.routes)
-    store_path = _validate_options(plans, options)
+    store_path = _validate_options(resolved_root, plans, options)
     if not options.dry_run:
         require_clean_summary_target(store)
+    if options.standalone_cpu_build:
+        for plan in plans:
+            print(
+                f"NOT PUBLISHABLE: route {plan.descriptor.route_id} runs with "
+                "--standalone-cpu-build",
+                file=sys.stderr,
+                flush=True,
+            )
     context = SummaryContext(
         device_filter=options.device,
         tuning_fill=options.tuning_fill,

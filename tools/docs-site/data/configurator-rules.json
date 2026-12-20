@@ -34,7 +34,7 @@
       "verdict": "unusual",
       "when": [{"task": "training"}, {"family": ["working", ["integer", "quantized"]]}],
       "title": "Training through integer or few-level working weights",
-      "guided": "The network's maths needs a slope for every weight to learn. Weights that jump between a few fixed values have no useful slope, so training through them needs a special trick that this network does not use.",
+      "guided": "The network's math needs a slope for every weight to learn. Weights that jump between a few fixed values have no useful slope, so training through them needs a special trick that this network does not use.",
       "expert": "Rounding to an integer or few-level grid has a zero derivative almost everywhere, so back-propagation through quantized working weights needs a straight-through or similar estimator. GRAPH-001 defines no such estimator; the memory figures are an estimate of storage only.",
       "basis": "GRAPH-001 (the graph defines no quantization estimator) and first principles."
     },

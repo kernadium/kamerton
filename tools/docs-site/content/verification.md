@@ -73,7 +73,7 @@ per-engine runtime memory-pool settings):
   `/proc/<pid>/fdinfo` (`drm-memory-vram` and `drm-memory-gtt`, deduplicated by `drm-client-id`) at
   nominal 100 ms or shorter cooperative polling on the harness's I/O selector loop (actual polling
   intervals can vary under event-loop scheduling jitter, and transient spikes between polls can be
-  missed) plus a mandatory final poll after `RUN(N)` acknowledgement; the figure **reports the
+  missed) plus a mandatory final poll after `RUN(N)` acknowledgment; the figure **reports the
   memory the process holds, which includes runtime/allocator pool memory**. To disable upfront XLA
   device reservation in measured runs, the harness unconditionally sets and enforces
   `XLA_PYTHON_CLIENT_PREALLOCATE=false` (`python_jax`) and

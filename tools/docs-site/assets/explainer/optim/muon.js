@@ -411,7 +411,7 @@ export function muonDefs(model) {
   return [
     { id: 'muon-variant', title: { guided: 'Muon: another optimizer', expert: 'Muon: the exact variant' }, spec: 'variant', caption: {
       simple: `${tag}Muon treats each hidden table of weights as a whole: momentum ${num(m.beta)} with a look-ahead, ${m.iterations} Newton–Schulz rounds, and AdamW’s learning rate and weight decay.`,
-      expert: `${tag}${beforeParen(m.source?.variant)}: β = ${num(m.beta)} (Nesterov EMA); ${m.iterations} quintic iterations with (a, b, c) = (${m.coeffs.map(num).join(', ')}) after floored Frobenius normalisation (floor ${sig(m.nsEps, 2)}). ${firstSentence(NSd.precision)} Muon: ${muonList}. AdamW: ${adamList}.` } },
+      expert: `${tag}${beforeParen(m.source?.variant)}: β = ${num(m.beta)} (Nesterov EMA); ${m.iterations} quintic iterations with (a, b, c) = (${m.coeffs.map(num).join(', ')}) after floored Frobenius normalization (floor ${sig(m.nsEps, 2)}). ${firstSentence(NSd.precision)} Muon: ${muonList}. AdamW: ${adamList}.` } },
     { id: 'g-muon-where', title: 'Where Muon is built', spec: 'status', tracks: GONLY, caption: {
       simple: 'It is built in the reference implementation and the .NET educational engine, while every engine includes AdamW.',
       expert: 'Implemented in the canonical reference and the .NET educational engine; every engine includes AdamW.' } },

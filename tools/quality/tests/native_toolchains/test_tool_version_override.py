@@ -7,11 +7,14 @@ from pathlib import Path
 
 import pytest
 from kamerton_build import cli, doctor, execution, native_rows
+from kamerton_build.prerequisites import host_prerequisites
 from kamerton_build.registry import BuildError, Registry
 from kamerton_quality.coverage_rust import coverage_rust_environment
 
 from tools.quality.tests.build_frontdoor.build_frontdoor_support import (
     matching_tool_versions,
+    populate_fixture_rocm_sdk,
+    populate_fixture_rust_homes,
     repository,
 )
 
@@ -28,10 +31,14 @@ def _stub_mismatched_node(
 ) -> None:
     versions = matching_tool_versions(registry)
     versions["node"] = observed_node
+    populate_fixture_rust_homes(registry.root, monkeypatch)
+    monkeypatch.delenv(host_prerequisites.BROWSER_ENV_VAR, raising=False)
 
     def probe(argv: list[str], _root: str) -> tuple[bool, str]:
         if missing_tool is not None and argv[0] == missing_tool:
             return False, f"Missing {missing_tool}"
+        if "--dump-dom" in argv:
+            return True, "<html><head></head><body></body></html>"
         if argv[:2] == ["rustup", "run"]:
             return True, f"cargo {registry.version('rust')}"
         if argv[0] in versions:
@@ -39,9 +46,14 @@ def _stub_mismatched_node(
         return True, f"Python {registry.version('python')}.10"
 
     monkeypatch.setattr(doctor, "_probe", probe)
+    missing_names = (
+        frozenset(host_prerequisites.BROWSER_CANDIDATES)
+        if missing_tool == "chromium-browser"
+        else ({missing_tool} if missing_tool is not None else frozenset())
+    )
     monkeypatch.setattr(
         "kamerton_build.doctor.shutil.which",
-        lambda name: None if name == missing_tool else "/fixture/tool",
+        lambda name: None if name in missing_names else "/fixture/tool",
     )
 
 
@@ -168,7 +180,9 @@ def test_should_propagate_non_release_marker_when_setup_and_native_use_override(
     monkeypatch.setattr(execution, "run_command", lambda *_args, **_kwargs: 0)
     monkeypatch.setattr(execution, "_quality_ready", lambda *_args: None)
     monkeypatch.setattr(execution, "source_banner", lambda _root: "source: fixture, worktree clean")
-    monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", lambda *_args: {})
+    monkeypatch.setattr(
+        coverage_rust_environment, "registered_gate_inputs", lambda *_args, **_kwargs: {}
+    )
     monkeypatch.setattr(native_rows, "run_logged", lambda *_args, **_kwargs: 0)
     rows = registry.select(None, "rust_educational")
     # When: default setup/build refuse, while explicit override runs both and emits warnings.
@@ -199,10 +213,26 @@ def test_should_propagate_non_release_marker_when_setup_and_native_use_override(
 
 def _stub_matched_runs(registry: Registry, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("ROCM_PATH", raising=False)
+    monkeypatch.delenv(host_prerequisites.BROWSER_ENV_VAR, raising=False)
+    populate_fixture_rust_homes(registry.root, monkeypatch)
+    fixture_rocm = populate_fixture_rocm_sdk(tmp_path / ".fixture-rocm")
+    monkeypatch.setattr("kamerton_build.rocm_environment.DEFAULT_ROCM_ROOT", fixture_rocm)
+    monkeypatch.setenv("PATH", (fixture_rocm / "bin").as_posix())
+    fixture_llvm_data = tmp_path / ".fixture-llvm-data"
+    fixture_llvm_cache = tmp_path / ".fixture-llvm-cache"
+    (fixture_llvm_data / "tracel/tracel-llvm-23.1.0-4").mkdir(parents=True, exist_ok=True)
+    fixture_llvm_cache.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("KAMERTON_LLVM_DATA_HOME", fixture_llvm_data.as_posix())
+    monkeypatch.setenv("KAMERTON_LLVM_BUNDLE_CACHE", fixture_llvm_cache.as_posix())
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
     versions = matching_tool_versions(registry)
     versions["chromium-browser"] = "Chromium 158.0.8127.36"
 
     def probe(argv: list[str], _root: str) -> tuple[bool, str]:
+        if "--dump-dom" in argv:
+            return True, "<html><head></head><body></body></html>"
+        if argv == ["hipconfig", "--rocmpath"]:
+            return True, fixture_rocm.as_posix()
         if argv[:2] == ["rustup", "run"]:
             return True, f"cargo {registry.version('rust')}"
         primary = {
@@ -223,7 +253,9 @@ def _stub_matched_runs(registry: Registry, tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setattr(execution, "selected_quality_host", lambda _root: True)
     monkeypatch.setattr(execution, "source_banner", lambda _root: "source: fixture, worktree clean")
     monkeypatch.setattr(execution, "run_verification", lambda *_args, **_kwargs: 0)
-    monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", lambda *_args: {})
+    monkeypatch.setattr(
+        coverage_rust_environment, "registered_gate_inputs", lambda *_args, **_kwargs: {}
+    )
     monkeypatch.setattr(native_rows, "run_logged", lambda *_args, **_kwargs: 0)
 
 
@@ -259,7 +291,9 @@ def test_should_refuse_integrated_check_before_launching_verifier_when_tool_mism
         doctor,
         "_probe",
         lambda argv, root: (
-            (True, observed_output) if argv[0] == mismatched_tool else original_probe(argv, root)
+            (True, observed_output)
+            if argv[0] == mismatched_tool and "--dump-dom" not in argv
+            else original_probe(argv, root)
         ),
     )
     launched: list[list[str]] = []

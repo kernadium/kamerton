@@ -72,10 +72,12 @@ def observe_machine_identity(
     }
 
 
-def observe_source_checkout(root: Path, engine_id: str) -> JsonObject:
+def observe_source_checkout(
+    root: Path, engine_id: str, *, standalone_cpu: bool = False
+) -> JsonObject:
     """The commit whose files the engine's consumed inputs match, when the checkout has one."""
     try:
-        paths, _versions = declared_source_inputs(root, engine_id)
+        paths, _versions = declared_source_inputs(root, engine_id, standalone_cpu=standalone_cpu)
         tree = verified_input_tree(root, paths)
     except (BenchmarkSourceError, BenchmarkError, OSError, ValueError) as error:
         return {
@@ -111,15 +113,16 @@ def observe_run_identity(
     engine_id: str,
     gpu_device_path: str | None,
     *,
-    sys_root: Path = Path("/sys"),
-    proc_root: Path = Path("/proc"),
+    host_roots: tuple[Path, Path] = (Path("/sys"), Path("/proc")),
+    standalone_cpu: bool = False,
 ) -> JsonObject:
     """The session-start additions: machine, source checkout, and stable power policy."""
+    sys_root, proc_root = host_roots
     return {
         "machine": observe_machine_identity(
             gpu_device_path, sys_root=sys_root, proc_root=proc_root
         ),
-        "source_checkout": observe_source_checkout(root, engine_id),
+        "source_checkout": observe_source_checkout(root, engine_id, standalone_cpu=standalone_cpu),
         "power_policy": observe_session_power_policy(
             sys_root, gpu_device_path=gpu_device_path, proc_root=proc_root
         ),

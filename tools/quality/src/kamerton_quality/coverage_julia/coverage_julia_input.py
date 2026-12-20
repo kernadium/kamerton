@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import rfc8785
-from kamerton_build import gpu_authority, shared_tools
+from kamerton_build import gpu_authority, process_environment, shared_tools
 
 from ..coverage_core.coverage_source import CoverageContribution, counts_document
 from ..coverage_cpp import coverage_cpp
@@ -20,6 +20,7 @@ from ..coverage_evidence.coverage_raw_bindings import (
 )
 from ..coverage_execution import coverage_environment
 from ..execution_resources import run_forwarded
+from ..gate_registry import load_json_object
 from ..source_ownership.source_ownership import SourceOwnershipError, load_source_ownership
 from . import coverage_julia as julia
 from . import coverage_julia_bridge as bridge
@@ -366,6 +367,12 @@ def _julia_environment(
     return coverage_environment.julia_native_child(closed, {**runner_environment, **source})
 
 
+def _resolve_depot_setting(value: str) -> str:
+    return os.pathsep.join(
+        Path(path).resolve(strict=True).as_posix() for path in value.split(os.pathsep)
+    )
+
+
 def _julia_route_environment(
     root: Path, argv: tuple[str, ...], environment: Mapping[str, str]
 ) -> Mapping[str, str]:
@@ -373,11 +380,11 @@ def _julia_route_environment(
     route = _REACTANT_COVERAGE_ROUTES.get(argv[-1])
     if route is None:
         return environment
-    depots = shared_tools.julia_depot_path(root, reactant_route=route).split(os.pathsep)
-    resolved = os.pathsep.join(Path(path).resolve(strict=True).as_posix() for path in depots)
     selected = {
         **environment,
-        "JULIA_DEPOT_PATH": resolved,
+        "JULIA_DEPOT_PATH": _resolve_depot_setting(
+            shared_tools.julia_depot_path(root, reactant_route=route)
+        ),
         "KAMERTON_REACTANT_DEVICE_OPTIMIZER_BACKEND": route,
     }
     if route == "cpu":
@@ -385,6 +392,97 @@ def _julia_route_environment(
             gpu_authority.HIDDEN_DEVICES, REACTANT_GPU="none", REACTANT_GPU_VERSION="none"
         )
     return selected
+
+
+def _julia_build_candidates(component: Mapping[str, object], route: str) -> tuple[object, str]:
+    if route == "cpu":
+        development = component.get("development")
+        standalone = (
+            development.get("standalone_cpu_gates") if isinstance(development, dict) else None
+        )
+        return standalone.get("build") if isinstance(standalone, dict) else None, "build-cpu"
+    gates = component.get("gates")
+    return gates.get("build") if isinstance(gates, dict) else None, "build"
+
+
+def _registered_julia_build_row(quality_registry_path: Path, route: str) -> tuple[str, ...]:
+    """Read the registered CPU or ROCm Julia quality.jl build row directly from the registry."""
+    if route not in shared_tools.JULIA_REACTANT_ROUTES:
+        raise ValueError(f"unknown Julia coverage precompile route: {route}")
+    components = load_json_object(quality_registry_path).get("components")
+    rows = [
+        row
+        for row in (components if isinstance(components, list) else [])
+        if isinstance(row, dict) and row.get("component_id") == "julia"
+    ]
+    if len(rows) != 1:
+        raise CoverageArtifactError("registered julia quality component is absent")
+    candidates, expected_gate = _julia_build_candidates(rows[0], route)
+    matched = [
+        tuple(command)
+        for command in (candidates if isinstance(candidates, list) else [])
+        if isinstance(command, list)
+        and all(isinstance(token, str) and token for token in command)
+        and tuple(command[-2:]) == (f"{julia.JULIA_ROOT}/quality.jl", expected_gate)
+    ]
+    if len(matched) != 1:
+        raise CoverageArtifactError(
+            f"registered julia {route} precompile command is missing or ambiguous"
+        )
+    return matched[0]
+
+
+def _julia_precompile_launch(
+    root: Path,
+    quality_registry_path: Path,
+    host: Path,
+    route: str,
+    environment: Mapping[str, str],
+) -> tuple[tuple[str, ...], Mapping[str, str]]:
+    """Build the closed launch argv and env from the registered build row and julia_row_inputs."""
+    row = _registered_julia_build_row(quality_registry_path, route)
+    parsed = process_environment.parse_env_prefix(row)
+    if not parsed.command or parsed.command[0] != "julia":
+        raise CoverageArtifactError("registered julia precompile command does not invoke julia")
+    stripped = (*gpu_authority.HIDDEN_DEVICES, shared_tools.JULIA_ROCM_DEPOT_SETTING, *parsed.unset)
+    selected = {name: value for name, value in environment.items() if name not in stripped}
+    selected.update(parsed.assignments)
+    for name, value in shared_tools.julia_row_inputs(root, row).items():
+        selected[name] = _resolve_depot_setting(value)
+    selected["KAMERTON_REACTANT_DEVICE_OPTIMIZER_BACKEND"] = route
+    if route == "cpu":
+        selected.update(gpu_authority.HIDDEN_DEVICES)
+    return (host.as_posix(), *parsed.command[1:]), selected
+
+
+def _ensure_julia_precompiled(
+    state: _RunState,
+    host: Path,
+    environment: Mapping[str, str],
+    route: str,
+    *,
+    log_stem: Path | None = None,
+) -> int:
+    """Precompile the route's compile depot once before cold Julia coverage commands run."""
+    if route in state.julia_precompiled_routes:
+        return 0
+    precompile_argv, precompile_env = _julia_precompile_launch(
+        state.root, state.paths.quality_registry_path, host, route, environment
+    )
+    precompile_log = (
+        None if log_stem is None else log_stem.with_name(f"{log_stem.name}.precompile-{route}")
+    )
+    exit_code = run_forwarded(
+        precompile_argv,
+        cwd=state.root,
+        env=precompile_env,
+        log_stem=precompile_log,
+    )
+    if exit_code == 0:
+        state.julia_precompiled_routes.add(route)
+        if route == "rocm":
+            state.julia_precompiled_routes.add("cpu")
+    return exit_code
 
 
 def _launch_julia_command(
@@ -396,6 +494,12 @@ def _launch_julia_command(
 ) -> tuple[tuple[str, ...], int]:
     if state.julia_host is None or state.julia_environment is None or argv[0] != "julia":
         raise error("the activated Julia coverage host is absent")
+    route = _REACTANT_COVERAGE_ROUTES.get(argv[-1], "cpu")
+    precompile_exit = _ensure_julia_precompiled(
+        state, state.julia_host, state.julia_environment, route, log_stem=log_stem
+    )
+    if precompile_exit != 0:
+        return argv, precompile_exit
     exit_code = run_forwarded(
         (state.julia_host.as_posix(), *argv[1:]),
         cwd=state.root,

@@ -149,7 +149,7 @@ def _assert_ranked_device_tables(projected: PreviewResults, page: str) -> None:
 
 
 def test_should_rank_rows_within_device_when_rendering_labeled_and_pytorch_results(
-    checkout: Path,
+    checkout: Path, v010_root: Path
 ) -> None:
     # Given: GPU and CPU rows on batch 1 mixing complete ranked rows, a labeled row sitting between
     # rank 1 and rank 2, a PyTorch comparison row sitting between ranked rows, an unusable row with
@@ -188,7 +188,7 @@ def test_should_rank_rows_within_device_when_rendering_labeled_and_pytorch_resul
     for row in rows:
         _put(checkout, canonical_json_bytes(row))
     # When: reading preview results directly through the real reader.
-    projected = read_preview_results(ROOT, _pin(checkout))
+    projected = read_preview_results(v010_root, _pin(checkout))
     page = projected.markdown()
     # Then: framing sentence, PyTorch disclosures, READY evidence, and ranked tables render.
     assert FRAMING_SENTENCE in page
@@ -221,14 +221,14 @@ def test_should_rank_rows_within_device_when_rendering_labeled_and_pytorch_resul
     ],
 )
 def test_should_reject_invalid_load_to_ready_ns_when_validating_public_row(
-    bad_loads: list[str],
+    v010_root: Path, bad_loads: list[str]
 ) -> None:
     # Given: a public forward row carrying an invalid load_to_ready_ns array.
     row = _make_b1_row("cpp-hip-forward-session", "2000000", load_to_ready_ns=bad_loads)
     # When: fail-closed public row validation checks the row.
     # Then: every invalid load_to_ready_ns array raises BenchmarkError.
     with pytest.raises(BenchmarkError, match=r"load_to_ready_ns|load to ready"):
-        validate_public_result(row, root=ROOT)
+        validate_public_result(row, root=v010_root)
 
 
 def test_should_key_notes_by_route_and_escape_cells_when_formatting_time_limitations() -> None:
@@ -252,7 +252,7 @@ def test_should_key_notes_by_route_and_escape_cells_when_formatting_time_limitat
     )
     # When: the route-keyed slow-engine limitations are rendered to Markdown.
     rendered = format_slow_engine_limitations_markdown(notes)
-    # Then: julia-cpu stays not yet known while julia-reactant-cpu carries its own note; factual
+    # Then: julia-cpu stays unknown while julia-reactant-cpu carries its own note; factual
     # technical terms are accepted without regex refusal; and table-breaking chars are escaped.
     assert WHERE_TIME_GOES_HEADING in rendered
     assert (

@@ -63,9 +63,13 @@ def gate_resources(component: str, gate: str, argv: Sequence[str]) -> frozenset[
         resources.add("coverage-evidence")
     if gate == "test" and (
         (component.startswith("cpp_") and any("gate-device" in arg for arg in argv))
-        # Only Mojo's GPU test row runs on device; test-mojo-cpu-gates is host-only.
-        or component == "python_iree"
-        or (component == "mojo" and "test-mojo-cpu-gates" not in argv)
+        # Only Mojo's GPU test row runs on device; CPU gate targets are host-only.
+        or (component == "python_iree" and "not rocm" not in argv)
+        or (
+            component == "mojo"
+            and "test-mojo-cpu-gates" not in argv
+            and "test-mojo-cpu-only-gates" not in argv
+        )
         # The JAX test gate's second row runs the ROCm-marked tests on the device.
         or (component == "python_jax" and "JAX_PLATFORMS=rocm" in argv)
         # The Triton test gate's last row selects the ROCm-marked tests; its host row does not.

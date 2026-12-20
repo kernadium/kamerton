@@ -29,6 +29,31 @@ EXPECTED_MAX_VERSION := 26.7.0
 # attributes and code and needs its own image evidence and device qualification.
 KFD_TOPOLOGY_NODES ?= /sys/class/kfd/kfd/topology/nodes
 KFD_DEVICE ?= /dev/kfd
+MOJO_STANDALONE_CPU ?= 0
+_MOJO_STANDALONE_CPU_ONLY_GOALS := Release-cpu build-mojo-engine-cpu \
+	mojo-standalone-cpu-build-inputs typecheck-mojo-engine-cpu \
+	_typecheck-mojo-engine-cpu format-mojo-cpu lint-mojo-native-cpu \
+	test-mojo-cpu-only-gates test-max-link-transport-cpu-only \
+	test-max-link-file-hash-cpu-only
+ifeq ($(MOJO_STANDALONE_CPU),0)
+ifneq ($(strip $(MAKECMDGOALS)),)
+ifeq ($(strip $(filter-out $(_MOJO_STANDALONE_CPU_ONLY_GOALS),$(MAKECMDGOALS))),)
+MOJO_STANDALONE_CPU := 1
+endif
+endif
+endif
+ifeq ($(MOJO_STANDALONE_CPU),1)
+MOJO_DETECTED_ACCELERATORS :=
+MOJO_MAX_TARGET_ACCELERATOR :=
+MOJO_MAX_TARGET_FLAGS :=
+MOJO_CPU_TARGET_FLAGS :=
+override export ROCR_VISIBLE_DEVICES := -1
+override export HIP_VISIBLE_DEVICES := -1
+override export CUDA_VISIBLE_DEVICES :=
+# Explicit per-command prefix repeats the override exports so static recipe
+# checks verify the hidden-GPU mask directly on build, typecheck, and probe commands.
+MOJO_STANDALONE_NO_GPU_ENV := env ROCR_VISIBLE_DEVICES=-1 HIP_VISIBLE_DEVICES=-1 CUDA_VISIBLE_DEVICES=
+else
 MOJO_DETECTED_ACCELERATORS := $(shell cat $(KFD_TOPOLOGY_NODES)/*/properties 2>/dev/null \
 	| awk '$$1 == "gfx_target_version" && $$2 > 0 { printf "gfx%d%x%x\n", $$2 / 10000, ($$2 / 100) % 100, $$2 % 100 }' \
 	| sort -u)
@@ -38,6 +63,8 @@ MOJO_MAX_TARGET_FLAGS := --target-accelerator=$(strip $(MOJO_MAX_TARGET_ACCELERA
 # GPU to look for one. With no GPU and no override there is nothing to open, and
 # they compile for no accelerator.
 MOJO_CPU_TARGET_FLAGS := $(if $(strip $(MOJO_MAX_TARGET_ACCELERATOR)),$(MOJO_MAX_TARGET_FLAGS))
+MOJO_STANDALONE_NO_GPU_ENV :=
+endif
 # Every Mojo compile and run treats compiler warnings as errors by default.
 # Override MOJO_WERROR_FLAGS= (empty) only when diagnosing warnings under a
 # newer Mojo compiler before fixing them.
@@ -52,19 +79,19 @@ MOJO_BUILD_JOBS ?= 4
 MOJO_CPU_GATE_JOBS ?= $(MOJO_BUILD_JOBS)
 MOJO_TEST_JOBS ?= $(MOJO_BUILD_JOBS)
 MOJO_TEST_INPUTS_STAMP := build/mojo/.mojo-inputs.sha256
+MOJO_CPU_ONLY_ROOT := build/mojo/cpu-only
+MOJO_CPU_ONLY_TEST_STAMP := $(MOJO_CPU_ONLY_ROOT)/.mojo-inputs.sha256
 FORMATTER_SHIM_MANIFEST := src/rust/ryu-js-ffi/Cargo.toml
 FORMATTER_SHIM_TARGET_DIRECTORY := build/rust
 FORMATTER_SHIM_STATIC_LIBRARY := $(FINAL_ROOT)/build/rust/release/libkamerton_ryu_js_ffi.a
 FORMATTER_SHIM_KAT := src/mojo/tests/ryu_js_formatter_ffi_kat.mojo
-FORMATTER_SHIM_KAT_BINARY := build/mojo/ryu_js_formatter_ffi_kat
-FORMATTER_SHIM_STRICT_KAT_BINARY := build/mojo/ryu_js_formatter_ffi_kat_strict
 CONFIGURATION_CODEC_KAT := src/mojo/tests/configuration/configuration_codec_kat.mojo
-CONFIGURATION_CODEC_KAT_BINARY := build/mojo/configuration_codec_kat
-CONFIGURATION_CODEC_STRICT_KAT_BINARY := build/mojo/configuration_codec_kat_strict
 # Native candidate target: Linux/POSIX filesystem glue and libc only; no registration or GPU claim.
 NATIVE_ARTIFACT_OBJECT := build/mojo/posix_artifacts.o
 NATIVE_BUILD_INPUT_OBJECT := build/mojo/embedded_build_inputs.o
+NATIVE_BUILD_INPUT_CPU_OBJECT := $(MOJO_CPU_ONLY_ROOT)/embedded_build_inputs.o
 MAX_QUERY_TRANSPORT_OBJECT := build/mojo/max_gpu_query_transport.o
+MAX_QUERY_TRANSPORT_CPU_OBJECT := build/mojo/cpu-only/max_gpu_query_transport_cpu_only.o
 MAX_LINK_TRANSPORT_OBJECT := build/mojo/max_gpu_link_transport.o
 # Existing JIT recipes use shared-library packaging, not AOT .o/.a inputs.
 # Check the loader against the active C ABI/source; shipping AOT still links
@@ -73,6 +100,27 @@ MAX_JIT_SUPPORT_LIBRARY := build/mojo/libmojo_jit_support.so
 MAX_JIT_SUPPORT_SOURCES := src/mojo/native/posix_artifacts.c \
 	src/mojo/native/embedded_build_inputs.c src/mojo/native/max_gpu_query_transport.c \
 	src/mojo/native/max_gpu_link_transport.c
+MAX_JIT_SUPPORT_CPU_LIBRARY := $(MOJO_CPU_ONLY_ROOT)/libmojo_jit_support.so
+MAX_JIT_SUPPORT_CPU_SOURCES := src/mojo/native/posix_artifacts.c \
+	src/mojo/native/embedded_build_inputs.c src/mojo/native/max_gpu_query_transport_cpu_only.c \
+	src/mojo/native/max_gpu_link_transport.c
+ifeq ($(MOJO_STANDALONE_CPU),1)
+MOJO_ACTIVE_OUT_ROOT := $(MOJO_CPU_ONLY_ROOT)
+MOJO_ACTIVE_TEST_STAMP := $(MOJO_CPU_ONLY_TEST_STAMP)
+MOJO_ACTIVE_BUILD_INPUT_OBJECT := $(NATIVE_BUILD_INPUT_CPU_OBJECT)
+MOJO_ACTIVE_QUERY_TRANSPORT_OBJECT := $(MAX_QUERY_TRANSPORT_CPU_OBJECT)
+MOJO_ACTIVE_JIT_SUPPORT_LIBRARY := $(MAX_JIT_SUPPORT_CPU_LIBRARY)
+else
+MOJO_ACTIVE_OUT_ROOT := build/mojo
+MOJO_ACTIVE_TEST_STAMP := $(MOJO_TEST_INPUTS_STAMP)
+MOJO_ACTIVE_BUILD_INPUT_OBJECT := $(NATIVE_BUILD_INPUT_OBJECT)
+MOJO_ACTIVE_QUERY_TRANSPORT_OBJECT := $(MAX_QUERY_TRANSPORT_OBJECT)
+MOJO_ACTIVE_JIT_SUPPORT_LIBRARY := $(MAX_JIT_SUPPORT_LIBRARY)
+endif
+FORMATTER_SHIM_KAT_BINARY := $(MOJO_ACTIVE_OUT_ROOT)/ryu_js_formatter_ffi_kat
+FORMATTER_SHIM_STRICT_KAT_BINARY := $(MOJO_ACTIVE_OUT_ROOT)/ryu_js_formatter_ffi_kat_strict
+CONFIGURATION_CODEC_KAT_BINARY := $(MOJO_ACTIVE_OUT_ROOT)/configuration_codec_kat
+CONFIGURATION_CODEC_STRICT_KAT_BINARY := $(MOJO_ACTIVE_OUT_ROOT)/configuration_codec_kat_strict
 # Retained formatter native-static-libs; re-attest if its Rust toolchain changes.
 MAX_JIT_RUST_NATIVE_LIBRARIES := -lgcc_s -lutil -lrt -lpthread -lm -ldl -lc
 MAX_COMPILED_ROUTE_EVIDENCE ?=
@@ -80,24 +128,22 @@ MAX_COMPILED_ROUTE_EVIDENCE ?=
 # receives the size and SHA-256 that stat and sha256sum measure at build time,
 # so a container update that replaces the file cannot leave the test stale.
 # The SDK location: ROCM_PATH when set, otherwise discovered once from hipconfig in PATH.
-ifeq ($(origin ROCM_PATH),undefined)
+# Standalone CPU mode never queries hipconfig; SDK-consuming targets validate via verify-rocm-sdk.
+ifeq ($(MOJO_STANDALONE_CPU),1)
+ROCM_PATH :=
+else ifeq ($(origin ROCM_PATH),undefined)
 ROCM_PATH := $(strip $(shell hipconfig --rocmpath 2>/dev/null))
 else
 ROCM_PATH := $(strip $(ROCM_PATH))
 endif
-ifeq ($(ROCM_PATH),)
-$(error ROCM_PATH is empty and hipconfig --rocmpath was not found on PATH; set ROCM_PATH to an existing ROCm SDK directory)
-endif
-ifeq ($(wildcard $(ROCM_PATH)/.),)
-$(error ROCM_PATH="$(ROCM_PATH)" does not name an existing ROCm SDK directory)
-endif
-MAX_STREAM_HASH_FILE ?= $(realpath $(ROCM_PATH)/lib/llvm/lib/libLLVM.so.24.0git)
-ROCM_INCLUDE_ROOT ?= $(ROCM_PATH)/include
+MAX_STREAM_HASH_FILE ?= $(if $(ROCM_PATH),$(realpath $(ROCM_PATH)/lib/llvm/lib/libLLVM.so.24.0git))
+ROCM_INCLUDE_ROOT ?= $(if $(ROCM_PATH),$(ROCM_PATH)/include)
 MOJO_DECISION_DIRECTORY ?= $(FINAL_ROOT)/spec/decisions
-NATIVE_ENGINE_BINARY := build/mojo/native-process-fixture/kamerton-engine-mojo
+NATIVE_ENGINE_BINARY := $(MOJO_ACTIVE_OUT_ROOT)/native-process-fixture/kamerton-engine-mojo
 NATIVE_ENTRY_POINT := src/mojo/kamerton-engine-mojo.mojo
-NATIVE_PROCESS_TEST_OBJECT := build/mojo/native_process_test_support.o
-NATIVE_PROCESS_TEST_BINARY := build/mojo/ordinary_native_process_tests
+NATIVE_PROCESS_TEST_OBJECT := $(MOJO_ACTIVE_OUT_ROOT)/native_process_test_support.o
+NATIVE_PROCESS_TEST_BINARY := $(MOJO_ACTIVE_OUT_ROOT)/ordinary_native_process_tests
+NO_ACCELERATOR_REFUSAL_TEST_BINARY := $(MOJO_CPU_ONLY_ROOT)/no_accelerator_gpu_refusal_tests
 # Optimizer persistence uses the same locked canonical-number formatter as configuration.
 MOJO_FORMATTER_TESTS := \
 	src/mojo/tests/runner/execution_target_tests.mojo \
@@ -270,12 +316,13 @@ MOJO_GPU_TESTS := \
 	src/mojo/tests/max_gpu/full_graph/max_gpu_full_graph_backward_edge_tests.mojo
 
 .PHONY: test test-strict test-gpu test-gpu-strict test-gpu-aot-strict \
-	prepare-mojo-test-inputs verify-mojo-gpu-test-freshness \
+	prepare-mojo-test-inputs verify-mojo-gpu-test-freshness verify-rocm-sdk \
 	build-mojo-cpu-normal-tests build-mojo-cpu-strict-tests \
 	_build-cpu-normal-bins _build-cpu-strict-bins \
 	build-mojo-gpu-tests build-mojo-gpu-strict-tests _build-gpu-strict-bins \
 	run-mojo-gpu-tests run-mojo-gpu-strict-tests \
 	test-max-query-transport-host test-max-link-file-hash-host \
+	test-max-link-transport-cpu-only test-max-link-file-hash-cpu-only \
 	test-formatter-shim-aot test-configuration-codec-aot verify-toolchain \
 	verify-max-toolchain formatter-shim build-native-process-fixture test-native-process \
 	test-calibrated-comparisons-cpu test-calibrated-comparisons-gpu verify-mojo-cpu-target verify-mojo-target-accelerator
@@ -304,8 +351,8 @@ MOJO_ARTIFACT_CPU_TESTS := \
 	src/mojo/tests/selftest/selftest_output_identity_tests.mojo
 
 MOJO_AOT_CPU_TESTS := $(filter-out $(MOJO_JIT_ONLY_CPU_TESTS),$(MOJO_TESTS))
-MOJO_CPU_NORMAL_BINARIES := $(patsubst %,build/mojo/cpu/%,$(notdir $(basename $(MOJO_AOT_CPU_TESTS))))
-MOJO_CPU_STRICT_BINARIES := $(patsubst %,build/mojo/cpu/%_strict,$(notdir $(basename $(MOJO_AOT_CPU_TESTS))))
+MOJO_CPU_NORMAL_BINARIES := $(patsubst %,$(MOJO_ACTIVE_OUT_ROOT)/cpu/%,$(notdir $(basename $(MOJO_AOT_CPU_TESTS))))
+MOJO_CPU_STRICT_BINARIES := $(patsubst %,$(MOJO_ACTIVE_OUT_ROOT)/cpu/%_strict,$(notdir $(basename $(MOJO_AOT_CPU_TESTS))))
 MOJO_GPU_STRICT_BINARIES := $(patsubst %,build/mojo/gpu-strict/%,$(notdir $(basename $(MOJO_GPU_TESTS))))
 MOJO_CALIBRATED_GPU_CAPTURE_BINARY := build/mojo/gpu-strict/calibrated_comparison_capture_gpu
 MOJO_CALIBRATED_GPU_TIMEOUT_SECONDS ?= 600
@@ -336,18 +383,18 @@ define mojo_run_timed_gpu_command
 	child_active=0;
 endef
 
-test-calibrated-comparisons-cpu: verify-toolchain formatter-shim $(NATIVE_ARTIFACT_OBJECT) $(NATIVE_BUILD_INPUT_OBJECT) $(MAX_QUERY_TRANSPORT_OBJECT) $(MAX_LINK_TRANSPORT_OBJECT)
+test-calibrated-comparisons-cpu: verify-toolchain formatter-shim $(NATIVE_ARTIFACT_OBJECT) $(MOJO_ACTIVE_BUILD_INPUT_OBJECT) $(MOJO_ACTIVE_QUERY_TRANSPORT_OBJECT) $(MAX_LINK_TRANSPORT_OBJECT)
 	@cd "$(FINAL_ROOT)" && set -eu; \
-	mkdir -p build/mojo; \
-	capture_root="$$(mktemp -d "$(FINAL_ROOT)/build/mojo/calibrated-comparisons.XXXXXXXX")"; \
+	mkdir -p "$(MOJO_ACTIVE_OUT_ROOT)"; \
+	capture_root="$$(mktemp -d "$(FINAL_ROOT)/$(MOJO_ACTIVE_OUT_ROOT)/calibrated-comparisons.XXXXXXXX")"; \
 	trap 'rm -rf "$$capture_root"' EXIT; \
 	mkdir -p "$$capture_root/capture" "$$capture_root/tmp"; \
 	TMPDIR="$$capture_root/tmp" "$(MOJO)" build $(MOJO_CPU_TARGET_FLAGS) $(MOJO_WERROR_FLAGS) --fp-mode contract=off -O3 -j $(MOJO_BUILD_JOBS) \
 		-I "$(MOJO_IMPORT_ROOT)" src/mojo/tests/calibrated/calibrated_comparison_capture.mojo \
 		-Xlinker "$(FORMATTER_SHIM_STATIC_LIBRARY)" \
 		-Xlinker "$(FINAL_ROOT)/$(NATIVE_ARTIFACT_OBJECT)" \
-		-Xlinker "$(FINAL_ROOT)/$(NATIVE_BUILD_INPUT_OBJECT)" \
-		-Xlinker "$(FINAL_ROOT)/$(MAX_QUERY_TRANSPORT_OBJECT)" \
+		-Xlinker "$(FINAL_ROOT)/$(MOJO_ACTIVE_BUILD_INPUT_OBJECT)" \
+		-Xlinker "$(FINAL_ROOT)/$(MOJO_ACTIVE_QUERY_TRANSPORT_OBJECT)" \
 		-Xlinker "$(FINAL_ROOT)/$(MAX_LINK_TRANSPORT_OBJECT)" -Xlinker -ldl -o "$$capture_root/capture-calibrated"; \
 	TMPDIR="$$capture_root/tmp" "$$capture_root/capture-calibrated" "$$capture_root/capture" bf16; \
 	PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 \
@@ -380,19 +427,37 @@ $(NATIVE_ARTIFACT_OBJECT): src/mojo/native/posix_artifacts.c
 .PHONY: force-mojo-build-metadata
 force-mojo-build-metadata:
 
+verify-rocm-sdk:
+	@if [ -z "$(ROCM_PATH)" ]; then \
+		echo "ROCM_PATH is empty and hipconfig --rocmpath was not found on PATH; set ROCM_PATH to an existing ROCm SDK directory" >&2; \
+		exit 1; \
+	fi
+	@if [ ! -d "$(ROCM_PATH)" ]; then \
+		echo 'ROCM_PATH="$(ROCM_PATH)" does not name an existing ROCm SDK directory' >&2; \
+		exit 1; \
+	fi
+
 $(NATIVE_BUILD_INPUT_OBJECT): force-mojo-build-metadata src/mojo/native/embedded_build_inputs.c src/rust/Cargo.lock spec/engines.json
 	@mkdir -p build/mojo
-	$(call mojo_build_embedded_inputs,$@,)
+	$(call mojo_build_embedded_inputs,$@,,)
 
-$(MAX_QUERY_TRANSPORT_OBJECT): src/mojo/native/max_gpu_query_transport.c src/mojo/native/max_gpu_query_transport.h src/mojo/native/max_gpu_cache_name_read.h src/mojo/native/max_gpu_transport_bytes.h
+$(NATIVE_BUILD_INPUT_CPU_OBJECT): force-mojo-build-metadata src/mojo/native/embedded_build_inputs.c src/rust/Cargo.lock spec/engines.json
+	@mkdir -p "$(MOJO_CPU_ONLY_ROOT)"
+	$(call mojo_build_embedded_inputs,$@,,--standalone-cpu)
+
+$(MAX_QUERY_TRANSPORT_OBJECT): src/mojo/native/max_gpu_query_transport.c src/mojo/native/max_gpu_query_transport.h src/mojo/native/max_gpu_query_abi.h src/mojo/native/max_gpu_memory_policy.h src/mojo/native/max_gpu_cache_name_read.h src/mojo/native/max_gpu_transport_bytes.h | verify-rocm-sdk
 	@mkdir -p build/mojo
-	tmp="$@.$$$$.tmp"; "$(CC)" $(MOJO_NATIVE_C_CPPFLAGS) -std=c17 -O2 -Wall -Wextra -Werror -I "$(ROCM_INCLUDE_ROOT)" -c $< -o "$$tmp" && mv -f "$$tmp" "$@"
+	tmp="$@.$$$$.tmp"; "$(CC)" $(MOJO_NATIVE_C_CPPFLAGS) -std=c17 -O2 -Wall -Wextra -Werror -I "$(ROCM_INCLUDE_ROOT)" -c src/mojo/native/max_gpu_query_transport.c -o "$$tmp" && mv -f "$$tmp" "$@"
+
+$(MAX_QUERY_TRANSPORT_CPU_OBJECT): src/mojo/native/max_gpu_query_transport_cpu_only.c src/mojo/native/max_gpu_query_abi.h src/mojo/native/max_gpu_memory_policy.h
+	@mkdir -p "$(MOJO_CPU_ONLY_ROOT)"
+	tmp="$@.$$$$.tmp"; "$(CC)" $(MOJO_NATIVE_C_CPPFLAGS) -std=c17 -O2 -Wall -Wextra -Werror -c src/mojo/native/max_gpu_query_transport_cpu_only.c -o "$$tmp" && mv -f "$$tmp" "$@"
 
 $(MAX_LINK_TRANSPORT_OBJECT): src/mojo/native/max_gpu_link_transport.c src/mojo/native/max_gpu_link_transport.h src/mojo/native/max_gpu_link_image_read.h src/mojo/native/max_gpu_transport_bytes.h
 	@mkdir -p build/mojo
 	tmp="$@.$$$$.tmp"; "$(CC)" $(MOJO_NATIVE_C_CPPFLAGS) -std=c17 -O2 -Wall -Wextra -Werror -c $< -o "$$tmp" && mv -f "$$tmp" "$@"
 
-$(MAX_JIT_SUPPORT_LIBRARY): formatter-shim $(MAX_JIT_SUPPORT_SOURCES) $(wildcard src/mojo/native/*.h) src/rust/Cargo.lock spec/engines.json
+$(MAX_JIT_SUPPORT_LIBRARY): formatter-shim $(MAX_JIT_SUPPORT_SOURCES) $(wildcard src/mojo/native/*.h) src/rust/Cargo.lock spec/engines.json | verify-rocm-sdk
 	@mkdir -p build/mojo
 	set -e; pid=$$$$; meta="$(abspath $@).$$pid.metadata.json"; tmp="$@.$$pid.tmp"; \
 		PYTHONPATH="$(FINAL_ROOT)/tools/test-harness/src" "$(MAX_PYTHON)" \
@@ -410,7 +475,24 @@ $(MAX_JIT_SUPPORT_LIBRARY): formatter-shim $(MAX_JIT_SUPPORT_SOURCES) $(wildcard
 		mv -f "$$meta" "$@.metadata.json"; \
 		mv -f "$$tmp" "$@"
 
-test-max-query-transport-host: verify-toolchain $(MAX_QUERY_TRANSPORT_OBJECT) $(MAX_LINK_TRANSPORT_OBJECT)
+$(MAX_JIT_SUPPORT_CPU_LIBRARY): formatter-shim $(MAX_JIT_SUPPORT_CPU_SOURCES) src/mojo/native/max_gpu_query_abi.h src/mojo/native/max_gpu_memory_policy.h src/mojo/native/max_gpu_link_transport.h src/mojo/native/max_gpu_link_image_read.h src/mojo/native/max_gpu_transport_bytes.h src/rust/Cargo.lock spec/engines.json
+	@mkdir -p "$(MOJO_CPU_ONLY_ROOT)"
+	set -e; pid=$$$$; meta="$(abspath $@).$$pid.metadata.json"; tmp="$@.$$pid.tmp"; \
+		PYTHONPATH="$(FINAL_ROOT)/tools/test-harness/src" "$(MAX_PYTHON)" \
+			tools/quality/src/kamerton_build/adapters/mojo_source_inputs.py \
+			--repository-root "$(FINAL_ROOT)" --output "$$meta" --standalone-cpu \
+			$(if $(strip $(MOJO_PUBLIC_COMMIT)),--public-commit "$(MOJO_PUBLIC_COMMIT)"); \
+		"$(CC)" $(MOJO_NATIVE_C_CPPFLAGS) -std=c17 -O2 -Wall -Wextra -Werror -fPIC -shared \
+			"-DKAMERTON_BUILD_METADATA=\"$$meta\"" \
+			'-DKAMERTON_FORMATTER_LOCK="$(FINAL_ROOT)/src/rust/Cargo.lock"' \
+			'-DKAMERTON_ENGINE_CATALOG="$(FINAL_ROOT)/spec/engines.json"' \
+			$(MAX_JIT_SUPPORT_CPU_SOURCES) \
+			-Wl,--undefined=kamerton_ryu_js_format_binary64 -Wl,-z,defs \
+			"$(FORMATTER_SHIM_STATIC_LIBRARY)" $(MAX_JIT_RUST_NATIVE_LIBRARIES) -o "$$tmp"; \
+		mv -f "$$meta" "$@.metadata.json"; \
+		mv -f "$$tmp" "$@"
+
+test-max-query-transport-host: verify-rocm-sdk verify-toolchain $(MAX_QUERY_TRANSPORT_OBJECT) $(MAX_LINK_TRANSPORT_OBJECT)
 	@mkdir -p build/mojo
 	"$(CC)" $(MOJO_NATIVE_C_CPPFLAGS) -std=c17 -O2 -Wall -Wextra -Werror -I "$(ROCM_INCLUDE_ROOT)" \
 		src/mojo/tests/max_gpu/query/max_gpu_query_transport_tests.c $(MAX_QUERY_TRANSPORT_OBJECT) -ldl -pthread -o build/mojo/max_gpu_query_transport_tests
@@ -426,8 +508,22 @@ test-max-query-transport-host: verify-toolchain $(MAX_QUERY_TRANSPORT_OBJECT) $(
 	"$(CC)" $(MOJO_NATIVE_C_CPPFLAGS) -std=c17 -O2 -Wall -Wextra -Werror \
 		src/mojo/tests/max_gpu/link/max_gpu_link_transport_tests.c $(MAX_LINK_TRANSPORT_OBJECT) -ldl -pthread -o build/mojo/max_gpu_link_transport_tests
 	build/mojo/max_gpu_link_transport_tests
+	"$(CC)" $(MOJO_NATIVE_C_CPPFLAGS) -std=c17 -O2 -Wall -Wextra -Werror \
+		src/mojo/tests/max_gpu/query/max_gpu_query_transport_cpu_only_tests.c \
+		src/mojo/native/max_gpu_query_transport_cpu_only.c \
+		-o build/mojo/max_gpu_query_transport_cpu_only_tests
+	build/mojo/max_gpu_query_transport_cpu_only_tests
 
-test-max-link-file-hash-host: verify-toolchain formatter-shim $(NATIVE_ARTIFACT_OBJECT) $(NATIVE_BUILD_INPUT_OBJECT) $(MAX_LINK_TRANSPORT_OBJECT)
+test-max-link-transport-cpu-only: verify-toolchain $(MAX_QUERY_TRANSPORT_CPU_OBJECT) $(MAX_LINK_TRANSPORT_OBJECT)
+	@mkdir -p "$(MOJO_CPU_ONLY_ROOT)"
+	"$(CC)" $(MOJO_NATIVE_C_CPPFLAGS) -std=c17 -O2 -Wall -Wextra -Werror \
+		src/mojo/tests/max_gpu/link/max_gpu_link_transport_tests.c $(MAX_LINK_TRANSPORT_OBJECT) -ldl -pthread -o "$(MOJO_CPU_ONLY_ROOT)/max_gpu_link_transport_tests"
+	"$(MOJO_CPU_ONLY_ROOT)/max_gpu_link_transport_tests"
+	"$(CC)" $(MOJO_NATIVE_C_CPPFLAGS) -std=c17 -O2 -Wall -Wextra -Werror \
+		src/mojo/tests/max_gpu/query/max_gpu_query_transport_cpu_only_tests.c $(MAX_QUERY_TRANSPORT_CPU_OBJECT) -o "$(MOJO_CPU_ONLY_ROOT)/max_gpu_query_transport_cpu_only_tests"
+	"$(MOJO_CPU_ONLY_ROOT)/max_gpu_query_transport_cpu_only_tests"
+
+test-max-link-file-hash-host: verify-rocm-sdk verify-toolchain formatter-shim $(NATIVE_ARTIFACT_OBJECT) $(NATIVE_BUILD_INPUT_OBJECT) $(MAX_LINK_TRANSPORT_OBJECT)
 	@test -n "$(MAX_STREAM_HASH_FILE)" && test -r "$(MAX_STREAM_HASH_FILE)"
 	set -eu; \
 	byte_count="$$(stat -L -c %s "$(MAX_STREAM_HASH_FILE)")"; \
@@ -444,7 +540,28 @@ test-max-link-file-hash-host: verify-toolchain formatter-shim $(NATIVE_ARTIFACT_
 		-o build/mojo/max_gpu_link_file_hash_tests
 	build/mojo/max_gpu_link_file_hash_tests
 
-build-native-process-fixture: verify-toolchain formatter-shim $(NATIVE_ARTIFACT_OBJECT) $(NATIVE_BUILD_INPUT_OBJECT) $(MAX_QUERY_TRANSPORT_OBJECT) $(MAX_LINK_TRANSPORT_OBJECT)
+test-max-link-file-hash-cpu-only: verify-toolchain formatter-shim $(NATIVE_ARTIFACT_OBJECT) $(NATIVE_BUILD_INPUT_CPU_OBJECT) $(MAX_LINK_TRANSPORT_OBJECT)
+	@mkdir -p "$(MOJO_CPU_ONLY_ROOT)"
+	set -eu; \
+	scratch="$$(mktemp -d "$(FINAL_ROOT)/$(MOJO_CPU_ONLY_ROOT)/stream-hash-fixture.XXXXXXXX")"; \
+	trap 'rm -rf "$$scratch"' EXIT; \
+	fixture="$$scratch/stream-fixture-129mib.bin"; \
+	"$(MAX_PYTHON)" -c 'import pathlib, sys; chunk = bytes((i * 31 + 17) & 0xff for i in range(1048576)); p = pathlib.Path(sys.argv[1]); f = p.open("wb"); [f.write(chunk) for _ in range(129)]; f.close()' "$$fixture"; \
+	byte_count="$$(stat -L -c %s "$$fixture")"; \
+	file_sha256="$$(sha256sum < "$$fixture")"; \
+	"$(MOJO)" build $(MOJO_CPU_TARGET_FLAGS) $(MOJO_WERROR_FLAGS) --fp-mode contract=off -O3 -j $(MOJO_BUILD_JOBS) -I "$(MOJO_IMPORT_ROOT)" \
+		src/mojo/tests/max_gpu/link/max_gpu_link_file_hash_tests.mojo \
+		-D "KAMERTON_STREAM_HASH_FILE=$$fixture" \
+		-D "KAMERTON_STREAM_HASH_FILE_BYTES=$$byte_count" \
+		-D "KAMERTON_STREAM_HASH_FILE_SHA256=$${file_sha256%% *}" \
+		-Xlinker "$(FORMATTER_SHIM_STATIC_LIBRARY)" \
+		-Xlinker "$(FINAL_ROOT)/$(NATIVE_ARTIFACT_OBJECT)" \
+		-Xlinker "$(FINAL_ROOT)/$(NATIVE_BUILD_INPUT_CPU_OBJECT)" \
+		-Xlinker "$(FINAL_ROOT)/$(MAX_LINK_TRANSPORT_OBJECT)" -Xlinker -ldl \
+		-o "$(MOJO_CPU_ONLY_ROOT)/max_gpu_link_file_hash_tests"; \
+	"$(MOJO_CPU_ONLY_ROOT)/max_gpu_link_file_hash_tests"
+
+build-native-process-fixture: verify-toolchain formatter-shim $(NATIVE_ARTIFACT_OBJECT) $(MOJO_ACTIVE_BUILD_INPUT_OBJECT) $(MOJO_ACTIVE_QUERY_TRANSPORT_OBJECT) $(MAX_LINK_TRANSPORT_OBJECT)
 	@cd "$(FINAL_ROOT)" && set -eu; \
 	mkdir -p "$(dir $(NATIVE_ENGINE_BINARY))"; \
 	cc_version="$$($(CC) --version | head -n 1)"; \
@@ -457,9 +574,9 @@ build-native-process-fixture: verify-toolchain formatter-shim $(NATIVE_ARTIFACT_
 		-D "KAMERTON_REPOSITORY_ROOT=$(FINAL_ROOT)" \
 		-I "$(MOJO_IMPORT_ROOT)" "$(NATIVE_ENTRY_POINT)" \
 		-Xlinker "$(FORMATTER_SHIM_STATIC_LIBRARY)" \
-		-Xlinker "$(FINAL_ROOT)/$(NATIVE_BUILD_INPUT_OBJECT)" \
+		-Xlinker "$(FINAL_ROOT)/$(MOJO_ACTIVE_BUILD_INPUT_OBJECT)" \
 		-Xlinker "$(FINAL_ROOT)/$(NATIVE_ARTIFACT_OBJECT)" \
-		-Xlinker "$(FINAL_ROOT)/$(MAX_QUERY_TRANSPORT_OBJECT)" \
+		-Xlinker "$(FINAL_ROOT)/$(MOJO_ACTIVE_QUERY_TRANSPORT_OBJECT)" \
 		-Xlinker "$(FINAL_ROOT)/$(MAX_LINK_TRANSPORT_OBJECT)" -Xlinker -ldl \
 		-o "$(NATIVE_ENGINE_BINARY)"
 
@@ -472,21 +589,36 @@ test-native-process: build-native-process-fixture
 		-Xlinker "$(FORMATTER_SHIM_STATIC_LIBRARY)" \
 		-Xlinker "$(FINAL_ROOT)/$(NATIVE_ARTIFACT_OBJECT)" \
 		-Xlinker "$(FINAL_ROOT)/$(NATIVE_PROCESS_TEST_OBJECT)" \
-		-Xlinker "$(FINAL_ROOT)/$(NATIVE_BUILD_INPUT_OBJECT)" \
-		-Xlinker "$(FINAL_ROOT)/$(MAX_QUERY_TRANSPORT_OBJECT)" \
+		-Xlinker "$(FINAL_ROOT)/$(MOJO_ACTIVE_BUILD_INPUT_OBJECT)" \
+		-Xlinker "$(FINAL_ROOT)/$(MOJO_ACTIVE_QUERY_TRANSPORT_OBJECT)" \
 		-Xlinker "$(FINAL_ROOT)/$(MAX_LINK_TRANSPORT_OBJECT)" -Xlinker -ldl -o "$(NATIVE_PROCESS_TEST_BINARY)"; \
-	fixture_directory="$$(mktemp -d "$(FINAL_ROOT)/build/mojo/native-process.XXXXXXXX")"; \
+	fixture_directory="$$(mktemp -d "$(FINAL_ROOT)/$(MOJO_ACTIVE_OUT_ROOT)/native-process.XXXXXXXX")"; \
 	"$(NATIVE_PROCESS_TEST_BINARY)" "$(FINAL_ROOT)/$(NATIVE_ENGINE_BINARY)" "$$fixture_directory" "$(MOJO_DECISION_DIRECTORY)"
+ifeq ($(MOJO_STANDALONE_CPU),1)
+	@cd "$(FINAL_ROOT)" && set -eu; \
+	"$(MOJO)" build $(MOJO_CPU_TARGET_FLAGS) $(MOJO_WERROR_FLAGS) --fp-mode contract=off -O3 -j $(MOJO_BUILD_JOBS) \
+		-I "$(MOJO_IMPORT_ROOT)" src/mojo/tests/standalone_cpu/no_accelerator_gpu_refusal_tests.mojo \
+		-Xlinker "$(FORMATTER_SHIM_STATIC_LIBRARY)" \
+		-Xlinker "$(FINAL_ROOT)/$(NATIVE_ARTIFACT_OBJECT)" \
+		-Xlinker "$(FINAL_ROOT)/$(NATIVE_PROCESS_TEST_OBJECT)" \
+		-Xlinker "$(FINAL_ROOT)/$(MOJO_ACTIVE_BUILD_INPUT_OBJECT)" \
+		-Xlinker "$(FINAL_ROOT)/$(MOJO_ACTIVE_QUERY_TRANSPORT_OBJECT)" \
+		-Xlinker "$(FINAL_ROOT)/$(MAX_LINK_TRANSPORT_OBJECT)" -Xlinker -ldl -o "$(NO_ACCELERATOR_REFUSAL_TEST_BINARY)"; \
+	refusal_directory="$$(mktemp -d "$(FINAL_ROOT)/$(MOJO_CPU_ONLY_ROOT)/no-accelerator-refusals.XXXXXXXX")"; \
+	"$(NO_ACCELERATOR_REFUSAL_TEST_BINARY)" "$(FINAL_ROOT)/$(NATIVE_ENGINE_BINARY)" "$$refusal_directory" "$(MOJO_DECISION_DIRECTORY)"
+endif
 
 # Every compile names its target while a GPU is present, or the compiler would
 # open the device to find one. Several detected architectures need a choice.
 verify-mojo-cpu-target:
-	@case "$(strip $(MOJO_MAX_TARGET_ACCELERATOR))" in *" "*) \
-		echo "several GPU architectures found ($(strip $(MOJO_MAX_TARGET_ACCELERATOR))); set MOJO_MAX_TARGET_ACCELERATOR to the one to build for" >&2; \
-		exit 2;; esac
-	@if [ -e "$(KFD_DEVICE)" ] && [ -z "$(strip $(MOJO_MAX_TARGET_ACCELERATOR))" ]; then \
-		echo "$(KFD_DEVICE) exists but no GPU architecture was read from $(KFD_TOPOLOGY_NODES); set MOJO_MAX_TARGET_ACCELERATOR so compiles do not open the GPU" >&2; \
-		exit 2; \
+	@if [ "$(MOJO_STANDALONE_CPU)" != "1" ]; then \
+		case "$(strip $(MOJO_MAX_TARGET_ACCELERATOR))" in *" "*) \
+			echo "several GPU architectures found ($(strip $(MOJO_MAX_TARGET_ACCELERATOR))); set MOJO_MAX_TARGET_ACCELERATOR to the one to build for" >&2; \
+			exit 2;; esac; \
+		if [ -e "$(KFD_DEVICE)" ] && [ -z "$(strip $(MOJO_MAX_TARGET_ACCELERATOR))" ]; then \
+			echo "$(KFD_DEVICE) exists but no GPU architecture was read from $(KFD_TOPOLOGY_NODES); set MOJO_MAX_TARGET_ACCELERATOR so compiles do not open the GPU" >&2; \
+			exit 2; \
+		fi; \
 	fi
 
 # GPU code needs one known target. Without a GPU in this machine, set
@@ -514,6 +646,20 @@ verify-toolchain: verify-mojo-cpu-target
 		echo "expected: $(EXPECTED_MOJO_VERSION)" >&2; \
 		exit 1; \
 	fi
+	@if [ "$(MOJO_STANDALONE_CPU)" = "1" ]; then \
+		effective_target="$$($(MOJO_STANDALONE_NO_GPU_ENV) "$(MOJO)" build $(MOJO_CPU_TARGET_FLAGS) $(MOJO_WERROR_FLAGS) --print-effective-target $(NATIVE_ENTRY_POINT) 2>&1)" || { \
+			echo "standalone CPU effective-target probe failed: $$effective_target" >&2; \
+			exit 1; \
+		}; \
+		printf '%s\n' "$$effective_target" | grep -Eq '^[[:space:]]*--target-triple[[:space:]]+[A-Za-z0-9_.-]+[[:space:]]*$$' || { \
+			echo "standalone CPU effective-target probe returned no valid target triple: $$effective_target" >&2; \
+			exit 1; \
+		}; \
+		if printf '%s\n' "$$effective_target" | grep -Fq -- '--target-accelerator'; then \
+			echo "standalone CPU build resolved an unexpected accelerator target: $$effective_target" >&2; \
+			exit 1; \
+		fi; \
+	fi
 
 verify-max-toolchain: verify-toolchain
 	@command -v "$(MAX_PYTHON)" >/dev/null 2>&1 || { \
@@ -536,21 +682,21 @@ formatter-shim:
 MOJO_TEST_INPUTS_NATIVE_ARTIFACTS := \
 	$(FORMATTER_SHIM_STATIC_LIBRARY) \
 	$(NATIVE_ARTIFACT_OBJECT) \
-	$(NATIVE_BUILD_INPUT_OBJECT) \
-	$(MAX_QUERY_TRANSPORT_OBJECT) \
+	$(MOJO_ACTIVE_BUILD_INPUT_OBJECT) \
+	$(MOJO_ACTIVE_QUERY_TRANSPORT_OBJECT) \
 	$(MAX_LINK_TRANSPORT_OBJECT)
 
 MOJO_TEST_INPUTS_DIGEST_PY := import hashlib, importlib.metadata, os, pathlib, subprocess, sys; root = pathlib.Path(sys.argv[1]); stamp = root / sys.argv[2]; ver = subprocess.check_output([sys.argv[3], "--version"], text=True).strip(); max_vers = [f"pkg:{pkg}={importlib.metadata.version(pkg)}" for pkg in ("max", "max-mojo-libs", "max-core")]; recipe_files = [root / "src/mojo/Makefile", root / "src/mojo/quality-gates.mk"]; entries = [f"mojo={ver}", f"cpu={sys.argv[4]}", f"max={sys.argv[5]}", f"strict={sys.argv[6]}"] + max_vers + [f"recipe:{p.relative_to(root).as_posix()}:{hashlib.sha256(p.read_bytes()).hexdigest()}" for p in recipe_files] + [f"src:{p.relative_to(root).as_posix()}:{hashlib.sha256(p.read_bytes()).hexdigest()}" for p in sorted((root / "src/mojo").rglob("*.mojo"))] + [f"bin:{a}:{hashlib.sha256((pathlib.Path(a) if pathlib.Path(a).is_absolute() else (root / a)).read_bytes()).hexdigest()}" for a in sys.argv[7:]]; digest = hashlib.sha256("\n".join(entries).encode()).hexdigest() + "\n"
 
-prepare-mojo-test-inputs: verify-toolchain formatter-shim $(NATIVE_ARTIFACT_OBJECT) $(NATIVE_BUILD_INPUT_OBJECT) $(MAX_QUERY_TRANSPORT_OBJECT) $(MAX_LINK_TRANSPORT_OBJECT)
-	@cd "$(FINAL_ROOT)" && mkdir -p build/mojo/cpu build/mojo/gpu-strict && \
+prepare-mojo-test-inputs: verify-toolchain formatter-shim $(NATIVE_ARTIFACT_OBJECT) $(MOJO_ACTIVE_BUILD_INPUT_OBJECT) $(MOJO_ACTIVE_QUERY_TRANSPORT_OBJECT) $(MAX_LINK_TRANSPORT_OBJECT)
+	@cd "$(FINAL_ROOT)" && mkdir -p "$(MOJO_ACTIVE_OUT_ROOT)/cpu" build/mojo/gpu-strict && \
 	"$(MAX_PYTHON)" -c '$(MOJO_TEST_INPUTS_DIGEST_PY); tmp = stamp.with_name(f"{stamp.name}.{os.getpid()}.tmp"); (tmp.write_text(digest), tmp.replace(stamp)) if (not stamp.is_file() or stamp.read_text() != digest) else None' \
-		"$(FINAL_ROOT)" "$(MOJO_TEST_INPUTS_STAMP)" "$(MOJO)" \
+		"$(FINAL_ROOT)" "$(MOJO_ACTIVE_TEST_STAMP)" "$(MOJO)" \
 		"$(MOJO_CPU_TARGET_FLAGS)" "$(MOJO_MAX_TARGET_ACCELERATOR)" "$(STRICT_GPU_TEST_DEFINE)" \
 		$(MOJO_TEST_INPUTS_NATIVE_ARTIFACTS)
 
-$(MOJO_TEST_INPUTS_STAMP):
-	@$(MAKE) --no-print-directory -f "$(MOJO_MAKEFILE)" prepare-mojo-test-inputs
+$(MOJO_ACTIVE_TEST_STAMP):
+	@$(MAKE) --no-print-directory -f "$(MOJO_MAKEFILE)" MOJO_STANDALONE_CPU=$(MOJO_STANDALONE_CPU) prepare-mojo-test-inputs
 
 verify-mojo-gpu-test-freshness:
 	@cd "$(FINAL_ROOT)" && \
@@ -560,16 +706,16 @@ verify-mojo-gpu-test-freshness:
 		$(MOJO_TEST_INPUTS_NATIVE_ARTIFACTS)
 
 define mojo_cpu_link_flags
-$(if $(filter $(1),$(MOJO_LINK_TRANSPORT_CPU_TESTS) $(MOJO_ARTIFACT_CPU_TESTS) $(MOJO_FORMATTER_TESTS)),-Xlinker "$(FORMATTER_SHIM_STATIC_LIBRARY)" -Xlinker "$(FINAL_ROOT)/$(NATIVE_ARTIFACT_OBJECT)" -Xlinker "$(FINAL_ROOT)/$(NATIVE_BUILD_INPUT_OBJECT)" -Xlinker "$(FINAL_ROOT)/$(MAX_QUERY_TRANSPORT_OBJECT)" -Xlinker "$(FINAL_ROOT)/$(MAX_LINK_TRANSPORT_OBJECT)" -Xlinker -ldl,)
+$(if $(filter $(1),$(MOJO_LINK_TRANSPORT_CPU_TESTS) $(MOJO_ARTIFACT_CPU_TESTS) $(MOJO_FORMATTER_TESTS)),-Xlinker "$(FORMATTER_SHIM_STATIC_LIBRARY)" -Xlinker "$(FINAL_ROOT)/$(NATIVE_ARTIFACT_OBJECT)" -Xlinker "$(FINAL_ROOT)/$(MOJO_ACTIVE_BUILD_INPUT_OBJECT)" -Xlinker "$(FINAL_ROOT)/$(MOJO_ACTIVE_QUERY_TRANSPORT_OBJECT)" -Xlinker "$(FINAL_ROOT)/$(MAX_LINK_TRANSPORT_OBJECT)" -Xlinker -ldl,)
 endef
 
 define mojo_cpu_test_rules
-build/mojo/cpu/$(notdir $(basename $(1))): $(1) $(MOJO_TEST_INPUTS_STAMP)
-	@mkdir -p build/mojo/cpu
+$(MOJO_ACTIVE_OUT_ROOT)/cpu/$(notdir $(basename $(1))): $(1) $(MOJO_ACTIVE_TEST_STAMP)
+	@mkdir -p "$(MOJO_ACTIVE_OUT_ROOT)/cpu"
 	"$$(MOJO)" build $$(MOJO_CPU_TARGET_FLAGS) $$(MOJO_WERROR_FLAGS) -j 1 -I "$$(MOJO_IMPORT_ROOT)" "$(1)" $(strip $(call mojo_cpu_link_flags,$(1))) -o "$$@"
 
-build/mojo/cpu/$(notdir $(basename $(1)))_strict: $(1) $(MOJO_TEST_INPUTS_STAMP)
-	@mkdir -p build/mojo/cpu
+$(MOJO_ACTIVE_OUT_ROOT)/cpu/$(notdir $(basename $(1)))_strict: $(1) $(MOJO_ACTIVE_TEST_STAMP)
+	@mkdir -p "$(MOJO_ACTIVE_OUT_ROOT)/cpu"
 	"$$(MOJO)" build $$(MOJO_CPU_TARGET_FLAGS) $$(MOJO_WERROR_FLAGS) --fp-mode contract=off -O3 -j 1 -I "$$(MOJO_IMPORT_ROOT)" "$(1)" $(strip $(call mojo_cpu_link_flags,$(1))) -o "$$@"
 endef
 
@@ -602,38 +748,38 @@ _build-cpu-strict-bins: $(MOJO_CPU_STRICT_BINARIES)
 _build-gpu-strict-bins: $(MOJO_GPU_STRICT_BINARIES) $(MOJO_CALIBRATED_GPU_CAPTURE_BINARY)
 
 build-mojo-cpu-normal-tests: prepare-mojo-test-inputs
-	@$(MAKE) --no-print-directory -f "$(MOJO_MAKEFILE)" -j "$(MOJO_TEST_JOBS)" _build-cpu-normal-bins
+	@$(MAKE) --no-print-directory -f "$(MOJO_MAKEFILE)" -j "$(MOJO_TEST_JOBS)" MOJO_STANDALONE_CPU=$(MOJO_STANDALONE_CPU) _build-cpu-normal-bins
 
 build-mojo-cpu-strict-tests: prepare-mojo-test-inputs
-	@$(MAKE) --no-print-directory -f "$(MOJO_MAKEFILE)" -j "$(MOJO_TEST_JOBS)" _build-cpu-strict-bins
+	@$(MAKE) --no-print-directory -f "$(MOJO_MAKEFILE)" -j "$(MOJO_TEST_JOBS)" MOJO_STANDALONE_CPU=$(MOJO_STANDALONE_CPU) _build-cpu-strict-bins
 
 build-mojo-gpu-strict-tests: verify-mojo-target-accelerator verify-max-toolchain prepare-mojo-test-inputs
 	@$(MAKE) --no-print-directory -f "$(MOJO_MAKEFILE)" -j "$(MOJO_TEST_JOBS)" _build-gpu-strict-bins
 
 build-mojo-gpu-tests: build-mojo-gpu-strict-tests
 
-test: build-mojo-cpu-normal-tests $(if $(filter $(MOJO_JIT_ONLY_CPU_TESTS),$(MOJO_TESTS)),$(MAX_JIT_SUPPORT_LIBRARY))
+test: build-mojo-cpu-normal-tests $(if $(filter $(MOJO_JIT_ONLY_CPU_TESTS),$(MOJO_TESTS)),$(MOJO_ACTIVE_JIT_SUPPORT_LIBRARY))
 	@cd "$(FINAL_ROOT)" && set -eu; \
 	for test_file in $(MOJO_TESTS); do \
 		echo "==> $$test_file"; \
 		if [ "$$test_file" = src/mojo/tests/max_gpu/link/max_gpu_link_authentication_tests.mojo ]; then \
 			"$(MOJO)" run $(MOJO_CPU_TARGET_FLAGS) $(MOJO_WERROR_FLAGS) -j $(MOJO_BUILD_JOBS) -I "$(MOJO_IMPORT_ROOT)" \
-				-Xlinker "$(FINAL_ROOT)/$(MAX_JIT_SUPPORT_LIBRARY)" "$$test_file"; continue; \
+				-Xlinker "$(FINAL_ROOT)/$(MOJO_ACTIVE_JIT_SUPPORT_LIBRARY)" "$$test_file"; continue; \
 		fi; \
 		test_name="$$(basename "$$test_file" .mojo)"; \
-		"build/mojo/cpu/$$test_name"; \
+		"$(MOJO_ACTIVE_OUT_ROOT)/cpu/$$test_name"; \
 	done
 
-test-strict: build-mojo-cpu-strict-tests $(if $(filter $(MOJO_JIT_ONLY_CPU_TESTS),$(MOJO_TESTS)),$(MAX_JIT_SUPPORT_LIBRARY))
+test-strict: build-mojo-cpu-strict-tests $(if $(filter $(MOJO_JIT_ONLY_CPU_TESTS),$(MOJO_TESTS)),$(MOJO_ACTIVE_JIT_SUPPORT_LIBRARY))
 	@cd "$(FINAL_ROOT)" && set -eu; \
 	for test_file in $(MOJO_TESTS); do \
 		echo "==> $$test_file (strict fp contraction off)"; \
 		if [ "$$test_file" = src/mojo/tests/max_gpu/link/max_gpu_link_authentication_tests.mojo ]; then \
 			"$(MOJO)" run $(MOJO_CPU_TARGET_FLAGS) $(MOJO_WERROR_FLAGS) --fp-mode contract=off -O3 -j $(MOJO_BUILD_JOBS) -I "$(MOJO_IMPORT_ROOT)" \
-				-Xlinker "$(FINAL_ROOT)/$(MAX_JIT_SUPPORT_LIBRARY)" "$$test_file"; continue; \
+				-Xlinker "$(FINAL_ROOT)/$(MOJO_ACTIVE_JIT_SUPPORT_LIBRARY)" "$$test_file"; continue; \
 		fi; \
 		test_name="$$(basename "$$test_file" .mojo)"; \
-		"build/mojo/cpu/$${test_name}_strict"; \
+		"$(MOJO_ACTIVE_OUT_ROOT)/cpu/$${test_name}_strict"; \
 	done
 
 test-gpu: verify-mojo-target-accelerator verify-max-toolchain $(MAX_JIT_SUPPORT_LIBRARY)
@@ -679,42 +825,42 @@ test-gpu-aot-strict:
 	@$(MAKE) --no-print-directory -f "$(MOJO_MAKEFILE)" build-mojo-gpu-strict-tests
 	@$(MAKE) --no-print-directory -f "$(MOJO_MAKEFILE)" -j 1 run-mojo-gpu-strict-tests
 
-$(FORMATTER_SHIM_KAT_BINARY): $(FORMATTER_SHIM_KAT) $(MOJO_TEST_INPUTS_STAMP)
-	@mkdir -p build/mojo
+$(FORMATTER_SHIM_KAT_BINARY): $(FORMATTER_SHIM_KAT) $(MOJO_ACTIVE_TEST_STAMP)
+	@mkdir -p "$(MOJO_ACTIVE_OUT_ROOT)"
 	"$(MOJO)" build $(MOJO_CPU_TARGET_FLAGS) $(MOJO_WERROR_FLAGS) -j 1 -I "$(MOJO_IMPORT_ROOT)" \
 		"$(FORMATTER_SHIM_KAT)" \
 		-Xlinker "$(FORMATTER_SHIM_STATIC_LIBRARY)" \
 		-o "$(FORMATTER_SHIM_KAT_BINARY)"
 
-$(FORMATTER_SHIM_STRICT_KAT_BINARY): $(FORMATTER_SHIM_KAT) $(MOJO_TEST_INPUTS_STAMP)
-	@mkdir -p build/mojo
+$(FORMATTER_SHIM_STRICT_KAT_BINARY): $(FORMATTER_SHIM_KAT) $(MOJO_ACTIVE_TEST_STAMP)
+	@mkdir -p "$(MOJO_ACTIVE_OUT_ROOT)"
 	"$(MOJO)" build $(MOJO_CPU_TARGET_FLAGS) $(MOJO_WERROR_FLAGS) --fp-mode contract=off -O3 -j 1 \
 		-I "$(MOJO_IMPORT_ROOT)" "$(FORMATTER_SHIM_KAT)" \
 		-Xlinker "$(FORMATTER_SHIM_STATIC_LIBRARY)" \
 		-o "$(FORMATTER_SHIM_STRICT_KAT_BINARY)"
 
 test-formatter-shim-aot: prepare-mojo-test-inputs
-	@$(MAKE) --no-print-directory -f "$(MOJO_MAKEFILE)" -j "$(MOJO_TEST_JOBS)" \
+	@$(MAKE) --no-print-directory -f "$(MOJO_MAKEFILE)" -j "$(MOJO_TEST_JOBS)" MOJO_STANDALONE_CPU=$(MOJO_STANDALONE_CPU) \
 		"$(FORMATTER_SHIM_KAT_BINARY)" "$(FORMATTER_SHIM_STRICT_KAT_BINARY)"
 	"$(FORMATTER_SHIM_KAT_BINARY)"
 	"$(FORMATTER_SHIM_STRICT_KAT_BINARY)"
 
-$(CONFIGURATION_CODEC_KAT_BINARY): $(CONFIGURATION_CODEC_KAT) $(MOJO_TEST_INPUTS_STAMP)
-	@mkdir -p build/mojo
+$(CONFIGURATION_CODEC_KAT_BINARY): $(CONFIGURATION_CODEC_KAT) $(MOJO_ACTIVE_TEST_STAMP)
+	@mkdir -p "$(MOJO_ACTIVE_OUT_ROOT)"
 	"$(MOJO)" build $(MOJO_CPU_TARGET_FLAGS) $(MOJO_WERROR_FLAGS) -j 1 -I "$(MOJO_IMPORT_ROOT)" \
 		"$(CONFIGURATION_CODEC_KAT)" \
 		-Xlinker "$(FORMATTER_SHIM_STATIC_LIBRARY)" \
 		-o "$(CONFIGURATION_CODEC_KAT_BINARY)"
 
-$(CONFIGURATION_CODEC_STRICT_KAT_BINARY): $(CONFIGURATION_CODEC_KAT) $(MOJO_TEST_INPUTS_STAMP)
-	@mkdir -p build/mojo
+$(CONFIGURATION_CODEC_STRICT_KAT_BINARY): $(CONFIGURATION_CODEC_KAT) $(MOJO_ACTIVE_TEST_STAMP)
+	@mkdir -p "$(MOJO_ACTIVE_OUT_ROOT)"
 	"$(MOJO)" build $(MOJO_CPU_TARGET_FLAGS) $(MOJO_WERROR_FLAGS) --fp-mode contract=off -O3 -j 1 \
 		-I "$(MOJO_IMPORT_ROOT)" "$(CONFIGURATION_CODEC_KAT)" \
 		-Xlinker "$(FORMATTER_SHIM_STATIC_LIBRARY)" \
 		-o "$(CONFIGURATION_CODEC_STRICT_KAT_BINARY)"
 
 test-configuration-codec-aot: prepare-mojo-test-inputs
-	@$(MAKE) --no-print-directory -f "$(MOJO_MAKEFILE)" -j "$(MOJO_TEST_JOBS)" \
+	@$(MAKE) --no-print-directory -f "$(MOJO_MAKEFILE)" -j "$(MOJO_TEST_JOBS)" MOJO_STANDALONE_CPU=$(MOJO_STANDALONE_CPU) \
 		"$(CONFIGURATION_CODEC_KAT_BINARY)" "$(CONFIGURATION_CODEC_STRICT_KAT_BINARY)"
 	"$(CONFIGURATION_CODEC_KAT_BINARY)"
 	"$(CONFIGURATION_CODEC_STRICT_KAT_BINARY)"

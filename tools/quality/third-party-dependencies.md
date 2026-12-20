@@ -17,8 +17,6 @@ Read: every Cargo.lock, .NET packages.lock.json and Julia Manifest.toml under sr
 tool-archive locks and every *.lock.txt under requirements/, every *.lock.txt under src/python/,
 the standard Python lock pylock.toml at the root, and the Mojo and MAX versions in
 src/mojo/Makefile. Committed files that look like locks but are not read:
-- `requirements/python_triton-rocm-wheel-build.txt`: a recipe, not a lock: it builds the `rocm` wheel that python_triton-rocm-runtime.lock.txt pins, and setup never downloads its inputs.
-- `requirements/python_triton-rocm-wheel-sources.txt`: download URL list for the wheels already pinned in python_triton-rocm-runtime.lock.txt and quality.lock.txt; it pins no extra packages.
 - `vendor/*/Cargo.lock`: a vendored crate's own lock; Cargo builds the crate from src/rust/Cargo.lock, which pins its dependencies.
 - `tools/quality/tests/fixtures/**`: test inputs, not dependencies.
 

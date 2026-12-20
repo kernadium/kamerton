@@ -62,7 +62,7 @@ const factText = (fact, format) => (factValue(fact) === null ? (fact?.kind === '
   : `${format(factValue(fact))} <span class="cfg-prov">(${PROVENANCE[fact.kind]})</span>`);
 export const badge = (kind, text) => `<span class="cfg-badge ${kind}">${text}</span>`;
 export const statusBadge = (status) => badge(status.implemented ? 'ok' : 'no', status.implemented ? 'implemented' : status.code === 'refused_by_spec' ? 'refused by spec' : 'not implemented');
-const maths = (key, body) => `<details class="cfg-maths" data-level="simple" data-key="${key}"><summary>Show me the maths</summary>${body}</details>`;
+const maths = (key, body) => `<details class="cfg-maths" data-level="simple" data-key="${key}"><summary>Show me the math</summary>${body}</details>`;
 const timeText = (result) => (result.status === 'not_published' ? 'not published' : `${seconds(result.seconds)}${result.status === 'memory_only' ? lv(' (memory only)', ' (bandwidth term only)') : ''}`);
 
 /** A cited source: its title, linked only when its address is a real http(s) one. */
@@ -304,7 +304,7 @@ function workTable(v) {
     <tr><th scope="row">${lv('Bytes the optimizer step reads and writes, at least', 'Optimizer step read + write: 2 × master + gradients + 2 × state')}</th><td>${exactValue(work.optimizerTraffic, size(work.optimizerTraffic))}</td></tr>
     <tr><th scope="row">${lv('Extra reading of the masters when working weights are made again', 'Extra master read per pass when recomputing')}</th><td>${exactValue(work.recomputeTraffic, size(work.recomputeTraffic))}</td></tr>
     </tbody></table></div>
-    <p class="cfg-caption">${lv('These are least amounts worked out from the sizes, not measurements of a real memory system or its caches.', 'Logical lower bounds; not measured bandwidth or cache behaviour.')}</p>`;
+    <p class="cfg-caption">${lv('These are least amounts worked out from the sizes, not measurements of a real memory system or its caches.', 'Logical lower bounds; not measured bandwidth or cache behavior.')}</p>`;
 }
 
 export const details = (v) => partsTable(v) + typeTable(v) + curve(v) + compareTable(v) + tensorTable(v) + workTable(v);

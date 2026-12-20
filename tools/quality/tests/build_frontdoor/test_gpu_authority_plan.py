@@ -107,15 +107,21 @@ def _registry_with(path: Path, engine: str, field: dict[str, Any]) -> Registry:
 
 
 def test_should_reserve_the_device_when_the_registered_iree_tests_run() -> None:
-    # Given: the real mixed IREE row, whose test command includes GPU tests.
+    # Given: the real mixed IREE row, whose ordinary test command includes GPU tests and whose
+    # standalone CPU test filters with -m "not rocm".
     registry = Registry.load(ROOT)
     row = registry.select(None, "python_iree")[0]
-    # When: the build assigns authority scopes to its registered commands.
+    # When: the build assigns authority scopes to its ordinary and CPU-routed commands.
     scopes = gpu_routing.routed_authority_scopes(
         "python_iree", row["gates"], row["development"], None
     )
-    # Then: no-GPU mode can skip the mixed test without skipping CPU-only checks.
+    cpu_scopes = gpu_routing.routed_authority_scopes(
+        "python_iree", row["gates"], row["development"], "cpu"
+    )
+    # Then: ordinary mode keeps the GPU authority, while --route cpu stays device-free.
     assert set(scopes["test"].values()) == {DECLARED}
+    (cpu_test,) = (argv for argv in cpu_scopes["test"] if "not rocm" in argv)
+    assert cpu_scopes["test"][cpu_test] == FREE
     assert set(scopes) == {"duplication", "format", "lint", "test", "typecheck"}
     for gate in ("duplication", "format", "lint", "typecheck"):
         assert set(scopes[gate].values()) == {FREE}
@@ -129,7 +135,8 @@ def test_should_reserve_the_device_selectively_when_routing_julia_commands() -> 
     scopes = gpu_routing.routed_authority_scopes("julia", row["gates"], row["development"], None)
     cpu_gates = gpu_routing.routed_gates(row["gates"], row["development"], "cpu")
     cpu_tests = {tuple(argv) for argv in cpu_gates["test"]}
-    # Then: the host-only bridge and every shipping host test remain device-free.
+    # Then: the host-only bridge and every shipping host test remain device-free; standalone CPU
+    # keeps the host tests and passes --cpu-only to reactant_host_runtests.jl.
     assert list(scopes["build"].values()) == [FREE, FREE, DECLARED]
     assert set(scopes["lint"].values()) == {FREE}
     assert "lint" in cpu_gates
@@ -143,7 +150,8 @@ def test_should_reserve_the_device_selectively_when_routing_julia_commands() -> 
             argv for argv in scopes["test"] if argv[-1] == f"src/julia/Kamerton/test/{entry}"
         )
         assert scopes["test"][command] == FREE
-        assert command in cpu_tests
+        expected_cpu = (*command, "--cpu-only") if entry == "reactant_host_runtests.jl" else command
+        assert expected_cpu in cpu_tests
     (device,) = (argv for argv in scopes["test"] if argv[-1].endswith("/reactant/rocm_runtests.jl"))
     assert scopes["test"][device] == DECLARED
     assert device not in cpu_tests

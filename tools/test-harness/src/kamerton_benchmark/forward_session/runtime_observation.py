@@ -63,6 +63,11 @@ from ..runtime.registered_runtime_probe import (
 from ..runtime.routes import admitted_julia_route
 from ..runtime.runtime_identity import RuntimeQuery, source_identity
 from ..runtime.source_binding import bound_source_environment
+from ..runtime.standalone_cpu_build import (
+    STANDALONE_CPU_BUILD_FIELD,
+    effective_standalone_cpu_build,
+    require_rocm_preflight,
+)
 from ..storage.artifacts import file_record
 from ..storage.queue_authority import machine_lock
 from ..storage.store import FileStore
@@ -95,6 +100,13 @@ def _with_fitness_overrides(parameters: JsonObject, overrides: dict[str, str]) -
 
 
 @dataclass(frozen=True, slots=True)
+class ObservationOptions:
+    gpu_device_path: Path | None = None
+    fitness_overrides: tuple[str, ...] = ()
+    standalone_cpu_build: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class _ObservationSetup:
     root: Path
     settings: SessionSettings
@@ -104,6 +116,7 @@ class _ObservationSetup:
     interpreter: Path
     environment: dict[str, str]
     gpu_path: str | None
+    standalone_cpu: bool = False
 
 
 def _observe_in_store(
@@ -117,7 +130,13 @@ def _observe_in_store(
     root, settings = setup.root, setup.settings
     store, boundary = storage
     workload = preparation._write_workload(root, store, directory.relative_to(root), settings)
-    cell = _observation_cell(settings, workload, setup.gpu_path, setup.parameters)
+    cell = _observation_cell(
+        settings,
+        workload,
+        setup.gpu_path,
+        setup.parameters,
+        standalone_cpu=setup.standalone_cpu,
+    )
     effective_settings = (
         replace(
             settings,
@@ -162,7 +181,10 @@ def _observe_in_store(
         store.create_once_json(store.root / "source.json", setup.source)
         # Existing identity kind, retained last; no new runtime receipt schema.
         store.create_once_json(store.root / "runtime-identity.json", identity)
-    if source_identity(root, engine_id=settings.engine_id) != setup.source:
+    if (
+        source_identity(root, engine_id=settings.engine_id, standalone_cpu=setup.standalone_cpu)
+        != setup.source
+    ):
         raise BenchmarkError("BENCH_ENGINE_SOURCE", "source changed during observation")
 
 
@@ -171,26 +193,47 @@ def observe_session_runtime(
     settings_path: Path,
     lock_path: Path,
     *,
-    gpu_device_path: Path | None = None,
-    fitness_overrides: tuple[str, ...] = (),
+    options: ObservationOptions | None = None,
 ) -> JsonObject:
     """Launch existing ordinary probes under the common lock; never collect timing samples."""
+    options = ObservationOptions() if options is None else options
     preparation = import_module(__package__ + ".plan_preparation")
     root = root.resolve(strict=True)
     settings: SessionSettings = preparation.load_session_settings(root, settings_path)
     if not uses_runtime(settings.engine_id):
         raise BenchmarkError("BENCH_RUNTIME_IDENTITY", "this native route needs no runtime probe")
     require_runtime_route(settings.execution)
-    parsed_overrides = parse_fitness_overrides(list(fitness_overrides)) if fitness_overrides else {}
+    parsed_overrides = (
+        parse_fitness_overrides(list(options.fitness_overrides))
+        if options.fitness_overrides
+        else {}
+    )
     parameters = _with_fitness_overrides(
         require_object(settings.document["measurement_parameters"], "parameters"),
         parsed_overrides,
     )
-    gpu_path = None if gpu_device_path is None else str(gpu_device_path)
-    validate_gpu_path(settings.execution, gpu_path, route=runtime_route(root, settings.execution))
+    gpu_path = None if options.gpu_device_path is None else str(options.gpu_device_path)
+    route_row = runtime_route(root, settings.execution)
+    validate_gpu_path(settings.execution, gpu_path, route=route_row)
+    standalone_cpu = effective_standalone_cpu_build(
+        root,
+        settings.engine_id,
+        settings.execution,
+        requested=options.standalone_cpu_build,
+        route=route_row,
+    )
+    base_environment = preparation._child_environment(root)
+    if not standalone_cpu:
+        require_rocm_preflight(
+            root,
+            settings.engine_id,
+            settings.execution,
+            route=route_row,
+            environment=base_environment,
+        )
     argv, _outputs, _locks = runtime_outputs(root, settings.engine_id)
-    source = source_identity(root, engine_id=settings.engine_id)
-    child = runtime_environment(root, settings.execution, preparation._child_environment(root))
+    source = source_identity(root, engine_id=settings.engine_id, standalone_cpu=standalone_cpu)
+    child = runtime_environment(root, settings.execution, base_environment)
     setup = _ObservationSetup(
         root=root,
         settings=settings,
@@ -200,6 +243,7 @@ def observe_session_runtime(
         interpreter=Path(argv[0]),
         environment=bound_source_environment(child, source),
         gpu_path=gpu_path,
+        standalone_cpu=standalone_cpu,
     )
     # Never create an observation folder, or launch anything, while another machine owner runs.
     with machine_lock(lock_path) as lock:
@@ -227,6 +271,8 @@ def _observation_cell(
     workload: JsonObject,
     gpu_path: str | None,
     parameters: JsonObject,
+    *,
+    standalone_cpu: bool = False,
 ) -> BenchmarkCell:
     cell = require_object(settings.document["cell"], "cell")
     timeout = int(str(cell["timeout_seconds"]))
@@ -242,7 +288,10 @@ def _observation_cell(
         iteration_batch_size=int(str(cell["iteration_batch_size"])),
         timeout_seconds=timeout,
         training_profile=workload,
-        route_binding={"gpu_device_path": gpu_path},
+        route_binding={
+            "gpu_device_path": gpu_path,
+            **({STANDALONE_CPU_BUILD_FIELD: True} if standalone_cpu else {}),
+        },
         preparation_timeout_seconds=explicit_timeout_seconds(
             parameters, "preparation_timeout_seconds"
         ),
@@ -369,11 +418,18 @@ def _require_implemented(result: JsonObject | None) -> None:
 
 
 def authenticate_runtime_observation(
-    root: Path, settings: SessionSettings, path: Path | None, base: dict[str, str]
+    root: Path,
+    settings: SessionSettings,
+    path: Path | None,
+    base: dict[str, str],
+    *,
+    standalone_cpu: bool = False,
 ) -> JsonObject:
     """Re-read public evidence and current source/host/lock bytes, without launching a process."""
     try:
-        return _authenticate_runtime_observation(root, settings, path, base)
+        return _authenticate_runtime_observation(
+            root, settings, path, base, standalone_cpu=standalone_cpu
+        )
     except (KeyError, TypeError, ValueError) as error:
         raise BenchmarkError(
             "BENCH_RUNTIME_IDENTITY", "retained runtime observation is malformed"
@@ -427,13 +483,18 @@ def _load_observed_fitness_overrides(directory: Path, settings: SessionSettings)
 
 
 def _authenticate_runtime_observation(
-    root: Path, settings: SessionSettings, path: Path | None, base: dict[str, str]
+    root: Path,
+    settings: SessionSettings,
+    path: Path | None,
+    base: dict[str, str],
+    *,
+    standalone_cpu: bool = False,
 ) -> JsonObject:
     require_runtime_route(settings.execution)
     resolved = _resolved_observation_path(root, path)
     identity = load_json(resolved, "retained runtime observation", canonical=True)
     directory = resolved.parent
-    source = source_identity(root, engine_id=settings.engine_id)
+    source = source_identity(root, engine_id=settings.engine_id, standalone_cpu=standalone_cpu)
     if load_json(directory / "source.json", "observed source", canonical=True) != source:
         raise BenchmarkError(
             "BENCH_ENGINE_SOURCE", "runtime observation source differs from this checkout"

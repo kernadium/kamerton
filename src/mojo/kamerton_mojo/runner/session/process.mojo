@@ -1,5 +1,7 @@
 """One family session loop over generic SessionOperation and report-last publication."""
 
+from std.sys import has_accelerator
+
 from kamerton_mojo.engine._internal.max_gpu_optimizer_ops import (
     MaxGpuOptimizerOps,
 )
@@ -137,14 +139,19 @@ def _open_and_serve_forward[
         except error:
             return _publish_failure(ctx, error)
         return _serve_prepared_session(ctx, op^)
-    var gpu_op: ForwardSessionOperation[MaxGpuComputeBackend[dtype]]
-    try:
-        gpu_op = open_gpu_forward_session[dtype](
-            ctx.request, admitted^, ctx.opening.work_limit
+    comptime if has_accelerator():
+        var gpu_op: ForwardSessionOperation[MaxGpuComputeBackend[dtype]]
+        try:
+            gpu_op = open_gpu_forward_session[dtype](
+                ctx.request, admitted^, ctx.opening.work_limit
+            )
+        except error:
+            return _publish_failure(ctx, error)
+        return _serve_prepared_session(ctx, gpu_op^)
+    else:
+        return _publish_failure(
+            ctx, _unimplemented("max_gpu_accelerator_unavailable")
         )
-    except error:
-        return _publish_failure(ctx, error)
-    return _serve_prepared_session(ctx, gpu_op^)
 
 
 def _open_and_serve_train[
@@ -160,12 +167,17 @@ def _open_and_serve_train[
         except error:
             return _publish_failure(ctx, error)
         return _serve_prepared_session(ctx, op^)
-    var gpu_op: TrainSessionOperation[MaxGpuOptimizerOps[dtype]]
-    try:
-        gpu_op = open_gpu_train_session[dtype](ctx.request, admitted^)
-    except error:
-        return _publish_failure(ctx, error)
-    return _serve_prepared_session(ctx, gpu_op^)
+    comptime if has_accelerator():
+        var gpu_op: TrainSessionOperation[MaxGpuOptimizerOps[dtype]]
+        try:
+            gpu_op = open_gpu_train_session[dtype](ctx.request, admitted^)
+        except error:
+            return _publish_failure(ctx, error)
+        return _serve_prepared_session(ctx, gpu_op^)
+    else:
+        return _publish_failure(
+            ctx, _unimplemented("max_gpu_accelerator_unavailable")
+        )
 
 
 def _dispatch_session_operation(

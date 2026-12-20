@@ -62,6 +62,7 @@ _REQUIRED_MEASURING_SPEED_FACTS: tuple[str, ...] = (
     "scored_unqualified",
     "scored_outside_plan_limits",
     "unmeasurable_within_plan_limits",
+    "The range is the spread within that one run. A rerun on another day can fall outside it.",
     "observed_range_over_median <= 0.10",
     "chip power (CPU + GPU + NPU), reported by the chip, smoothed over about 1 s",
     "./kamerton bench run-benchmark",

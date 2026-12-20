@@ -180,6 +180,13 @@ function quality_build()
     return quality_install_launcher("julia")
 end
 
+function quality_build_cpu()
+    # Standalone CPU build: precompile CPU environments and install the launcher without ROCm.
+    Kamerton._runner_consumed_versions()
+    quality_precompile()
+    return quality_install_launcher("julia")
+end
+
 function quality_install_launcher(engine)
     entry_directory = normpath(joinpath(@__DIR__, "..", "..", "..", "build", "bin"))
     islink(entry_directory) && error("named Julia entry directory is a symlink")
@@ -222,6 +229,8 @@ function quality_dispatch(gate, route)
         return Base.invokelatest(quality_deprecations, route)
     elseif gate == "build"
         return Base.invokelatest(quality_build)
+    elseif gate == "build-cpu"
+        return Base.invokelatest(quality_build_cpu)
     end
     error("unknown Julia quality gate: $gate")
 end

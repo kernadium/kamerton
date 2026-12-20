@@ -64,7 +64,7 @@ def setup_shared_depot(
         )
         inputs = {
             "JULIA_DEPOT_PATH": depot,
-            **({"JULIA_PKG_PRECOMPILE_AUTO": "0"} if offline else {}),
+            "JULIA_PKG_PRECOMPILE_AUTO": shared_tools.JULIA_SHARED_DEPOT_PRECOMPILE_AUTO,
         }
         project_commands = list(commands)
         if shared_tools.JULIA_CPU_ARTIFACT_HELPER in lock_inputs:

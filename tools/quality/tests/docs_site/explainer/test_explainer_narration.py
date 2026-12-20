@@ -269,7 +269,7 @@ def test_should_stage_and_check_narrated_films_when_built_with_and_without_audio
     assert "assets/vendor/anime." not in index_html
     assert "assets/licences/animejs-MIT.txt" in without_audio
     assert "Narration voice: Kokoro-82M (af_heart), Apache-2.0." in inference_html
-    assert "Anime.js, MIT licence." in inference_html
+    assert "Anime.js, MIT license." in inference_html
     assert "returning soon" not in without_audio["start-here.html"].decode("utf-8").lower()
     assert registered_data(without_audio, "explainer-audio-manifest") is None
     assert "narration_audio" not in json.loads(without_audio["build-manifest.json"])

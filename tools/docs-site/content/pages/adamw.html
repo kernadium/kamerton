@@ -6,7 +6,7 @@
 <p>AdamW divides the usual direction by the usual size, plus a tiny safety number ({{fact:story.optimizers.adamw32.optimizer_epsilon|sig1}}) so it never divides by zero. Then it multiplies by a step-size knob called the learning rate ({{fact:story.optimizers.adamw32.learning_rate|f2}}) and steps opposite the gradient. So a weight with a clear gradient moves by about {{fact:story.optimizers.adamw32.learning_rate|f2}}, whether its gradient is huge or tiny. It also gently shrinks each old FP32 master weight directly with weight decay ({{fact:story.optimizers.adamw32.weight_decay|f1}}) before the gradient step.</p>
 <p>The numbers below use real gradients from our <strong>made-up film story</strong>.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">m \leftarrow \beta_1 m + (1 - \beta_1)\,g,\qquad v \leftarrow \beta_2 v + (1 - \beta_2)\,g^2,\qquad w \leftarrow w\,(1 - \eta\lambda) - \eta\,\frac{\hat m}{\sqrt{\hat v} + \varepsilon}</div>
 <p>In plain words: blend the new gradient into the direction memory and its square into the size memory. Divide both memories by a warm-up factor (the hat symbols) so early steps are not held back by starting from zero. Then shrink the old weight slightly and step by the learning rate times the balanced push.</p>
 </details>

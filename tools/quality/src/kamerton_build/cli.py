@@ -260,7 +260,10 @@ def _dispatch(args: argparse.Namespace, registry: Registry, argv: list[str]) -> 
         return _list(registry, rows, args.clone_url)
     if args.verb == "doctor":
         return doctor.run_doctor(
-            registry, rows, allow_mismatch=bool(getattr(args, "allow_tool_version_mismatch", False))
+            registry,
+            rows,
+            allow_mismatch=bool(getattr(args, "allow_tool_version_mismatch", False)),
+            route=args.route,
         )
     return _dispatch_registered(args, registry, argv, rows)
 
@@ -284,7 +287,9 @@ def _dispatch_registered(
     if args.verb == "setup":
         if any(row["development"]["family"] == "julia" for row in rows):
             _require_wrapper("setup of the Julia depot (its precompilation can open the GPU)")
-        return execution.setup(registry, rows, allow_version_mismatch=allow_mismatch)
+        return execution.setup(
+            registry, rows, allow_version_mismatch=allow_mismatch, route=args.route
+        )
     if not execution.selected_quality_host(registry.root):
         return execution.dispatch_quality_host(
             registry,
@@ -374,6 +379,7 @@ def _integrated_check(
         registry,
         registry.select(None, None),
         allow_version_mismatch=allow_mismatch,
+        route=getattr(arguments, "route", None),
     )
     data: dict[str, Any] = {
         "check_kind": "release" if arguments.full else "development",

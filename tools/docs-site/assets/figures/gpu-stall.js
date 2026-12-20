@@ -102,7 +102,7 @@ export default function mount(stage, ctx = {}) {
     dd.bf.textContent = bf[n];
     why.textContent = n < STALL
       ? (bf[n] === fp[n] ? `So far identical: every whole number up to 256 is exact in BF16.` : '')
-      : `Stuck at 256: near 256 BF16 numbers are 2 apart, so 256 + 1 = 257 is exactly half way and rounds back to the even neighbour, 256. Lost so far: ${gap}.`;
+      : `Stuck at 256: near 256 BF16 numbers are 2 apart, so 256 + 1 = 257 is exactly half way and rounds back to the even neighbor, 256. Lost so far: ${gap}.`;
   }
   function stop() {
     clearInterval(timer); timer = 0;

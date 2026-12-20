@@ -81,7 +81,9 @@ def _stub_native_dependencies(
 
     monkeypatch.setattr(execution, "_global_checks", fake_global)
     monkeypatch.setattr(changed_components, "changed_shared", lambda *_args: set(changed or set()))
-    monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", lambda *_args: {})
+    monkeypatch.setattr(
+        coverage_rust_environment, "registered_gate_inputs", lambda *_args, **_kwargs: {}
+    )
     monkeypatch.setattr(shared_tools, "julia_row_inputs", lambda *_args: {})
     bootstrap = importlib.import_module("kamerton_quality.bootstrap")
     monkeypatch.setattr(bootstrap, "require_engine_runtime", lambda *_args: None)

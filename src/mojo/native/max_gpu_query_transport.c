@@ -442,23 +442,4 @@ extern void kamerton_mojo_max_cache_release(void *handle) {
   free(capture);
 }
 
-/* Single-source, set-once MAX AsyncRT memory-manager default: disable upfront
- * GTT pool reservation unless the caller already configured the env var. */
-extern int32_t kamerton_mojo_max_gpu_apply_default_memory_policy(void) {
-  static pthread_mutex_t policy_mutex = PTHREAD_MUTEX_INITIALIZER;
-  static int applied = 0;
-  static int32_t policy_status = 0;
-  if (pthread_mutex_lock(&policy_mutex) != 0) {
-    return -1;
-  }
-  if (!applied) {
-    policy_status = setenv("MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE_PERCENT",
-                           "0", 0) == 0
-                        ? 0
-                        : -1;
-    applied = 1;
-  }
-  int32_t observed = policy_status;
-  (void)pthread_mutex_unlock(&policy_mutex);
-  return observed;
-}
+#include "max_gpu_memory_policy.h"

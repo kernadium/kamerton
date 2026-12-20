@@ -18,7 +18,7 @@ Readable Rust CPU numerical implementation (`kamerton-engine-rust_educational`).
 
 - **Hardware and compile-time target check:** CPU-only; no GPU or vendor numerical library is required. Capability evidence enforces `x86_64-unknown-linux-gnu` or `wasm32-unknown-unknown` at compile time (`src/rust/educational/src/runner/capability/capability_result.rs`).
 - **Toolchain pins:** Rust `1.100.1` (`src/rust/rust-toolchain.toml`, components `clippy` and `rustfmt`, targets `x86_64-unknown-linux-gnu` and `wasm32-unknown-unknown`; edition `2024`, MSRV `1.97.1` in `src/rust/Cargo.toml` and `src/rust/educational/Cargo.toml`).
-- **Family test tools:** The Rust family pins `node ==26.14.0` and `chromium-browser >=157` in `spec/quality-gates.json` for `./kamerton doctor --engine rust_educational` (`tools/quality/src/kamerton_build/doctor.py`) and registered WebAssembly gate checks. Using `kamerton-educational` as a native Rust library or executable requires neither Node nor Chromium.
+- **Family test tools:** The Rust family pins `node ==26.14.0` and `chromium-browser` at the floor in `spec/quality-gates.json` for `./kamerton doctor --engine rust_educational` (`tools/quality/src/kamerton_build/doctor.py`) and registered WebAssembly gate checks. Using `kamerton-educational` as a native Rust library or executable requires neither Node nor Chromium.
 - **Telemetry and stored answers:** Rust/Cargo do not enable a toolchain telemetry service (`spec/quality-gates.json`). Golden reference tests read external answers through `KAMERTON_ANSWERS_ROOT` (`tools/docs-site/content/install.md`); missing or modified answers fail closed.
 
 ## Build, test, and reproduce

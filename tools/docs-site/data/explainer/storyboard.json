@@ -4,27 +4,27 @@
  "narration": "narration.json",
  "glossary": "glossary.json",
  "about": {
-  "purpose": "The script for the explainer videos: every step the player plays, in order, per track, with the trace values each step shows. The words live in narration.json (per track); names and colours in glossary.json; every number in trace.json.",
+  "purpose": "The script for the explainer videos: every step the player plays, in order, per track, with the trace values each step shows. The words live in narration.json (per track); names and colors in glossary.json; every number in trace.json.",
   "ids": "Step ids are the ids the player uses (deep links #step-<id>, transcript data-sid, narration and audio lookup): letters, digits and dashes only, unique within a page.",
   "tracks": "Two tracks share one player. 'guided' (the default) is for a curious beginner: one idea per step, build-up before the whole, recaps, full names. 'expert' is the dense version. A step with \"tracks\" plays only in those tracks; a step without the field plays in both.",
   "videos": "'inference' and 'training' are the two pages. 'optim.<optimizer>' is the training page's update chapter for one optimizer (the selector swaps it; AdamW is the default) and 'optim.race' the loss race that follows; they mirror the narration groups. 'part_of' names the page.",
   "pointers": "values, keyframes and narration placeholders are JSON Pointers (RFC 6901) into trace.json.",
   "placeholders": "A narration placeholder {{/json/pointer|n}} is replaced by that trace number with n decimal places. Narration never types in a number that is not in trace.json, except fixed hyperparameters and coefficients named in the text.",
   "mode_toggle": "Pointers under /inference/fp32 and /training/fp32 have the same structure under /inference/bf16 and /training/bf16; a precision toggle swaps that one segment. Optimizer runs are FP32 only.",
-  "interpolation": "Animations may tween between two recorded values for presentation. Only keyframe values are real states; a tweened frame is never captioned, labelled or tooltipped as a real network or optimizer state. Steps that tween say so in interpolation_note.",
+  "interpolation": "Animations may tween between two recorded values for presentation. Only keyframe values are real states; a tweened frame is never captioned, labeled or tooltipped as a real network or optimizer state. Steps that tween say so in interpolation_note.",
   "durations": "duration_ms is a suggestion at playback rate 1; the player makes a step last the longer of its animation and its narration, plus a hold. hold_ms marks a key result to dwell on; playback_rate > 1 marks a step meant to run quicker.",
   "comparisons": "Steps that show Adam or SGD with momentum carry a badge saying they are educational comparisons. AdamW and Muon (muon_hybrid32) come from the canonical reference; Muon is an optional optimizer under OPT-STATE-001, implemented in the canonical reference and the .NET educational engine.",
   "visual": "visual is a one-line description of what the step shows; the scenes implement it.",
   "concepts": "The knowledge map: every idea the videos teach has an id in \"concepts\", with how each track says it. Every step lists the ids it teaches (\"concepts\"); every id appears in both tracks (tests/explainer/check_trace.py checks parity).",
   "compare_with": "Each step lists the step or steps of the other track that teach the same moment (\"compare_with\"). A step that plays in both tracks lists itself. Links between track-only steps go both ways. Every number a Guided step shows (its values and its narration's placeholders) also appears in its mapped Expert steps.",
-  "bridge": "Each chapter ends with a quiet bridge card: Guided \"The same ideas, written as maths\" linking to the chapter's Expert steps; Expert \"The same ideas, in plain words\" linking to the Guided steps. The transcript repeats it.",
+  "bridge": "Each chapter ends with a quiet bridge card: Guided \"The same ideas, written as math\" linking to the chapter's Expert steps; Expert \"The same ideas, in plain words\" linking to the Guided steps. The transcript repeats it.",
   "focus": "A step may name its camera focus (\"focus\": a CSS selector of the scene elements the step is about)."
  },
  "tracks": {
   "guided": {
    "label": "Guided",
    "default": true,
-   "for": "a curious beginner: full names instead of symbols, one idea per step, a you-are-here map and a colour legend"
+   "for": "a curious beginner: full names instead of symbols, one idea per step, a you-are-here map and a color legend"
   },
   "expert": {
    "label": "Expert",
@@ -38,7 +38,7 @@
   "zoom": "move the camera into or out of a region",
   "flow": "pulse particles along the connectors to show data moving (reverse direction for the backward pass)",
   "highlight": "dim everything else and emphasise the named values",
-  "count_up": "roll a number from 0 (or its previous recorded value) to the recorded value, ending exactly on it; the rolling digits are presentation only, never labelled or tooltipped as values"
+  "count_up": "roll a number from 0 (or its previous recorded value) to the recorded value, ending exactly on it; the rolling digits are presentation only, never labeled or tooltipped as values"
  },
  "regions": {
   "network": {
@@ -131,7 +131,7 @@
   },
   "block0.projections": {
    "label": "Up and gate projections",
-   "contains": "normalised values, up and gate weights, products, up and gate values"
+   "contains": "normalized values, up and gate weights, products, up and gate values"
   },
   "optimizer.cast": {
    "label": "Three weights",
@@ -292,7 +292,7 @@
         "/inference/fp32/steps/input/values/input/value/0/0",
         "/inference/fp32/steps/input/values/input/value/0/1"
        ],
-       "visual": "Evening 1's two numbers become two input nodes on the left of the network diagram, labelled film rating and tiredness.",
+       "visual": "Evening 1's two numbers become two input nodes on the left of the network diagram, labeled film rating and tiredness.",
        "tracks": [
         "guided"
        ],
@@ -311,7 +311,7 @@
        "action": "highlight",
        "duration_ms": 4200,
        "values": [],
-       "visual": "The two output nodes on the right are labelled enjoyment score and sleepiness score, each with a 0-to-1 target scale; no values yet.",
+       "visual": "The two output nodes on the right are labeled enjoyment score and sleepiness score, each with a 0-to-1 target scale; no values yet.",
        "tracks": [
         "guided"
        ],
@@ -403,7 +403,7 @@
      ],
      "bridge": {
       "guided": {
-       "text": "The same ideas, written as maths",
+       "text": "The same ideas, written as math",
        "to": [
         "title",
         "story",
@@ -439,7 +439,7 @@
         "/inference/fp32/steps/input_projection/values/weight/value/1/0",
         "/inference/fp32/steps/input_projection/values/weight/value/1/1"
        ],
-       "visual": "Neuron view, left to right: two input nodes, two neuron nodes; four lines from inputs to neurons, each labelled with its weight. The shortcut is not part of this layer.",
+       "visual": "Neuron view, left to right: two input nodes, two neuron nodes; four lines from inputs to neurons, each labeled with its weight. The shortcut is not part of this layer.",
        "focus": ".xs-units",
        "tracks": [
         "guided"
@@ -606,7 +606,7 @@
      ],
      "bridge": {
       "guided": {
-       "text": "The same ideas, written as maths",
+       "text": "The same ideas, written as math",
        "to": [
         "units"
        ]
@@ -770,7 +770,7 @@
         "/inference/fp32/steps/block0.rmsnorm/values/scale/value",
         "/inference/fp32/steps/block0.rmsnorm/values/scale/value/0"
        ],
-       "visual": "Both bars stretch by the scale factor; the cells roll to the normalised values; the learned gain of 1 is noted.",
+       "visual": "Both bars stretch by the scale factor; the cells roll to the normalized values; the learned gain of 1 is noted.",
        "key_result": true,
        "hold_ms": 2000,
        "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
@@ -806,7 +806,7 @@
      ],
      "bridge": {
       "guided": {
-       "text": "The same ideas, written as maths",
+       "text": "The same ideas, written as math",
        "to": [
         "block",
         "rms-intro",
@@ -852,7 +852,7 @@
         "/inference/fp32/steps/block0.gate_projection/values/weight/value/1/0",
         "/inference/fp32/steps/block0.gate_projection/values/weight/value/1/1"
        ],
-       "visual": "Neuron view: two evened-out value nodes on the left, two gated hidden neurons on the right, each with an up port and a gate port; up lines and gate lines labelled with their weights. The shortcut band runs above, around the block.",
+       "visual": "Neuron view: two evened-out value nodes on the left, two gated hidden neurons on the right, each with an up port and a gate port; up lines and gate lines labeled with their weights. The shortcut band runs above, around the block.",
        "focus": ".xs-gated",
        "tracks": [
         "guided"
@@ -945,7 +945,7 @@
         "/inference/fp32/steps/block0.up_projection/values/weight/value/1/0",
         "/inference/fp32/steps/block0.up_projection/values/weight/value/1/1"
        ],
-       "visual": "The next box: the normalised values on top, the up weights below (one row per neuron), empty up values on the right.",
+       "visual": "The next box: the normalized values on top, the up weights below (one row per neuron), empty up values on the right.",
        "tracks": [
         "expert"
        ],
@@ -976,7 +976,7 @@
         "/inference/fp32/steps/block0.up_projection/values/weight/value/0/0",
         "/inference/fp32/steps/block0.up_projection/values/weight/value/0/1"
        ],
-       "visual": "The first weight row slides up over the normalised values, the two products pop out and fly into the first up value.",
+       "visual": "The first weight row slides up over the normalized values, the two products pop out and fly into the first up value.",
        "key_result": true,
        "hold_ms": 2000,
        "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
@@ -1199,7 +1199,7 @@
      ],
      "bridge": {
       "guided": {
-       "text": "The same ideas, written as maths",
+       "text": "The same ideas, written as math",
        "to": [
         "proj-intro",
         "proj-dot",
@@ -1247,7 +1247,7 @@
         "/inference/fp32/steps/block0.down_projection/values/block_delta/value/0/0",
         "/inference/fp32/steps/block0.down_projection/values/block_delta/value/0/1"
        ],
-       "visual": "Neuron view: the two gated neurons on the left send their outputs along their own outgoing weights (labelled) to two correction nodes on the right; the shortcut band from the block's start runs above.",
+       "visual": "Neuron view: the two gated neurons on the left send their outputs along their own outgoing weights (labeled) to two correction nodes on the right; the shortcut band from the block's start runs above.",
        "focus": ".xs-down",
        "tracks": [
         "guided"
@@ -1340,7 +1340,7 @@
      ],
      "bridge": {
       "guided": {
-       "text": "The same ideas, written as maths",
+       "text": "The same ideas, written as math",
        "to": [
         "down",
         "residual"
@@ -1404,7 +1404,7 @@
         "/inference/fp32/steps/output_projection/values/output/value/0/0",
         "/inference/fp32/steps/output_projection/values/output/value/0/1"
        ],
-       "visual": "Neuron view: two evened-out value nodes on the left, two output neurons on the right, lines labelled with their weights and a small bias input on each; the outputs are labelled enjoyment score and sleepiness score.",
+       "visual": "Neuron view: two evened-out value nodes on the left, two output neurons on the right, lines labeled with their weights and a small bias input on each; the outputs are labeled enjoyment score and sleepiness score.",
        "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
        "focus": ".xs-out",
        "tracks": [
@@ -1531,7 +1531,7 @@
      ],
      "bridge": {
       "guided": {
-       "text": "The same ideas, written as maths",
+       "text": "The same ideas, written as math",
        "to": [
         "out",
         "batch"
@@ -1627,7 +1627,7 @@
      ],
      "bridge": {
       "guided": {
-       "text": "The same ideas, written as maths",
+       "text": "The same ideas, written as math",
        "to": [
         "title",
         "forward"
@@ -1798,7 +1798,7 @@
      ],
      "bridge": {
       "guided": {
-       "text": "The same ideas, written as maths",
+       "text": "The same ideas, written as math",
        "to": [
         "loss-errors",
         "loss-squares"
@@ -1832,7 +1832,7 @@
         "/training/fp32/loss/values/output_gradient/value/1/0",
         "/training/fp32/loss/values/output_gradient/value/1/1"
        ],
-       "visual": "Gradient bars grow in the gradient colour: half the size of each miss.",
+       "visual": "Gradient bars grow in the gradient color: half the size of each miss.",
        "interpolation_note": "tweened frames are presentation only; only the recorded values are real",
        "concepts": [
         "blame-on-outputs"
@@ -1855,7 +1855,7 @@
         "/training/fp32/backward/steps/output_projection/values/bias_gradient/value/0",
         "/training/fp32/backward/steps/output_projection/values/bias_gradient/value/1"
        ],
-       "visual": "Arrows in the gradient colour run right to left through the network; gradient badges pop onto the boxes.",
+       "visual": "Arrows in the gradient color run right to left through the network; gradient badges pop onto the boxes.",
        "concepts": [
         "blame-flows-back"
        ],
@@ -1993,7 +1993,7 @@
      ],
      "bridge": {
       "guided": {
-       "text": "The same ideas, written as maths",
+       "text": "The same ideas, written as math",
        "to": [
         "back-dy",
         "back-flow",
@@ -2293,7 +2293,7 @@
      ],
      "bridge": {
       "guided": {
-       "text": "The same ideas, written as maths",
+       "text": "The same ideas, written as math",
        "to": [
         "adamw-gradient",
         "adamw-moments",
@@ -2457,7 +2457,7 @@
      ],
      "bridge": {
       "guided": {
-       "text": "The same ideas, written as maths",
+       "text": "The same ideas, written as math",
        "to": [
         "adam-same",
         "adam-memories",
@@ -2615,7 +2615,7 @@
      ],
      "bridge": {
       "guided": {
-       "text": "The same ideas, written as maths",
+       "text": "The same ideas, written as math",
        "to": [
         "sgd-gradient",
         "sgd-momentum",
@@ -2969,7 +2969,7 @@
      ],
      "bridge": {
       "guided": {
-       "text": "The same ideas, written as maths",
+       "text": "The same ideas, written as math",
        "to": [
         "muon-variant",
         "muon-recipe",
@@ -3132,7 +3132,7 @@
      ],
      "bridge": {
       "guided": {
-       "text": "The same ideas, written as maths",
+       "text": "The same ideas, written as math",
        "to": [
         "race-adamw",
         "race-all",
@@ -3192,7 +3192,7 @@
        "values": [
         "/learning/about/evening_count"
        ],
-       "visual": "Four hundred dots appear on a rating (across) by tiredness (up) square, each coloured by its made-up sleepiness; a \"made-up evenings\" tag.",
+       "visual": "Four hundred dots appear on a rating (across) by tiredness (up) square, each colored by its made-up sleepiness; a \"made-up evenings\" tag.",
        "tracks": [
         "guided"
        ],
@@ -3214,7 +3214,7 @@
        "values": [
         "/learning/grid/before"
        ],
-       "visual": "Left map: predicted sleepiness before training over rating (across) and tiredness (up); grey marks values below 0, outside the scale.",
+       "visual": "Left map: predicted sleepiness before training over rating (across) and tiredness (up); gray marks values below 0, outside the scale.",
        "focus": ".xs-map-before",
        "tracks": [
         "guided"
@@ -3264,7 +3264,7 @@
        "values": [
         "/learning/grid/after"
        ],
-       "visual": "Right map: predicted sleepiness after training, beside the before map, same colour scale.",
+       "visual": "Right map: predicted sleepiness after training, beside the before map, same color scale.",
        "key_result": true,
        "hold_ms": 2000,
        "focus": ".xs-map-after",
@@ -3387,7 +3387,7 @@
         "/learning/loss/value/80",
         "/learning/about/training/steps"
        ],
-       "visual": "Both maps with axes and colour scale, and the loss values before and after.",
+       "visual": "Both maps with axes and color scale, and the loss values before and after.",
        "tracks": [
         "expert"
        ],
@@ -3476,7 +3476,7 @@
      ],
      "bridge": {
       "guided": {
-       "text": "The same ideas, written as maths",
+       "text": "The same ideas, written as math",
        "to": [
         "learn-setup",
         "learn-maps",
@@ -3532,7 +3532,7 @@
   "weights": {
    "title": "weights",
    "guided": "Each connection carries a number the network learns, a weight.",
-   "expert": "Weight matrices, initialised from the seed, updated by training."
+   "expert": "Weight matrices, initialized from the seed, updated by training."
   },
   "neuron-weighted-sum": {
    "title": "a neuron weighs and adds",
@@ -3572,7 +3572,7 @@
   "normalization-gain": {
    "title": "a learned gain",
    "guided": "Each evened-out value is then multiplied by a learned gain that starts at 1.",
-   "expert": "The RMSNorm scale vector, initialised to ones."
+   "expert": "The RMSNorm scale vector, initialized to ones."
   },
   "gated-hidden-neuron": {
    "title": "gated hidden neurons",
@@ -3747,7 +3747,7 @@
   "muon-newton-schulz": {
    "title": "a fixed polynomial, five times",
    "guided": "It divides the table by its overall size, then applies the same polynomial five times.",
-   "expert": "Frobenius normalisation, then five quintic Newton-Schulz iterations."
+   "expert": "Frobenius normalization, then five quintic Newton-Schulz iterations."
   },
   "muon-shape-scale": {
    "title": "shape scale",
@@ -3777,7 +3777,7 @@
   "learn-from-examples": {
    "title": "it finds the rule from examples",
    "guided": "We never tell the network the rule; it finds the pattern from examples.",
-   "expert": "Generalisation from samples of an unstated rule."
+   "expert": "Generalization from samples of an unstated rule."
   },
   "many-examples": {
    "title": "many made-up evenings",

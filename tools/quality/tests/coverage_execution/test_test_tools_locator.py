@@ -82,14 +82,18 @@ class _ActivationSeenError(Exception):
 
 
 def test_should_not_pass_the_setup_pin_when_rust_fixture_hosts_are_staged(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Given: the environment setup gives every command it starts, and a stub that records it
     root = Path(__file__).resolve().parents[4]
+    cargo_home = (tmp_path / "cargo").resolve()
+    rustup_home = (tmp_path / "rustup").resolve()
+    cargo_home.mkdir()
+    rustup_home.mkdir()
     setup_environment = {
         **process_environment.environment({}, setup=True),
-        "CARGO_HOME": "/fixture/cargo",
-        "RUSTUP_HOME": "/fixture/rustup",
+        "CARGO_HOME": cargo_home.as_posix(),
+        "RUSTUP_HOME": rustup_home.as_posix(),
     }
     seen: list[dict[str, str]] = []
 
@@ -97,7 +101,7 @@ def test_should_not_pass_the_setup_pin_when_rust_fixture_hosts_are_staged(
         seen.append(dict(runner))
         raise _ActivationSeenError
 
-    monkeypatch.setattr(coverage_rust_environment, "activate_rust_environment", stop)
+    monkeypatch.setattr(coverage_rust_environment, "activate_standalone_cpu_rust_environment", stop)
     # When: the Rust fixture hosts are staged from that environment
     with pytest.raises(_ActivationSeenError):
         coverage_environment_hosts._rust_fixture_tools(root, setup_environment, None)
@@ -343,3 +347,34 @@ def test_should_merge_rust_locator_when_rust_publishes_before_non_rust_locks(
         non_rust_future.result(timeout=5.0)
     # Then: non-Rust reads the just-published Rust locator under lock and preserves it.
     assert coverage_environment_hosts.selected_rust_tools(tmp_path) == rust_tools
+
+
+def test_should_default_unset_rust_homes_to_home_directories_when_staging_in_ordinary_setup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given: HOME with real .cargo and .rustup folders and unset CARGO_HOME/RUSTUP_HOME.
+    root = Path(__file__).resolve().parents[4]
+    cargo = (tmp_path / ".cargo").resolve()
+    rustup = (tmp_path / ".rustup").resolve()
+    cargo.mkdir()
+    rustup.mkdir()
+    seen: list[tuple[dict[str, str], Path, Path]] = []
+
+    def stop(
+        _root: Path, runner: dict[str, str], cargo_home: Path, rustup_home: Path, **_options: object
+    ) -> object:
+        seen.append((dict(runner), cargo_home, rustup_home))
+        raise _ActivationSeenError
+
+    monkeypatch.setattr(coverage_rust_environment, "activate_standalone_cpu_rust_environment", stop)
+    # When: ordinary setup stages Rust fixture tools with only HOME set.
+    with pytest.raises(_ActivationSeenError):
+        coverage_environment_hosts._rust_fixture_tools(root, {"HOME": str(tmp_path)}, None)
+    # Then: rustup defaults $HOME/.cargo and $HOME/.rustup pass, and empty explicit fails.
+    assert seen[0][1:] == (cargo, rustup)
+    assert seen[0][0]["CARGO_HOME"] == cargo.as_posix()
+    assert seen[0][0]["RUSTUP_HOME"] == rustup.as_posix()
+    with pytest.raises(RegistryError, match="CARGO_HOME is set to an empty path"):
+        coverage_environment_hosts._rust_fixture_tools(
+            root, {"HOME": str(tmp_path), "CARGO_HOME": ""}, None
+        )

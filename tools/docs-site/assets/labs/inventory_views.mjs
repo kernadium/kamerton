@@ -2,7 +2,7 @@ import {controls,output,table,note,element} from './controls.mjs';
 import {searchWithMatches} from '../search.mjs';
 
 export function mountInventory(stage, declarations, search) {
-  controls(stage,[{name:'query',label:'Filter current engine names, terms or synonyms (e.g. q8 state, quantised moments)',type:'search',value:''}],configuration=>{
+  controls(stage,[{name:'query',label:'Filter current engine names, terms or synonyms (e.g. q8 state, quantized moments)',type:'search',value:''}],configuration=>{
     const host=output(stage);host.replaceChildren();
     if(stage.dataset.lab==='eng-glossary'){
       const matches=searchWithMatches(search,configuration.query||'optimizer');

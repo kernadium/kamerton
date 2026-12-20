@@ -18,7 +18,7 @@ from benchmark_support import (
 )
 from kamerton_benchmark import cli
 from kamerton_benchmark.cli import main
-from kamerton_benchmark.forward_session import plan_preparation
+from kamerton_benchmark.forward_session import plan_preparation, runtime_observation
 from kamerton_benchmark.jsonio import JsonObject, require_array, require_object
 from kamerton_benchmark.storage.store import FileStore
 
@@ -305,7 +305,8 @@ def test_should_forward_fitness_check_when_observe_session_runtime_cli_parses(
     # Then: normalized fitness overrides reach observe_session_runtime cleanly.
     assert recorded == [
         {
-            "gpu_device_path": None,
-            "fitness_overrides": ("cpu_busy_percent_max=off", "mains_required=off"),
+            "options": runtime_observation.ObservationOptions(
+                fitness_overrides=("cpu_busy_percent_max=off", "mains_required=off"),
+            )
         }
     ]

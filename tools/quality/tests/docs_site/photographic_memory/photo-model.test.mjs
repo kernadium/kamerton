@@ -262,7 +262,7 @@ test("should refuse a non-finite colour on the shared path before any mode paint
         (index, colours) => paintPixel(preview.pixels, index, colours),
       ];
       for (const visit of modes) {
-        await assert.rejects(forwardPictures(strips, channels, dtype, forward, async () => {}, visit), /non-finite colour/);
+        await assert.rejects(forwardPictures(strips, channels, dtype, forward, async () => {}, visit), /non-finite color/);
       }
       for (const pixels of [full.pixels, preview.pixels]) {
         assert.deepEqual([...pixels.subarray(8, 12)].at(-1), 255, "rows before it are painted");

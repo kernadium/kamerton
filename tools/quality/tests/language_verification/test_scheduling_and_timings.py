@@ -391,7 +391,9 @@ def test_should_forward_ordinary_gate_timings_when_cli_check_runs_under_release_
     monkeypatch.setattr(cli.architecture_edges, "run_gate", lambda *_args: True)
     monkeypatch.setattr(cli, "verify_dependency_inventory", lambda *_args: None)
     monkeypatch.setattr(cli, "check_dependency_document", lambda *_args: None)
-    monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", lambda *_args: {})
+    monkeypatch.setattr(
+        coverage_rust_environment, "registered_gate_inputs", lambda *_args, **_kwargs: {}
+    )
 
     def fake_run_gates(
         _root: Path,

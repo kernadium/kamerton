@@ -6,7 +6,7 @@ export const patterns = [
   {id: "starter", title: "Checkerboard and circle", note: "Compare the repeating checks with the single curved edge: waves help with repeats."},
   {id: "stripes", title: "Stripes", note: "Watch which network separates the repeating bands first."},
   {id: "rings", title: "Rings", note: "The rings repeat, but bend: can waves along horizontal and vertical axes capture them?"},
-  {id: "grid", title: "Colour-block grid", note: "Compare the large flat fields, then look at how sharply each network draws the dark dividers."},
+  {id: "grid", title: "Color-block grid", note: "Compare the large flat fields, then look at how sharply each network draws the dark dividers."},
 ];
 
 // `licence` is what the page shows. `licenceLine` records the licence template exactly as the

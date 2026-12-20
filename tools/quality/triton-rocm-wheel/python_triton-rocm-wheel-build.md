@@ -22,24 +22,30 @@ setuptools 84.2.1 from python_triton-rocm-runtime.lock.txt is not changed by thi
 
 Run this invocation for N = 1, then 2, with absolute local paths
 ($ROCM_PATH is the selected ROCm SDK root):
- env -i PATH=$ROCM_PATH/bin:/usr/bin:/bin LC_ALL=C.UTF-8 TZ=UTC
-   HOME=<work>/home-N TMPDIR=<work>/tmp-N PYTHONNOUSERSITE=1
-   PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0 SOURCE_DATE_EPOCH=315532800
-   ROCM_SDK_TARGET_FAMILY=gfx1151
-   HIP_VISIBLE_DEVICES=-1 ROCR_VISIBLE_DEVICES=-1 CUDA_VISIBLE_DEVICES=
-   PIP_CONFIG_FILE=/dev/null PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1
-   PIP_NO_INPUT=1 HTTP_PROXY=http://127.0.0.1:9
-   HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
-   <frontend-python> -I -B -m pip wheel -v --no-deps --no-index
-   --find-links <work>/builder-inputs --no-cache-dir --progress-bar off
-   -w <work>/out-N <work>/rocm-10.2.0.tar.gz
+
+```sh
+env -i PATH=$ROCM_PATH/bin:/usr/bin:/bin LC_ALL=C.UTF-8 TZ=UTC \
+  HOME=<work>/home-N TMPDIR=<work>/tmp-N PYTHONNOUSERSITE=1 \
+  PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0 SOURCE_DATE_EPOCH=315532800 \
+  ROCM_SDK_TARGET_FAMILY=gfx1151 \
+  HIP_VISIBLE_DEVICES=-1 ROCR_VISIBLE_DEVICES=-1 CUDA_VISIBLE_DEVICES= \
+  PIP_CONFIG_FILE=/dev/null PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
+  PIP_NO_INPUT=1 HTTP_PROXY=http://127.0.0.1:9 \
+  HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9 \
+  <frontend-python> -I -B -m pip wheel -v --no-deps --no-index \
+  --find-links <work>/builder-inputs --no-cache-dir --progress-bar off \
+  --config-settings=--build-option=--compression=stored \
+  -w <work>/out-N <work>/rocm-10.2.0.tar.gz
+```
 
 Start each command in a subshell with `umask 022` so the caller's file mode mask is not an
-input to the wheel build.
+input to the wheel build. Pass `--config-settings=--build-option=--compression=stored` so every
+wheel member is written uncompressed (`ZIP_STORED`) and the archive digest does not depend on the
+interpreter's zlib implementation.
 
-Require one rocm-10.2.0-py3-none-any.whl from each independent call, byte-identical. The
-expected archive is 35176 bytes,
-SHA-256 70170cad92d1b438cfb80571b5d19c8302d9efea7fca5b0aad2dcb8546b72fba.
+Require one rocm-10.2.0-py3-none-any.whl from each independent call, byte-identical, with every
+member stored uncompressed (`ZIP_STORED`). The expected archive is 109111 bytes,
+SHA-256 070f7d03655dcdff9199bc7961a304f55e5fc7b93622b27c27e2040e5a2be30e.
 Validate every wheel RECORD hash and size against its actual member, and compare the complete
 11-file source census with the authenticated source archive. Record the generic device extra
 rocm-sdk-device-gfx1151==10.2.0 explicitly. A clean-machine bootstrap authenticates this

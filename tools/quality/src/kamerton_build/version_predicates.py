@@ -3,20 +3,21 @@
 Supports explicit predicates:
 - Exact: ``==1.99.1``, ``==0.2.dev2``, ``==24.0.0git``, ``==Mojo 1.2.0 (2016d0cd)``
 - Series: ``==3.14.*`` (requires a patch/pre/dev component within the fixed prefix)
-- Minimum: ``>=157``, ``>=3.28``
-- Bounded: ``>=157,<160``
+- Minimum: ``>=100``, ``>=3.28``
+- Bounded: ``>=100,<120`` or ``>=13.3,<=16.2.1``
 
 Valid PEP 440 prereleases and dev releases are admitted within range/series bounds while
-out-of-range previews (for example ``156.9rc1`` or ``157.0rc1`` against ``>=157``, or
-``160.0rc1`` against ``<160``) are refused. Opaque/unparseable build strings fail closed on
+out-of-range previews (for example ``99.9rc1`` or ``100.0rc1`` against ``>=100``, or
+``120.0rc1`` against ``<120``) are refused. Opaque/unparseable build strings fail closed on
 range and series operators and compare as exact revision-bearing text under ``==`` only.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal, NoReturn
 
 _PEP440_PATTERN = re.compile(
     r"^v?"
@@ -43,6 +44,11 @@ _DOTTED_TOKEN = re.compile(
     r"(?<![\w./+-])v?([0-9]+(?:\.[0-9]+)+(?:[A-Za-z0-9._+-]*[A-Za-z0-9])?)(?![\w./-])",
     re.ASCII,
 )
+_CC_TAGGED_BANNER = re.compile(
+    r"^(?:[A-Za-z0-9_.-]+-)?(?:cc|gcc|c\+\+|g\+\+)(?:-[0-9]+(?:\.[0-9]+)?)?"
+    r"\s+\([^()]+\)(?:\s+(\S+)|\s*$)",
+    re.ASCII,
+)
 _LINE_INTEGER_VERSION = re.compile(
     r"^[A-Za-z][A-Za-z0-9_.-]*(?:\s+version)?\s+v?"
     r"([0-9]+(?:(?:a|b|c|rc|alpha|beta|pre|preview|post|rev|r|dev)[0-9._-]*)?)(?:\s|$)",
@@ -51,6 +57,7 @@ _LINE_INTEGER_VERSION = re.compile(
 _VERSION_FIELD_LINE = re.compile(r"\bversion\s+(.+)$", re.IGNORECASE | re.ASCII)
 _TOOL_PREFIX_FIELD = re.compile(r"^[A-Za-z][A-Za-z0-9_./-]*\s+([0-9].*)$", re.ASCII)
 _MAJOR_MINOR = re.compile(r"^[0-9]+\.[0-9]+$", re.ASCII)
+ROUTE_TOOL_VERSION_SCOPES = frozenset({"cpu", "gpu"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,7 +104,7 @@ class ParsedVersion:
 class Clause:
     """One explicit comparison clause inside a version predicate."""
 
-    operator: Literal["==", ">=", "<"]
+    operator: Literal["==", ">=", "<", "<="]
     raw_target: str
     parsed: ParsedVersion | None
     series_prefix: tuple[int, ...] | None = None
@@ -156,15 +163,18 @@ def _parse_single_exact(raw: str, target: str) -> VersionPredicate:
 
 def _parse_bound_clause(raw: str, token: str) -> Clause:
     if token.startswith(">="):
-        operator: Literal[">=", "<"] = ">="
+        operator: Literal[">=", "<", "<="] = ">="
         target = token[2:].strip()
-    elif token.startswith("<") and not token.startswith("<="):
+    elif token.startswith("<="):
+        operator = "<="
+        target = token[2:].strip()
+    elif token.startswith("<"):
         operator = "<"
         target = token[1:].strip()
     else:
         raise ValueError(
             f"Unsupported version predicate clause {token!r} in {raw!r}; "
-            "use ==, ==X.Y.*, >=, or >=X,<Y."
+            "use ==, ==X.Y.*, >=, >=X,<Y, or >=X,<=Y."
         )
     if not target or target.endswith(".*"):
         raise ValueError(f"Range predicate target must be a concrete PEP 440 version: {raw!r}")
@@ -191,14 +201,13 @@ def parse_predicate(text: str) -> VersionPredicate:
     if not parts or any(not part for part in parts):
         raise ValueError(f"Malformed version predicate: {raw!r}")
     clauses = tuple(_parse_bound_clause(raw, part) for part in parts)
-    operators = [clause.operator for clause in clauses]
-    if len(operators) != len(set(operators)):
+    lowers = [clause for clause in clauses if clause.operator == ">="]
+    uppers = [clause for clause in clauses if clause.operator in {"<", "<="}]
+    if len(lowers) > 1 or len(uppers) > 1:
         raise ValueError(f"Duplicate range operator in version predicate: {raw!r}")
-    lower = next((clause for clause in clauses if clause.operator == ">="), None)
-    upper = next((clause for clause in clauses if clause.operator == "<"), None)
-    if lower is not None and upper is not None:
-        assert lower.parsed is not None and upper.parsed is not None
-        if lower.parsed.compare_key() >= upper.parsed.compare_key():
+    if lowers and uppers:
+        assert lowers[0].parsed is not None and uppers[0].parsed is not None
+        if lowers[0].parsed.compare_key() >= uppers[0].parsed.compare_key():
             raise ValueError(f"Lower bound must be strictly less than upper bound: {raw!r}")
     return VersionPredicate(raw, clauses)
 
@@ -217,6 +226,8 @@ def _matches_clause(clause: Clause, candidate: ParsedVersion) -> bool:
         return candidate.compare_key() == target.compare_key() and candidate.local == target.local
     if clause.operator == ">=":
         return candidate.compare_key() >= target.compare_key()
+    if clause.operator == "<=":
+        return candidate.compare_key() <= target.compare_key()
     # PEP 440 exclusive upper bound <V refuses prereleases of V itself when V is a final release.
     if (
         not target.is_prerelease
@@ -265,11 +276,17 @@ def _extract_line_version(stripped: str) -> str | None:
 
 
 def extract_probe_version(output: str) -> str | None:
-    """Extract the first version token line by line without skipping a line-1 integer version."""
+    """Extract the first version token; a tagged compiler line takes the full post-tag field."""
+    first_nonempty = True
     for line in output.splitlines():
         stripped = line.strip()
         if not stripped:
             continue
+        if first_nonempty:
+            first_nonempty = False
+            tagged = _CC_TAGGED_BANNER.match(stripped)
+            if tagged is not None:
+                return tagged.group(1)
         token = _extract_line_version(stripped)
         if token is not None:
             return token
@@ -323,3 +340,158 @@ def family_predicate(pin_format: str, family: str, required_version: str) -> str
     if family == "python" and _MAJOR_MINOR.fullmatch(version) is not None:
         return f"=={version}.*"
     return f"=={version}"
+
+
+@dataclass(frozen=True, slots=True)
+class EffectiveToolVersions:
+    """Resolved supporting-tool version predicates and reasons for one family and route."""
+
+    requirements: dict[str, str]
+    reasons: dict[str, str]
+
+
+def effective_tool_versions(
+    metadata: Mapping[str, Any], route: str | None
+) -> EffectiveToolVersions:
+    """Return effective tool predicates and reasons for a family and optional route."""
+    requirements = dict(metadata.get("tool_versions", {}))
+    reasons = dict(metadata.get("tool_version_reasons", {}))
+    if route is not None:
+        requirements.update(metadata.get("route_tool_versions", {}).get(route, {}))
+        reasons.update(metadata.get("route_tool_version_reasons", {}).get(route, {}))
+    return EffectiveToolVersions(requirements=requirements, reasons=reasons)
+
+
+def _validate_tool_predicate_map(
+    raw_map: object,
+    allowed_tools: frozenset[str],
+    field: str,
+    on_error: Callable[[str], NoReturn],
+    *,
+    require_nonempty: bool = False,
+) -> dict[str, str]:
+    if not isinstance(raw_map, dict) or (require_nonempty and not raw_map):
+        on_error(field)
+    validated: dict[str, str] = {}
+    for tool, requirement in raw_map.items():
+        if (
+            not isinstance(tool, str)
+            or tool not in allowed_tools
+            or not isinstance(requirement, str)
+        ):
+            on_error(field)
+        try:
+            parse_predicate(requirement)
+        except ValueError:
+            on_error(field)
+        validated[tool] = requirement
+    return validated
+
+
+def _validate_reason_map(
+    raw_reasons: object,
+    allowed_tools: frozenset[str],
+    field: str,
+    on_error: Callable[[str], NoReturn],
+    *,
+    require_exact_keys: bool = False,
+) -> None:
+    if not isinstance(raw_reasons, dict):
+        on_error(field)
+    if require_exact_keys and set(raw_reasons) != allowed_tools:
+        on_error(field)
+    if any(
+        not isinstance(tool, str)
+        or tool not in allowed_tools
+        or not isinstance(reason, str)
+        or not reason.strip()
+        for tool, reason in raw_reasons.items()
+    ):
+        on_error(field)
+
+
+def _validate_route_predicates(
+    metadata: Mapping[str, Any],
+    allowed_tools: frozenset[str],
+    on_error: Callable[[str], NoReturn],
+) -> dict[str, dict[str, str]]:
+    if "route_tool_versions" not in metadata:
+        return {}
+    raw_routes = metadata["route_tool_versions"]
+    if not isinstance(raw_routes, dict) or not raw_routes:
+        on_error("route_tool_versions")
+    validated: dict[str, dict[str, str]] = {}
+    for route_name, route_map in raw_routes.items():
+        if route_name not in ROUTE_TOOL_VERSION_SCOPES:
+            on_error("route_tool_versions")
+        validated[route_name] = _validate_tool_predicate_map(
+            route_map,
+            allowed_tools,
+            "route_tool_versions",
+            on_error,
+            require_nonempty=True,
+        )
+    return validated
+
+
+def _validate_route_reasons(
+    metadata: Mapping[str, Any],
+    route_versions: Mapping[str, Mapping[str, str]],
+    on_error: Callable[[str], NoReturn],
+) -> None:
+    if not route_versions and "route_tool_version_reasons" not in metadata:
+        return
+    raw_reasons = metadata.get("route_tool_version_reasons")
+    if not isinstance(raw_reasons, dict) or set(raw_reasons) != set(route_versions):
+        on_error("route_tool_version_reasons")
+    for route_name, route_map in route_versions.items():
+        _validate_reason_map(
+            raw_reasons.get(route_name),
+            frozenset(route_map),
+            "route_tool_version_reasons",
+            on_error,
+            require_exact_keys=True,
+        )
+
+
+def validate_family_tool_versions(
+    metadata: Mapping[str, Any], on_error: Callable[[str], NoReturn]
+) -> None:
+    """Validate default and route-scoped tool version predicates and reasons for one family."""
+    versions = _validate_tool_predicate_map(
+        metadata.get("tool_versions", {}),
+        frozenset(metadata["tools"]),
+        "tool_versions",
+        on_error,
+    )
+    _validate_reason_map(
+        metadata.get("tool_version_reasons", {}),
+        frozenset(versions),
+        "tool_version_reasons",
+        on_error,
+    )
+    route_versions = _validate_route_predicates(metadata, frozenset(versions), on_error)
+    _validate_route_reasons(metadata, route_versions, on_error)
+
+
+def validate_route_tool_scopes(
+    families: Mapping[str, Mapping[str, Any]],
+    components: Sequence[Mapping[str, Any]],
+    on_error: Callable[[str, str], NoReturn],
+) -> None:
+    """Ensure route_tool_versions only target routes offered by a mixed component in that family."""
+    offered: dict[str, set[str]] = {}
+    for row in components:
+        development = row.get("development")
+        if not isinstance(development, dict) or development.get("route") != "mixed":
+            continue
+        family = str(development["family"])
+        routes = offered.setdefault(family, set())
+        if development.get("command_routes"):
+            routes.update(("cpu", "gpu"))
+        elif development.get("standalone_cpu_gates"):
+            routes.add("cpu")
+    for family, metadata in families.items():
+        route_versions = metadata.get("route_tool_versions", {})
+        if route_versions and not set(route_versions) <= offered.get(family, set()):
+            on_error(family, "route_tool_versions")

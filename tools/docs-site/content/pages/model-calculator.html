@@ -28,8 +28,8 @@
 <p>This tool leaves out engine-specific extras like wasted heap space, library scratch buffers, and runtime setup. Everything here is a teaching guide. It does not certify a chip, an engine, a model, or a result.</p>
 </div>
 <div data-level="expert">
-<p>Parameter, gradient and optimizer payloads use the exact GRAPH-001, NUMERICS-001, OPT-STATE-001 and OPT-AGE-001 formulas. Implemented compute types come from PROTOCOL-001 (its data-type denominator); FP16 is excluded by the specification. Sub-16-bit and unimplemented types are storage estimates, labelled as such.</p>
-<p>Not modelled: allocator fragmentation, vendor library workspaces and caches, runtime overhead. The figures are scoped educational illustrations; they do not qualify a device, engine, model or result.</p>
+<p>Parameter, gradient and optimizer payloads use the exact GRAPH-001, NUMERICS-001, OPT-STATE-001 and OPT-AGE-001 formulas. Implemented compute types come from PROTOCOL-001 (its data-type denominator); FP16 is excluded by the specification. Sub-16-bit and unimplemented types are storage estimates, labeled as such.</p>
+<p>Not modeled: allocator fragmentation, vendor library workspaces and caches, runtime overhead. The figures are scoped educational illustrations; they do not qualify a device, engine, model or result.</p>
 </div>
 
 <h2 id="advice">Not possible, not recommended, unusual</h2>
@@ -42,7 +42,7 @@
 
 <h2 id="prediction">The speed prediction</h2>
 <div data-level="simple">
-<p>Each forward pass reads all weights once, no matter the batch size. Every item in the batch adds its own activations. Small batches wait mostly on memory, while big batches wait mostly on maths. From a chip's memory speed and maths ceiling, this tool finds the shortest time a pass could take.</p>
+<p>Each forward pass reads all weights once, no matter the batch size. Every item in the batch adds its own activations. Small batches wait mostly on memory, while big batches wait mostly on math. From a chip's memory speed and math ceiling, this tool finds the shortest time a pass could take.</p>
 <p>That figure is a prediction, never a measurement. Whether an engine reaches it depends on its GPU kernels, libraries, and table shapes. Measured speeds live on the <a href="results.html">results page</a>, and each <a href="engines.html">engine's page</a> shows what is known about its hardware path.</p>
 </div>
 <div data-level="expert">

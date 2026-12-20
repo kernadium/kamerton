@@ -145,9 +145,6 @@ def _repository(root: Path) -> Path:
         "requirements/duplication-tools/pmd.lock.json",
         json.dumps({"filename": "pmd-dist-7.28.0-bin.zip", "version": "7.28.0"}),
     )
-    _write(
-        root, "requirements/python_triton-rocm-wheel-build.txt", "A recipe that builds a wheel.\n"
-    )
     _write(root, "vendor/upstream-1.0.0/Cargo.lock", "version = 4\n")
     _write(
         root,
@@ -307,7 +304,7 @@ def test_should_list_only_unlisted_locks_when_others_are_read_or_listed() -> Non
     # Given: committed paths of read locks, listed out-of-scope files and an ordinary file.
     paths = (
         "src/rust/Cargo.lock",
-        "requirements/python_triton-rocm-wheel-build.txt",
+        "tools/quality/triton-rocm-wheel/python_triton-rocm-wheel-build.md",
         "vendor/upstream-1.0.0/Cargo.lock",
         "tools/quality/tests/fixtures/coverage/example/Cargo.lock",
         "requirements/duplication-tools/package.json",

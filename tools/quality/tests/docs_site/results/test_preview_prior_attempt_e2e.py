@@ -178,7 +178,7 @@ def _write_e2e_retry_summaries(
 def _install_e2e_retry_stubs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     export_repo = tmp_path / "export-repo"
     export_repo.mkdir()
-    shutil.copy2(ROOT / "VERSION", export_repo / "VERSION")
+    (export_repo / "VERSION").write_text("0.1.0\n", encoding="ascii")
     shutil.copytree(ROOT / "benchmarks", export_repo / "benchmarks")
     shutil.copytree(ROOT / "spec", export_repo / "spec")
     _git(export_repo, "init", "--object-format=sha1", "-q")
@@ -354,7 +354,10 @@ def _assert_retry_summary_binding_refusals(
 
 
 def test_should_export_and_render_prior_attempt_when_runner_retries_end_to_end(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    v010_root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     # Given: real runner summaries for forward crash, training hang-limit copy, and no-bundle fail.
     out_dir = tmp_path / "exported"
@@ -384,7 +387,7 @@ def test_should_export_and_render_prior_attempt_when_runner_retries_end_to_end(
         "retry_trigger": "crash",
         "cause": "stopped by signal 11",
     }
-    page = _commit_rows_to_preview(tmp_path, "e2e-retry-site", exported)
+    page = _commit_rows_to_preview(tmp_path, "e2e-retry-site", exported, repo_root=v010_root)
     assert "first attempt failed (crash: stopped by signal 11)" in page
     assert "first attempt failed (hang limit: stopped at the single-step hang limit)" in page
     assert (

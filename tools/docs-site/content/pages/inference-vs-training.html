@@ -1,7 +1,7 @@
 <!-- page: {"title": "Inference versus training", "summary": "Training must remember the forward pass for the way back; prediction forgets each block's numbers as soon as the next block has them."} -->
 <h2 id="what-differs">What each mode keeps</h2>
 <div data-level="simple">
-<p>Think of solving a maths puzzle. If you only need the final answer, you can wipe your scratchpad after each line. That is prediction (inference).</p>
+<p>Think of solving a math puzzle. If you only need the final answer, you can wipe your scratchpad after each line. That is prediction (inference).</p>
 <p>If a teacher will grade every step to help you learn, you must keep all your scratch work. That is training. Training holds FP32 master weights, every gradient, and extra optimizer memory. It also keeps a one-use scratchpad tied to one weight version and one batch.</p>
 </div>
 <div data-level="expert">
@@ -22,7 +22,7 @@
 <p>During training, each block saves its scratch work in an activation cache. It keeps the incoming list, the scaled copy, the filter scores (up, gate, and gated), the outgoing list, and the RMSNorm scale. It also keeps the raw input, final scaled list, and final output. The backward pass recomputes SiLU from the saved gate scores instead of saving it.</p>
 <p>In our tiny network (working width {{fact:story.model.model_width}}, hidden-neuron count {{fact:story.model.intermediate_width}}, {{fact:story.rows}} rows), that is {{fact:story.cache_numbers_per_block}} values plus {{fact:story.rows}} size numbers, or {{fact:story.cache_total}} saved entries in all. In big models, this cache grows fast with batch size, width, and block count.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">\text{values per block} = B\,(3D + 3F) + B</div>
 <p>In plain words: for each row in the batch, save three working-width lists and three hidden-width lists. Also save one RMSNorm size number per block.</p>
 </details>
@@ -35,7 +35,7 @@
 
 <h2 id="same-numbers">Same forward, same numbers</h2>
 <div data-level="simple">
-<p>Prediction runs the exact same maths as the forward half of training. Saving the scratchpad changes zero digits.</p>
+<p>Prediction runs the exact same math as the forward half of training. Saving the scratchpad changes zero digits.</p>
 <p>Take evening 1 of our <strong>made-up film story's</strong> two evenings. Prediction and training give the exact same scores: [{{fact:story.forward.fp32.output.0.0|f3}}, {{fact:story.forward.fp32.output.0.1|f3}}] in FP32, and [{{fact:story.forward.bf16.output.0.0|f3}}, {{fact:story.forward.bf16.output.0.1|f3}}] in BF16.</p>
 </div>
 <div data-level="expert">

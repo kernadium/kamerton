@@ -71,6 +71,7 @@ def _strip_utilization(entry: JsonObject) -> JsonObject:
 )
 def test_should_refuse_row_supplied_device_and_cache_forgeries_when_docs_reader_validates(
     checkout: Path,
+    v010_root: Path,
     attack: Literal[
         "null-device-id",
         "wrong-device-id",
@@ -145,7 +146,7 @@ def test_should_refuse_row_supplied_device_and_cache_forgeries_when_docs_reader_
     # When: the docs-site results reader validates the pinned results commit.
     # Then: every null/swapped device_id and forged cache_bytes attack fails closed.
     with pytest.raises(ValueError, match="invalid public result file"):
-        read_preview_results(ROOT, pin)
+        read_preview_results(v010_root, pin)
 
 
 @pytest.mark.parametrize(
@@ -156,7 +157,7 @@ def test_should_refuse_row_supplied_device_and_cache_forgeries_when_docs_reader_
     ],
 )
 def test_should_refuse_single_nonresident_row_when_probe_evidence_missing_or_cache_altered(
-    checkout: Path, tmp_path: Path, altered_cache: int
+    checkout: Path, v010_root: Path, tmp_path: Path, altered_cache: int
 ) -> None:
     # Given: a single forward memory-bound nonresident row (4 MiB < moved_bytes) and a tampered
     # lone row whose cache_bytes is altered to another positive size still below moved_bytes.
@@ -177,9 +178,9 @@ def test_should_refuse_single_nonresident_row_when_probe_evidence_missing_or_cac
     )
     # When: reading without probe evidence versus with matching evidence versus altered cache_bytes.
     with pytest.raises(ValueError, match="invalid public result file"):
-        read_preview_results(ROOT, genuine_pin)
+        read_preview_results(v010_root, genuine_pin)
     matched = read_preview_results(
-        ROOT, ResultsPin(checkout, genuine_pin.revision, hardware_limits_path=evidence)
+        v010_root, ResultsPin(checkout, genuine_pin.revision, hardware_limits_path=evidence)
     )
     assert any(row.status == "preview" for row in matched.rows)
     genuine_file.unlink()
@@ -197,16 +198,16 @@ def test_should_refuse_single_nonresident_row_when_probe_evidence_missing_or_cac
     )
     # Then: changing cache_bytes while staying below moved_bytes fails closed with or without proof.
     with pytest.raises(ValueError, match="invalid public result file"):
-        read_preview_results(ROOT, tampered_pin)
+        read_preview_results(v010_root, tampered_pin)
     with pytest.raises(ValueError, match="invalid public result file"):
         read_preview_results(
-            ROOT,
+            v010_root,
             ResultsPin(checkout, tampered_pin.revision, hardware_limits_path=tampered_evidence),
         )
 
 
 def test_should_accept_genuine_cache_resident_row_when_probe_evidence_matches(
-    checkout: Path, tmp_path: Path
+    checkout: Path, v010_root: Path, tmp_path: Path
 ) -> None:
     # Given: a genuine cache-resident forward row (moved_bytes <= cache_bytes, cache bandwidth).
     device = strix_device()
@@ -246,15 +247,16 @@ def test_should_accept_genuine_cache_resident_row_when_probe_evidence_matches(
     )
     # When: reading with matching probe evidence versus absent or mismatched probe evidence.
     projected = read_preview_results(
-        ROOT, ResultsPin(checkout, base_pin.revision, hardware_limits_path=matched_evidence)
+        v010_root, ResultsPin(checkout, base_pin.revision, hardware_limits_path=matched_evidence)
     )
     # Then: genuine cache-resident measurement passes only with matching external probe evidence.
     assert "of measured reference (cache bandwidth)" in projected.markdown()
     with pytest.raises(ValueError, match="invalid public result file"):
-        read_preview_results(ROOT, base_pin)
+        read_preview_results(v010_root, base_pin)
     with pytest.raises(ValueError, match="invalid public result file"):
         read_preview_results(
-            ROOT, ResultsPin(checkout, base_pin.revision, hardware_limits_path=smaller_evidence)
+            v010_root,
+            ResultsPin(checkout, base_pin.revision, hardware_limits_path=smaller_evidence),
         )
 
 
@@ -287,32 +289,35 @@ def _export_probe_evidence_cli(
 
 
 def _assert_invalid_probe_evidence_files_refused(
-    checkout: Path, revision: str, exported_path: Path, tmp_path: Path
+    v010_root: Path, checkout: Path, revision: str, exported_path: Path, tmp_path: Path
 ) -> None:
     wrong_commit = write_probe_evidence(tmp_path / "wrong-commit.json", commit="0" * 40)
     with pytest.raises(ValueError, match="results_commit differs"):
         read_preview_results(
-            ROOT, ResultsPin(checkout, revision, hardware_limits_path=wrong_commit)
+            v010_root, ResultsPin(checkout, revision, hardware_limits_path=wrong_commit)
         )
     wrong_device = write_probe_evidence(
         tmp_path / "wrong-device.json", commit=revision, device_id="h100-sxm"
     )
     with pytest.raises(ValueError, match="device_id differs"):
         read_preview_results(
-            ROOT, ResultsPin(checkout, revision, hardware_limits_path=wrong_device)
+            v010_root, ResultsPin(checkout, revision, hardware_limits_path=wrong_device)
         )
     bad_schema = tmp_path / "bad-schema.json"
     bad_schema.write_text(json.dumps({"schema": "unknown/v1"}), encoding="utf-8")
     with pytest.raises(ValueError, match="unsupported results hardware limits schema"):
-        read_preview_results(ROOT, ResultsPin(checkout, revision, hardware_limits_path=bad_schema))
+        read_preview_results(
+            v010_root, ResultsPin(checkout, revision, hardware_limits_path=bad_schema)
+        )
     link = tmp_path / "limits-link.json"
     link.symlink_to(exported_path)
     with pytest.raises(ValueError, match="must be a regular file"):
-        read_preview_results(ROOT, ResultsPin(checkout, revision, hardware_limits_path=link))
+        read_preview_results(v010_root, ResultsPin(checkout, revision, hardware_limits_path=link))
 
 
 def test_should_bind_selection_and_refuse_invalid_files_when_probe_evidence_loaded(
     checkout: Path,
+    v010_root: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -338,7 +343,7 @@ def test_should_bind_selection_and_refuse_invalid_files_when_probe_evidence_load
         lambda *_args: gpu_limits(cache_bytes=4 * 1024 * 1024),
     )
     matched = read_preview_results(
-        ROOT,
+        v010_root,
         ResultsPin(
             checkout,
             base_pin.revision,
@@ -357,7 +362,7 @@ def test_should_bind_selection_and_refuse_invalid_files_when_probe_evidence_load
     assert exported_doc["device_id"] == "strix-halo"
     assert exported_doc["targets"]["GPU"]["cache_bytes"] == 4 * 1024 * 1024
     reloaded = read_preview_results(
-        ROOT, ResultsPin(checkout, base_pin.revision, hardware_limits_path=exported_path)
+        v010_root, ResultsPin(checkout, base_pin.revision, hardware_limits_path=exported_path)
     )
     assert any(row.status == "preview" for row in matched.rows)
     assert any(row.status == "preview" for row in reloaded.rows)
@@ -370,14 +375,14 @@ def test_should_bind_selection_and_refuse_invalid_files_when_probe_evidence_load
     )
     with pytest.raises(ValueError, match="invalid public result file"):
         read_preview_results(
-            ROOT, ResultsPin(checkout, base_pin.revision, hardware_limits_path=selection_path)
+            v010_root, ResultsPin(checkout, base_pin.revision, hardware_limits_path=selection_path)
         )
     _assert_invalid_probe_evidence_files_refused(
-        checkout, base_pin.revision, exported_path, tmp_path
+        v010_root, checkout, base_pin.revision, exported_path, tmp_path
     )
     with pytest.raises(ValueError, match="results hardware device is invalid"):
         read_preview_results(
-            ROOT, ResultsPin(checkout, base_pin.revision, hardware_device_id="unknown-device")
+            v010_root, ResultsPin(checkout, base_pin.revision, hardware_device_id="unknown-device")
         )
     with pytest.raises(ValueError, match="lowercase kebab identifier"):
         ResultsPin(checkout, base_pin.revision, hardware_device_id="BAD_ID")

@@ -80,8 +80,8 @@ jobs:
           # - python_jax: CPU command route (--route cpu --no-gpu)
           #
           # Engines not run on stock ubuntu-24.04:
-          # - rust_educational: requires exact node 26.14.0 and chromium-browser
-          #   >=157 (spec/quality-gates.json) for WebAssembly and browser checks.
+          # - rust_educational: requires exact node 26.14.0 and chromium-browser at
+          #   the floor in spec/quality-gates.json for WebAssembly and browser checks.
           # - cpp_hip: GPU-only ROCm HIP engine requiring ROCm LLVM and gfx1151 hardware.
           # - mojo: requires Mojo 1.2.0, Modular MAX 26.7.0, ROCm, and gfx1151 hardware.
           - dotnet_educational
@@ -107,11 +107,11 @@ jobs:
           global-json-file: global.json
           cache: false
       - name: Doctor
-        run: ./kamerton doctor --engine "${{ matrix.engine }}"
+        run: ./kamerton doctor --engine "${{ matrix.engine }}" --route cpu
       - name: Setup
         run: |
-          ./kamerton setup --family julia
-          ./kamerton setup --engine "${{ matrix.engine }}"
+          ./kamerton setup --family julia --route cpu
+          ./kamerton setup --engine "${{ matrix.engine }}" --route cpu
       - name: CPU checks
         run: >-
           ./kamerton check

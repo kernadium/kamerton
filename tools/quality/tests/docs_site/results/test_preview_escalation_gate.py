@@ -88,7 +88,7 @@ def _stage_single_route_release_root(checkout: Path) -> tuple[Path, str, str]:
 
 
 def test_should_label_beaten_reference_and_keep_engine_times_when_two_engines_beat_reference(
-    checkout: Path, tmp_path: Path
+    checkout: Path, v010_root: Path, tmp_path: Path
 ) -> None:
     # Given: two GPU engines exceeding the measured reference at batch 16,384, plus one slower row.
     device = _strix_device()
@@ -121,7 +121,7 @@ def test_should_label_beaten_reference_and_keep_engine_times_when_two_engines_be
     evidence = _write_probe_evidence(tmp_path / "hw-beaten.json", commit=base_pin.revision)
     pin = ResultsPin(checkout, base_pin.revision, hardware_limits_path=evidence)
     # When: projecting the results commit without any override file.
-    projected = read_preview_results(ROOT, pin)
+    projected = read_preview_results(v010_root, pin)
     markdown = projected.markdown()
     # Then: every engine keeps its time and ranking eligibility, while the measured reference and
     # percentages computed from it carry the beaten-reference label and re-measurement footnote.
@@ -196,7 +196,7 @@ def test_should_show_physical_limit_violation_only_in_row_details_when_engine_ex
 
 
 def test_should_hide_broken_measured_reference_and_keep_engine_time_when_probe_exceeds_limit(
-    checkout: Path, tmp_path: Path
+    checkout: Path, v010_root: Path, tmp_path: Path
 ) -> None:
     # Given: a measured probe faster than vendor bandwidth, while the engine itself is below limit.
     broken_probe_limits = _gpu_limits(bytes_per_sec=400e9)
@@ -214,7 +214,7 @@ def test_should_hide_broken_measured_reference_and_keep_engine_time_when_probe_e
     evidence = _write_probe_evidence(tmp_path / "hw-broken-probe.json", commit=pinned.revision)
     # When: projecting the pinned results commit.
     projected = read_preview_results(
-        ROOT, ResultsPin(checkout, pinned.revision, hardware_limits_path=evidence)
+        v010_root, ResultsPin(checkout, pinned.revision, hardware_limits_path=evidence)
     )
     # Then: the engine keeps its time and ranking eligibility, theoretical share stays visible,
     # and the broken measured reference prints as not measured.

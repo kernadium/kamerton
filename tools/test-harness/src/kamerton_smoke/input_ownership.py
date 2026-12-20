@@ -493,3 +493,26 @@ def _ordinary_input_consumers(path: str, components: Sequence[InputComponent]) -
         if path.startswith(component.path.as_posix().rstrip("/") + "/")
     )
     return (owners or all_components) if path.startswith("src/") else all_components
+
+
+def mojo_has_standalone_cpu_gates(quality_registry: Mapping[str, object]) -> bool:
+    """Return whether the bound tree's quality registry declares Mojo standalone CPU gates."""
+    raw_components = quality_registry.get("components")
+    if not isinstance(raw_components, list):
+        raise ValueError("quality registry components list is missing")
+    mojo_rows = [
+        row
+        for row in raw_components
+        if isinstance(row, Mapping) and row.get("component_id") == "mojo"
+    ]
+    if len(mojo_rows) != 1:
+        raise ValueError("quality registry must declare exactly one mojo component")
+    development = mojo_rows[0].get("development")
+    if not isinstance(development, Mapping):
+        raise ValueError("mojo component development declaration is missing or malformed")
+    if "standalone_cpu_gates" not in development:
+        return False
+    standalone = development["standalone_cpu_gates"]
+    if not isinstance(standalone, Mapping) or not standalone:
+        raise ValueError("mojo standalone_cpu_gates declaration is empty or malformed")
+    return True

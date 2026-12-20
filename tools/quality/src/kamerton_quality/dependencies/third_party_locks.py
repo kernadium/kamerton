@@ -49,16 +49,6 @@ READ_LOCKS = (
 # document states for each.
 NOT_READ = (
     (
-        "requirements/python_triton-rocm-wheel-build.txt",
-        "a recipe, not a lock: it builds the `rocm` wheel that "
-        "python_triton-rocm-runtime.lock.txt pins, and setup never downloads its inputs",
-    ),
-    (
-        "requirements/python_triton-rocm-wheel-sources.txt",
-        "download URL list for the wheels already pinned in "
-        "python_triton-rocm-runtime.lock.txt and quality.lock.txt; it pins no extra packages",
-    ),
-    (
         "vendor/*/Cargo.lock",
         "a vendored crate's own lock; Cargo builds the crate from src/rust/Cargo.lock, which pins "
         "its dependencies",

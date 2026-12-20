@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 
 import pytest
-from kamerton_build.adapters.rust_source_build import _metadata_manifest, metadata_command
+from kamerton_benchmark.forward_session.route_outputs import require_current_build
+from kamerton_benchmark.jsonio import BenchmarkError, JsonObject
 from kamerton_build.adapters.rust_source_inputs import (
     artifact_dep_info,
     cargo_messages,
@@ -14,6 +15,7 @@ from kamerton_build.adapters.rust_source_inputs import (
     compiler_read_paths,
     dep_info_paths,
 )
+from kamerton_build.adapters.rust_source_recipes import metadata_command, metadata_manifest
 from kamerton_quality.coverage_rust.coverage_rust_environment import (
     RustSemanticOverrideError,
     reject_caller_overrides,
@@ -357,5 +359,82 @@ def test_should_select_workspace_manifest_when_features_are_package_qualified() 
     ]
     # When: metadata manifest selection runs for each command shape.
     # Then: package-qualified features resolve from the workspace manifest; plain keeps the crate.
-    assert _metadata_manifest(qualified, "src/rust/burn/Cargo.toml") == "src/rust/Cargo.toml"
-    assert _metadata_manifest(plain, "src/rust/burn/Cargo.toml") == "src/rust/burn/Cargo.toml"
+    assert metadata_manifest(qualified, "src/rust/burn/Cargo.toml") == "src/rust/Cargo.toml"
+    assert metadata_manifest(plain, "src/rust/burn/Cargo.toml") == "src/rust/burn/Cargo.toml"
+
+
+@pytest.mark.rust_toolchain
+def test_should_preserve_shipping_binary_and_refuse_stale_when_release_tests_are_isolated(
+    tmp_path: Path,
+) -> None:
+    # Given: a tracked Cargo fixture with isolated shipping release build and release test dirs.
+    cargo = _bound_test_fixture(tmp_path)
+    build_cmd = [
+        *cargo,
+        "build",
+        "--manifest-path",
+        "src/rust/Cargo.toml",
+        "--locked",
+        "--offline",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "--target-dir",
+        "build/control",
+        "--release",
+    ]
+    test_cmd = [
+        *cargo,
+        "test",
+        "--manifest-path",
+        "src/rust/Cargo.toml",
+        "--all-targets",
+        "--locked",
+        "--offline",
+        "--target",
+        "x86_64-unknown-linux-gnu",
+        "--target-dir",
+        "build/control-release-test",
+        "--release",
+    ]
+    registry_path = tmp_path / "spec/quality-gates.json"
+    registry = json.loads(registry_path.read_bytes())
+    registry["components"][0]["gates"]["build"] = [build_cmd]
+    registry["components"][0]["gates"]["test"] = [test_cmd]
+    registry_path.write_text(json.dumps(registry), encoding="utf-8")
+    layout_path = tmp_path / "spec/rust-package-layout.json"
+    layout = json.loads(layout_path.read_bytes())
+    layout["configured_inputs"] = {"rust_educational": [{"argv": build_cmd}]}
+    layout_path.write_text(json.dumps(layout), encoding="utf-8")
+    _run(tmp_path, ["git", "add", "spec/quality-gates.json", "spec/rust-package-layout.json"])
+    _run(
+        tmp_path,
+        [
+            "git",
+            "-c",
+            "user.name=control",
+            "-c",
+            "user.email=control@example.invalid",
+            "commit",
+            "-qm",
+            "isolated release build and test recipes",
+        ],
+    )
+    # When: the shipping release build runs, followed by the isolated release test suite.
+    assert _bound_build(tmp_path, gate="build") == 0
+    receipt = json.loads(
+        (tmp_path / "build/rust-source/rust_educational/build-0-compiler-inputs.json").read_bytes()
+    )
+    shipping_rel = "build/control/x86_64-unknown-linux-gnu/release/closure-control"
+    shipping_binary = tmp_path / shipping_rel
+    before_bytes = shipping_binary.read_bytes()
+    assert _bound_build(tmp_path, gate="test", test_filter="verifies_compiled_source") == 0
+    # Then: shipping binary bytes stay untouched and pass require_current_build; stale builds fail.
+    assert shipping_binary.read_bytes() == before_bytes
+    outputs: list[JsonObject] = [{"path": shipping_rel}]
+    require_current_build(tmp_path, "rust_educational", str(receipt["source_tree"]), outputs)
+    stale_tree = "0" * len(str(receipt["source_tree"]))
+    if stale_tree == str(receipt["source_tree"]):
+        stale_tree = "1" * len(str(receipt["source_tree"]))
+    with pytest.raises(BenchmarkError, match="was built from another source tree") as caught:
+        require_current_build(tmp_path, "rust_educational", stale_tree, outputs)
+    assert caught.value.code == "BENCH_ENGINE_BUILD"

@@ -349,7 +349,7 @@ def build_real_bundle_with_planted_secrets(
     workspace = tmp_path / planted_folder
     workspace.mkdir()
     fake = _create_delayed_measurement_repository(workspace, step_delay_s)
-    shutil.copy2(_ROOT / "VERSION", fake.root / "VERSION")
+    (fake.root / "VERSION").write_text("0.1.0\n", encoding="ascii")
     shutil.copytree(_ROOT / "benchmarks", fake.root / "benchmarks", dirs_exist_ok=True)
     shutil.copy2(
         _ROOT / "spec/python-package-layout.json", fake.root / "spec/python-package-layout.json"

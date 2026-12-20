@@ -6,7 +6,7 @@
 <p>Imagine reading a long book on a tiny desk. You have no room to keep copies of every page. Instead, you slip a bookmark at the start of each chapter. When you need notes from chapter four, you flip to bookmark four and read that one chapter again.</p>
 <p><strong>Activation checkpointing</strong> (saving layer bookmarks and running forward again) works the same way. During the forward pass, the engine saves only the inputs at a few chosen layers. It throws away the scratch work inside each block.</p>
 <p>During backward, the engine reaches a group of blocks whose scratch work was dropped. You cannot run blocks backwards (<a href="why-not-rebuild-backwards.html">Why activations cannot be rebuilt backwards</a>). So the engine runs that group <strong>forward</strong> again from its saved bookmark. It gets the gradients it needs, then frees that scratch work right away.</p>
-<p>Kamerton's network has no random dropout. Under our maths rules, one route gives repeatable results on the same machine and setup. Replaying a group with the exact same forward code from its saved BF16 or FP32 bookmark rebuilds the same scratch values on that route. A fused or recompiled replay need not give the exact same bits.</p>
+<p>Kamerton's network has no random dropout. Under our math rules, one route gives repeatable results on the same machine and setup. Replaying a group with the exact same forward code from its saved BF16 or FP32 bookmark rebuilds the same scratch values on that route. A fused or recompiled replay need not give the exact same bits.</p>
 </div>
 <div data-level="expert">
 <p><strong>Status: not implemented — no Kamerton engine uses activation checkpointing to save memory.</strong> Cached-backward engine routes retain the full <code>ActivationRecord</code> across all <span class="tex">L</span> residual blocks (<a href="what-backward-keeps.html">What the backward pass keeps</a>). Separately, Python JAX provides a <code>jax.grad</code> route (<code>full_graph_rematerialization_not_backward_from_cache</code>) that reruns the full forward graph under <code>jax.grad</code> rather than consuming a saved cache; it does not perform segmented checkpointing for memory savings.</p>
@@ -22,7 +22,7 @@
 
 <h2 id="the-trade">The trade: about one extra forward pass for most activation memory</h2>
 <div data-level="simple">
-<p>Saving memory is not free. Every dropped block must run its forward maths a second time during backward. That adds about <strong>one extra forward pass</strong> to each step. Since backward already costs about two forward passes (three forward-size passes in all), total step time goes up by roughly one third.</p>
+<p>Saving memory is not free. Every dropped block must run its forward math a second time during backward. That adds about <strong>one extra forward pass</strong> to each step. Since backward already costs about two forward passes (three forward-size passes in all), total step time goes up by roughly one third.</p>
 <p>In return, you save most of the cache memory. Look at Network 2 ({{fact:concept.net.network_2.blocks}} blocks, main width {{fact:concept.net.network_2.width|int}}, inner width {{fact:concept.net.network_2.hidden|int}}):</p>
 <ul>
 <li><strong>Cached routes (keep all blocks):</strong> saves {{fact:concept.net.network_2.all_blocks_record_per_row|int}} values per row. At batch {{fact:concept.net.network_2.example_batch_size|int}}, that is {{fact:concept.net.network_2.all_blocks_record_batch64|int}} values.</li>
@@ -31,7 +31,7 @@
 </ul>
 <p>On big models or large batches, those savings matter. A run can fit on one GPU when full caching runs out of room.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">M_{\mathrm{full}} = O(L\,(D + F)),\qquad M_{\mathrm{per\text{-}block}} = O(L \cdot D + (D + F)),\qquad M_{\sqrt{L}} = O(\sqrt{L}\,(D + F))</div>
 <p>In plain words: full caching grows with block count. Block bookmarks shrink each stored block to one narrow input list. Square-root groups grow only with the square root of depth.</p>
 </details>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -29,7 +30,7 @@ public sealed class RunnerProcessDeploymentTests
         // When: Copy/start admission overlaps while child execution remains independent.
         await Task.WhenAll(requests).WaitAsync(DeploymentTimeout, TestContext.Current.CancellationToken);
 
-        // Then: Every caller has verified its actual report; no retry or swallowed launch error was used.
+        // Then: Every caller has verified its actual report; no swallowed launch error was used.
         Assert.All(requests, request => Assert.True(request.IsCompletedSuccessfully));
     }
 
@@ -77,6 +78,82 @@ public sealed class RunnerProcessDeploymentTests
             Directory.Delete(source, recursive: true);
             Directory.Delete(destination, recursive: true);
         }
+    }
+
+    /// <summary>Transient Linux ETXTBSY retries Process.Start only up to the bound without re-copying.</summary>
+    [Fact]
+    public void ShouldRetryProcessStartOnlyOnLinuxTextFileBusyWhenTransientBusyOccurs()
+    {
+        // Given: A start delegate that throws Linux ETXTBSY (26) twice before returning a process.
+        TimeSpan expectedDelay = TimeSpan.FromMilliseconds(20);
+        int attempts = 0;
+        List<TimeSpan> waits = [];
+        using Process expected = Process.GetCurrentProcess();
+
+        // When: The bounded ETXTBSY retry helper invokes the start delegate.
+        Process? started = null;
+        Exception? failure = Record.Exception(() =>
+            started = RunnerProcessParityTests.StartProcessWithBusyTextRetry(
+                () =>
+                {
+                    attempts++;
+                    if (attempts < 3)
+                    {
+                        throw new Win32Exception(26);
+                    }
+
+                    return expected;
+                },
+                waits.Add
+            )
+        );
+
+        // Then: Linux retries twice with exact 20 ms waits; other OSes propagate code 26 immediately with zero waits.
+        if (OperatingSystem.IsLinux())
+        {
+            Assert.Null(failure);
+            Assert.Same(expected, started);
+            Assert.Equal(3, attempts);
+            Assert.Equal([expectedDelay, expectedDelay], waits);
+        }
+        else
+        {
+            Win32Exception busy = Assert.IsType<Win32Exception>(failure);
+            Assert.Equal(26, busy.NativeErrorCode);
+            Assert.Equal(1, attempts);
+            Assert.Empty(waits);
+        }
+    }
+
+    /// <summary>Other launch errors fail immediately and persistent ETXTBSY propagates after the bound.</summary>
+    [Theory]
+    [InlineData(2, Label = "non-busy-propagates-immediately")]
+    [InlineData(26, Label = "persistent-busy-propagates-after-bound")]
+    public void ShouldPropagateLaunchErrorWhenErrorIsNotBusyOrRetriesAreExhausted(int nativeErrorCode)
+    {
+        // Given: A start delegate that always throws the selected native Win32Exception code.
+        TimeSpan expectedDelay = TimeSpan.FromMilliseconds(20);
+        int expectedAttempts = OperatingSystem.IsLinux() && nativeErrorCode == 26 ? 5 : 1;
+        int expectedWaits = expectedAttempts - 1;
+        int attempts = 0;
+        List<TimeSpan> waits = [];
+
+        // When: The bounded ETXTBSY retry helper invokes the failing start delegate.
+        Win32Exception failure = Assert.Throws<Win32Exception>(() =>
+            RunnerProcessParityTests.StartProcessWithBusyTextRetry(
+                () =>
+                {
+                    attempts++;
+                    throw new Win32Exception(nativeErrorCode);
+                },
+                waits.Add
+            )
+        );
+
+        // Then: The exact native error propagates after the expected OS-scoped attempts and 20 ms waits.
+        Assert.Equal(nativeErrorCode, failure.NativeErrorCode);
+        Assert.Equal(expectedAttempts, attempts);
+        Assert.Equal(Enumerable.Repeat(expectedDelay, expectedWaits), waits);
     }
 
     private static async Task RunOrdinaryRequest()

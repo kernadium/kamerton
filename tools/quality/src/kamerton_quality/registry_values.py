@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TypeGuard, cast
 
 from kamerton_build.strict_json import DuplicateJsonKeyError, StrictJsonError, load_unique_json
+from kamerton_build.validation.rust_test_isolation import validate_rust_release_test_isolation
 
 
 class RegistryError(ValueError):
@@ -297,6 +298,9 @@ def require_registry_gate_declarations(document: Mapping[str, object]) -> None:
         raise RegistryError(
             "quality complexity semantics differ from the existing language checkers"
         )
+    raw_components = document.get("components")
+    if isinstance(raw_components, list) and all(isinstance(row, Mapping) for row in raw_components):
+        validate_rust_release_test_isolation(raw_components, error_type=RegistryError)
 
 
 def merge_pre_push_gates(

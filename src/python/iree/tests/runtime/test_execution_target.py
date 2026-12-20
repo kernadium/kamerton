@@ -6,7 +6,6 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
-from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -30,6 +29,10 @@ from kamerton_iree.runner.ordinary_route import (
     _authenticate_executed_routes,
     route_flushes_subnormals,
 )
+from runtime.synthetic_runtime_test_support import (
+    synthetic_runtime,
+    write_synthetic_rocm_version,
+)
 
 # The module itself: runtime ownership stays explicit under runtime_owner.
 runtime_owner_module = importlib.import_module("kamerton_iree.kernels.runtime_owner")
@@ -47,11 +50,7 @@ module @add_probe {
 
 def _synthetic_runtime(*records: dict[str, object]) -> SimpleNamespace:
     """A synthetic driver/query/factory surface offering these records; it executes nothing."""
-    driver = SimpleNamespace(
-        query_available_devices=Mock(return_value=list(records)),
-        create_device=Mock(return_value=object()),
-    )
-    return SimpleNamespace(get_driver=Mock(return_value=driver), Config=Mock())
+    return synthetic_runtime(*records)[0]
 
 
 def test_should_refuse_a_target_when_no_route_names_it() -> None:
@@ -78,16 +77,23 @@ def test_should_refuse_another_target_when_the_process_already_selected_one() ->
 @pytest.mark.parametrize(
     ("target", "record", "rocm_version"),
     (
-        pytest.param(HIP_TARGET, _HIP_RECORD, None, id="hip-route"),
+        pytest.param(HIP_TARGET, _HIP_RECORD, "synthetic-rocm-0.0.0", id="hip-route"),
         pytest.param(LOCAL_TASK_TARGET, _LOCAL_TASK_RECORD, ROCM_NOT_USED, id="cpu-route"),
     ),
 )
 def test_should_open_only_its_own_driver_when_its_route_runtime_starts(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
     target: IreeExecutionTarget,
     record: dict[str, object],
-    rocm_version: str | None,
+    rocm_version: str,
 ) -> None:
-    # Given: a synthetic runtime surface offering one device record on any driver.
+    # Given: a synthetic runtime surface offering one device record and a route-scoped ROCM_PATH.
+    if target is HIP_TARGET:
+        rocm_root = write_synthetic_rocm_version(tmp_path, rocm_version)
+        monkeypatch.setenv("ROCM_PATH", str(rocm_root))
+    else:
+        monkeypatch.setenv("ROCM_PATH", str(tmp_path / "absent-rocm"))
     runtime: Any = _synthetic_runtime(record)
     # When: the target opens its device.
     opened = open_target_device(runtime, target)
@@ -103,7 +109,7 @@ def test_should_open_only_its_own_driver_when_its_route_runtime_starts(
         record["path"],
         record["name"],
     )
-    assert rocm_version is None or identity.rocm_version == rocm_version
+    assert identity.rocm_version == rocm_version
 
 
 @pytest.mark.parametrize(

@@ -9,6 +9,7 @@ from pathlib import Path
 from ..forward_diagnostics.diagnostic_plan import diagnose_forward_plan
 from ..jsonio import JsonObject
 from ..measurement.measurement_parameters import parse_fitness_overrides
+from ..runtime.standalone_cpu_build import ROCM_REQUIRED_ENGINES
 from ..storage.queue_control import default_actor
 from ..storage.store import FileStore
 from .runner import RouteRunOptions, run_routes
@@ -40,6 +41,7 @@ def _run_routes_command(arguments: argparse.Namespace, root: Path, store: FileSt
         dry_run=bool(arguments.dry_run),
         fitness_overrides=_fitness_pairs(list(arguments.fitness_check)),
         output_path=arguments.summary_output,
+        standalone_cpu_build=bool(arguments.standalone_cpu_build),
     )
     return run_routes(root, store, options)
 
@@ -82,6 +84,15 @@ def _add_execution_arguments(parser: argparse.ArgumentParser) -> None:
         dest="summary_output",
         type=Path,
         help="optional extra path where the canonical JSON summary is created once",
+    )
+    parser.add_argument(
+        "--standalone-cpu-build",
+        action="store_true",
+        help=(
+            "CPU routes only: use standalone CPU build recipes for engines that declare one "
+            f"({', '.join(sorted(ROCM_REQUIRED_ENGINES))}) on hosts without ROCm; standalone "
+            "CPU results are never publishable"
+        ),
     )
     parser.add_argument(
         "--actor",

@@ -37,9 +37,6 @@ from tools.quality.tests.docs_site.results_test_support import (
     N2_B16K as _N2_B16K,
 )
 from tools.quality.tests.docs_site.results_test_support import (
-    ROOT,
-)
-from tools.quality.tests.docs_site.results_test_support import (
     forward_ceiling as _forward_ceiling,
 )
 from tools.quality.tests.docs_site.results_test_support import (
@@ -88,7 +85,7 @@ def _cpu_fp32_only_limits(bytes_per_sec: float = 180e9) -> dict[str, DeviceLimit
 
 
 def test_should_preserve_both_sides_of_hundred_percent_boundary_when_formatting_utilization(
-    checkout: Path, tmp_path: Path
+    checkout: Path, v010_root: Path, tmp_path: Path
 ) -> None:
     # Given: utilization ratios immediately below and above 100%, plus a real validated row whose
     # theoretical and measured shares both sit at 0.9996 (590,360 ns on 256 GB/s bandwidth).
@@ -108,7 +105,7 @@ def test_should_preserve_both_sides_of_hundred_percent_boundary_when_formatting_
     base_pin = _pin(checkout)
     evidence = _write_probe_evidence(tmp_path / "hw-boundary.json", commit=base_pin.revision)
     projected = read_preview_results(
-        ROOT, ResultsPin(checkout, base_pin.revision, hardware_limits_path=evidence)
+        v010_root, ResultsPin(checkout, base_pin.revision, hardware_limits_path=evidence)
     )
     markdown = projected.markdown()
     # Then: neither side rounds onto 100.0%, and both ceiling_formatting call sites render 99.96%.
@@ -123,7 +120,7 @@ def test_should_preserve_both_sides_of_hundred_percent_boundary_when_formatting_
 
 
 def test_should_render_machine_references_and_archive_citations_when_projected(
-    checkout: Path, tmp_path: Path
+    checkout: Path, v010_root: Path, tmp_path: Path
 ) -> None:
     # Given: production-built batch-1 and batch-16,384 GPU references from strix-halo.json, plus
     # CPU rows with no machine_reference at batch 1 and at compute-point batch 16,384.
@@ -155,7 +152,7 @@ def test_should_render_machine_references_and_archive_citations_when_projected(
     base_pin = _pin(checkout)
     evidence = _write_probe_evidence(tmp_path / "hw-archive.json", commit=base_pin.revision)
     projected = read_preview_results(
-        ROOT, ResultsPin(checkout, base_pin.revision, hardware_limits_path=evidence)
+        v010_root, ResultsPin(checkout, base_pin.revision, hardware_limits_path=evidence)
     )
     docs_md = projected.markdown()
     readme_md = projected.markdown(repository_front_page=True)
@@ -192,7 +189,7 @@ def test_should_render_machine_references_and_archive_citations_when_projected(
 
 
 def test_should_render_training_references_and_reached_tflops_when_projected(
-    checkout: Path, tmp_path: Path
+    checkout: Path, v010_root: Path, tmp_path: Path
 ) -> None:
     # Given: production-built GPU training (compute + optimizer bandwidth), partial CPU training
     # (memory bandwidth only), and a training row without machine_reference.
@@ -215,7 +212,7 @@ def test_should_render_training_references_and_reached_tflops_when_projected(
         gpu_cache=4 * 1024 * 1024,
     )
     projected = read_preview_results(
-        ROOT, ResultsPin(checkout, base_pin.revision, hardware_limits_path=evidence)
+        v010_root, ResultsPin(checkout, base_pin.revision, hardware_limits_path=evidence)
     )
     docs_md = projected.markdown()
     readme_md = projected.markdown(repository_front_page=True)
@@ -246,7 +243,7 @@ def test_should_render_training_references_and_reached_tflops_when_projected(
     ],
 )
 def test_should_refuse_tampered_machine_reference_when_docs_reader_loads_results(
-    checkout: Path, tamper: str
+    checkout: Path, v010_root: Path, tamper: str
 ) -> None:
     # Given: a valid production-built machine_reference with one tampered field.
     device = _strix_device()
@@ -268,4 +265,4 @@ def test_should_refuse_tampered_machine_reference_when_docs_reader_loads_results
     # When: the docs-site reader validates the pinned commit.
     # Then: fail-closed validation rejects every tampered machine_reference.
     with pytest.raises(ValueError, match="invalid public result file"):
-        read_preview_results(ROOT, _pin(checkout))
+        read_preview_results(v010_root, _pin(checkout))

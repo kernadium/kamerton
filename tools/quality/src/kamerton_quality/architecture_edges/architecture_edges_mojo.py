@@ -310,15 +310,40 @@ def _target(
     return DependencyTarget(KIND_UNCLASSIFIED, reference)
 
 
+_ALTERNATIVE_NATIVE_TRANSPORTS = frozenset(
+    {
+        "src/mojo/native/max_gpu_query_transport.c",
+        "src/mojo/native/max_gpu_query_transport_cpu_only.c",
+    }
+)
+
+
+def _included_native_sources(path: Path) -> list[str]:
+    raw, parent = path.read_text(), path.parent.resolve()
+    uncommented = re.sub(r"//[^\n]*|/\*[\s\S]*?\*/", " ", raw)
+    headers = [
+        mask_csharp_non_code(header.read_text())
+        for included in re.findall(r'^\s*#\s*include\s+"([^"]+)"', uncommented, re.MULTILINE)
+        if (header := (path.parent / included).resolve()).is_file()
+        and header.is_relative_to(parent)
+    ]
+    return [mask_csharp_non_code(raw), *headers]
+
+
 def _native_symbols(layout: LayoutInput) -> dict[str, str]:
     symbols: dict[str, str] = {}
+    definers: dict[str, set[str]] = {}
     for row in cast(list[Mapping[str, str]], layout.document["native_source_roles"]):
-        path = _contained(layout.repository_root, row["path"])
-        code = mask_csharp_non_code(path.read_text())
-        for match in re.finditer(r"\b(kamerton_mojo_[A-Za-z0-9_]+)\s*\([^;{}]*\)\s*\{", code):
-            if match[1] in symbols:
-                raise ArchitectureEdgeError("native symbol has ambiguous ownership")
-            symbols[match[1]] = row["owner"]
+        relative = row["path"]
+        for text in _included_native_sources(_contained(layout.repository_root, relative)):
+            for match in re.finditer(r"\b(kamerton_mojo_[A-Za-z0-9_]+)\s*\([^;{}]*\)\s*\{", text):
+                symbol = match[1]
+                if symbol in symbols and symbols[symbol] != row["owner"]:
+                    raise ArchitectureEdgeError("native symbol has ambiguous ownership")
+                updated = definers.get(symbol, set()) | {relative}
+                if len(updated) > 1 and frozenset(updated) != _ALTERNATIVE_NATIVE_TRANSPORTS:
+                    raise ArchitectureEdgeError("native symbol has duplicate co-linked definition")
+                symbols[symbol], definers[symbol] = row["owner"], updated
     return symbols
 
 

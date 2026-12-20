@@ -43,10 +43,7 @@ from ..jsonio import (
     sha256_bytes,
 )
 from ..machine.power_policy import observe_sensor
-from ..measurement.fitness_plan_overrides import (
-    attach_fitness_overrides,
-    record_requested_overrides,
-)
+from ..measurement.fitness_plan_overrides import record_requested_overrides
 from ..measurement.measurement_build import registered_build_commands
 from ..measurement.measurement_routes import runtime_input_closure, validate_gpu_path
 from ..measurement.measurement_work import StorageContext, preflight_measurement
@@ -54,11 +51,16 @@ from ..models import DIAGNOSTIC_WORKLOAD_SCHEMA, load_plan
 from ..publication.same_computation import without_machine_local_settings
 from ..runtime.route_inputs import authenticated_reference, make_cpp_build_intent
 from ..runtime.runtime_identity import source_identity
+from ..runtime.standalone_cpu_build import (
+    STANDALONE_CPU_BUILD_FIELD,
+    effective_standalone_cpu_build,
+    require_rocm_preflight,
+    standalone_cpu_flag,
+)
 from ..storage.artifacts import file_record
 from ..storage.store import FileStore
 from ..storage.stored_answers import answers_root, case_artifacts, retained_answer
-from . import derive_correctness_plan_document, plan_identity
-from .parameters import SESSION_BASIS
+from . import derive_correctness_plan_document
 from .route_outputs import (
     built_outputs,
     dotnet_outputs,
@@ -68,7 +70,12 @@ from .route_outputs import (
 )
 from .runtime_observation import authenticate_runtime_observation
 from .runtime_routes import runtime_route, uses_runtime
-from .settings import SETTINGS_SCHEMA, SessionSettings, load_session_settings
+from .settings import (
+    SETTINGS_SCHEMA,
+    SessionSettings,
+    build_plan_document,
+    load_session_settings,
+)
 from .time_budget import SESSION_FORWARD_SAFETY_BOUND
 
 if TYPE_CHECKING:
@@ -99,6 +106,53 @@ class PreparationOptions:
     workload_profile: Path | None = None
     # Machine fitness checks changed for this plan (name to number or off); never publishable.
     fitness_overrides: tuple[str, ...] = ()
+    # Opt in to standalone CPU build recipes on CPU-only hosts without ROCm; never publishable.
+    standalone_cpu_build: bool = False
+
+
+def _prepare_route_admission(
+    root: Path,
+    settings: SessionSettings,
+    options: PreparationOptions,
+    gpu_path: str | None,
+) -> tuple[bool, JsonObject | None]:
+    route_row = (
+        runtime_route(root, settings.execution) if uses_runtime(settings.engine_id) else None
+    )
+    validate_gpu_path(
+        settings.execution,
+        gpu_path,
+        **({"route": route_row} if route_row is not None else {}),
+    )
+    standalone_cpu = effective_standalone_cpu_build(
+        root,
+        settings.engine_id,
+        settings.execution,
+        requested=options.standalone_cpu_build,
+        route=route_row,
+    )
+    child_environment = _child_environment(root)
+    if not standalone_cpu:
+        require_rocm_preflight(
+            root,
+            settings.engine_id,
+            settings.execution,
+            route=route_row,
+            environment=child_environment,
+        )
+    if uses_runtime(settings.engine_id):
+        return standalone_cpu, authenticate_runtime_observation(
+            root,
+            settings,
+            options.runtime_observation,
+            child_environment,
+            standalone_cpu=standalone_cpu,
+        )
+    if options.runtime_observation is not None:
+        raise BenchmarkError(
+            "BENCH_RUNTIME_IDENTITY", "native routes do not take runtime observations"
+        )
+    return standalone_cpu, None
 
 
 def prepare_session_plan(
@@ -116,32 +170,23 @@ def prepare_session_plan(
     if not lock_path.is_absolute():
         raise BenchmarkError("BENCH_MEASUREMENT_LOCK", "the machine lock needs an absolute path")
     gpu_path = None if options.gpu_device_path is None else str(options.gpu_device_path)
-    validate_gpu_path(
-        settings.execution,
-        gpu_path,
-        **(
-            {"route": runtime_route(root, settings.execution)}
-            if uses_runtime(settings.engine_id)
-            else {}
-        ),
+    standalone_cpu, observation = _prepare_route_admission(root, settings, options, gpu_path)
+    identity_doc = source_identity(
+        root, engine_id=settings.engine_id, standalone_cpu=standalone_cpu
     )
-    observation = None
-    if uses_runtime(settings.engine_id):
-        observation = authenticate_runtime_observation(
-            root, settings, options.runtime_observation, _child_environment(root)
-        )
-    elif options.runtime_observation is not None:
-        raise BenchmarkError(
-            "BENCH_RUNTIME_IDENTITY", "native routes do not take runtime observations"
-        )
-    tree = require_string(
-        source_identity(root, engine_id=settings.engine_id)["source_tree"], "engine source tree"
-    )
+    tree = require_string(identity_doc["source_tree"], "engine source tree")
     profile = observe_sensor(_POWER_PROFILE, numeric=False)
     if profile["status"] != "observed":
         raise BenchmarkError("BENCH_FITNESS", "this machine's power profile cannot be observed")
     identity = _binding_identity(
-        root, settings, tree, lock_path, require_string(profile["value"], "power profile")
+        root,
+        settings,
+        _BindingContext(
+            tree=tree,
+            lock_path=lock_path,
+            profile=require_string(profile["value"], "power profile"),
+            standalone_cpu=standalone_cpu,
+        ),
     )
     if options.workload_profile is not None:
         loader = importlib.import_module(__package__ + ".workload_profile").load_workload_profile
@@ -170,15 +215,25 @@ def prepare_session_plan(
         raise
 
 
+@dataclass(frozen=True, slots=True)
+class _BindingContext:
+    tree: str
+    lock_path: Path
+    profile: str
+    standalone_cpu: bool = False
+
+
 def _binding_identity(
-    root: Path, settings: SessionSettings, tree: str, lock_path: Path, profile: str
+    root: Path,
+    settings: SessionSettings,
+    context: _BindingContext,
 ) -> JsonObject:
     """Everything a prepared plan binds besides its own derived files."""
     build: JsonObject
     if settings.engine_id in {"cpp_hip", "cpp_kokkos"}:
         runtime_route(root, settings.execution)
         source = source_identity(root, engine_id=settings.engine_id)
-        if source["source_tree"] != tree:
+        if source["source_tree"] != context.tree:
             raise BenchmarkError("BENCH_ENGINE_SOURCE", "source changed during plan preparation")
         build = {
             "build_intent": make_cpp_build_intent(
@@ -189,8 +244,10 @@ def _binding_identity(
             )
         }
     else:
-        outputs, runtime = built_outputs(root, settings.engine_id, settings.execution)
-        require_current_build(root, settings.engine_id, tree, outputs)
+        outputs, runtime = built_outputs(
+            root, settings.engine_id, settings.execution, standalone_cpu=context.standalone_cpu
+        )
+        require_current_build(root, settings.engine_id, context.tree, outputs)
         build = {
             "build_outputs": cast(list[JsonValue], outputs),
             "runtime_inputs": cast(list[JsonValue], runtime),
@@ -200,11 +257,12 @@ def _binding_identity(
         "settings_sha256": settings.sha256,
         "measurement_settings": settings.measurement_settings,
         "decision_digests": settings.document["decision_digests"],
-        "engine_source_tree": tree,
+        "engine_source_tree": context.tree,
+        **({STANDALONE_CPU_BUILD_FIELD: True} if context.standalone_cpu else {}),
         **build,
         "machine": {
-            "lock_identity": str(lock_path),
-            "power_profile": profile,
+            "lock_identity": str(context.lock_path),
+            "power_profile": context.profile,
             "environment": cast(JsonObject, _child_environment(root)),
         },
     }
@@ -270,16 +328,13 @@ def _prepare(
         machine = require_object(identity["machine"], "machine")
         environment = require_object(machine["environment"], "environment")
         observation = identity.get("runtime_observation")
-        binding = (
-            _route_binding(root, StorageContext(store, directory), settings, environment)
-            if observation is None
-            else _route_binding(
-                root,
-                StorageContext(store, directory),
-                settings,
-                environment,
-                observation=observation,
-            )
+        standalone_cpu = standalone_cpu_flag(identity)
+        binding = _route_binding(
+            root,
+            StorageContext(store, directory),
+            settings,
+            environment,
+            options=_RouteBindingOptions(observation=observation, standalone_cpu=standalone_cpu),
         )
         binding["gpu_device_path"] = machine.get("gpu_device_path")
         compared = "build_intent" if "build_intent" in identity else "build_outputs"
@@ -287,7 +342,7 @@ def _prepare(
             raise BenchmarkError(
                 "BENCH_ENGINE_BUILD", "the build changed while its plan was prepared"
             )
-        timed = _plan_document(settings, binding, workload, machine, profile_id=profile_id)
+        timed = build_plan_document(settings, binding, workload, machine, profile_id=profile_id)
         correctness = derive_correctness_plan_document(timed)
         store.create_once_json(store.root / "plan.json", timed)
         store.create_once_json(store.root / "correctness-plan.json", correctness)
@@ -404,16 +459,23 @@ def _write_workload(
     return file_record(root, root / directory / "workload.json")
 
 
+@dataclass(frozen=True, slots=True)
+class _RouteBindingOptions:
+    observation: JsonValue = None
+    standalone_cpu: bool = False
+
+
 def _route_binding(
     root: Path,
     storage: StorageContext,
     settings: SessionSettings,
     child: JsonObject,
     *,
-    observation: JsonValue = None,
+    options: _RouteBindingOptions | None = None,
 ) -> JsonObject:
     """Bind this checkout's built executable, its runtime inputs and the build's environment."""
-    store, directory = storage
+    resolved_options = _RouteBindingOptions() if options is None else options
+    observation, standalone_cpu = resolved_options.observation, resolved_options.standalone_cpu
     if settings.engine_id in {"cpp_hip", "cpp_kokkos"}:
         runtime_route(root, settings.execution)
         intent = make_cpp_build_intent(
@@ -449,13 +511,19 @@ def _route_binding(
             for value in require_array(observed["inputs"], "runtime inputs")
         ]
     elif settings.engine_id == "mojo":
-        argv, outputs, runtime = mojo_outputs(root)
+        argv, outputs, runtime = mojo_outputs(root, standalone_cpu=standalone_cpu)
     elif settings.engine_id.startswith("rust_"):
-        argv, outputs, runtime = rust_outputs(root, store, directory, settings.engine_id, child)
+        argv, outputs, runtime = rust_outputs(
+            root, storage, settings.engine_id, child, standalone_cpu=standalone_cpu
+        )
     else:
         argv, outputs, runtime = dotnet_outputs(root, settings.engine_id, settings.execution)
     closure = runtime_input_closure(
-        root, settings.engine_id, cast(list[JsonValue], runtime), execution=settings.execution
+        root,
+        settings.engine_id,
+        cast(list[JsonValue], runtime),
+        execution=settings.execution,
+        standalone_cpu=standalone_cpu,
     )
     return {
         "argv": cast(list[JsonValue], argv),
@@ -467,6 +535,7 @@ def _route_binding(
         ),
         "qualification": None,
         "gpu_device_path": None,
+        **({STANDALONE_CPU_BUILD_FIELD: True} if standalone_cpu else {}),
     }
 
 
@@ -484,43 +553,3 @@ def _child_environment(root: Path) -> dict[str, str]:
     child["PYTHONPATH"] = ":".join(str(root / path) for path in _HARNESS_PATHS)
     child["KAMERTON_CANONICAL_PYTHON"] = str(root / ".venv/bin/python")
     return child
-
-
-def _plan_document(
-    settings: SessionSettings,
-    binding: JsonObject,
-    workload: JsonObject,
-    machine: JsonObject,
-    *,
-    profile_id: str | None = None,
-) -> JsonObject:
-    """The plan reader's own format: one session cell, the settings and this machine."""
-    parameters = deepcopy(require_object(settings.document["measurement_parameters"], "settings"))
-    parameters["lock_identity"] = machine["lock_identity"]
-    fitness = require_object(parameters["fitness"], "fitness")
-    fitness["power_profile"] = machine["power_profile"]
-    attach_fitness_overrides(fitness, machine)
-    case = settings.case
-    plan_id = plan_identity(settings.plan_id, profile_id)
-    cell: JsonObject = {
-        **deepcopy(require_object(settings.document["cell"], "cell")),
-        "cell_id": plan_id,
-        "engine_id": settings.engine_id,
-        "backend_id": settings.execution["backend_id"],
-        "profile_id": profile_id or f"{case['roster_id']}-{case['numeric_mode']}-forward-session",
-        "operation": "forward",
-        "phase_id": SESSION_BASIS,
-        "requested_execution": deepcopy(settings.execution),
-        "training_profile": workload,
-        "route_binding": binding,
-    }
-    return {
-        "schema": "kamerton.benchmark-plan/v1",
-        "plan_id": plan_id,
-        "run_mode": "development",
-        "report_kind": "benchmark",
-        "publication_eligible": False,
-        "decision_digests": deepcopy(require_object(settings.document["decision_digests"], "ids")),
-        "cells": [cell],
-        "measurement_parameters": parameters,
-    }

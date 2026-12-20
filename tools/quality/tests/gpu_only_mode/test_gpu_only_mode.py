@@ -355,7 +355,9 @@ def test_should_split_mojo_cpu_and_gpu_test_routes_when_gpu_mode_is_selected(
     launched: list[list[str]] = []
     monkeypatch.setattr(execution, "require_tools", lambda *_args: None)
     monkeypatch.setattr(execution, "_quality_ready", lambda *_args: None)
-    monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", lambda *_args: {})
+    monkeypatch.setattr(
+        coverage_rust_environment, "registered_gate_inputs", lambda *_args, **_kwargs: {}
+    )
     bootstrap = importlib.import_module("kamerton_quality.bootstrap")
     monkeypatch.setattr(bootstrap, "require_engine_runtime", lambda *_args: None)
 

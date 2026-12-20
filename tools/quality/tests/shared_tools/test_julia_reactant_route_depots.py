@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import json
+import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
 from kamerton_build import gpu_authority, shared_tools
+from kamerton_build.adapters import julia
 from kamerton_quality.coverage_julia import coverage_julia_input
 
+from tools.quality.tests.build_frontdoor.build_frontdoor_support import repository
 from tools.quality.tests.shared_tools.shared_tools_support import (
+    copy_julia_setup_inputs,
     install_fixture,
     julia_checkout,
     use_fixture_shared_root,
@@ -148,3 +153,48 @@ def test_should_select_the_compile_depot_by_route_when_a_coverage_command_launch
         assert all(chosen.get(name) == "" for name in gpu_authority.HIDDEN_DEVICES)
     else:
         assert chosen["KAMERTON_REACTANT_DEVICE_OPTIMIZER_BACKEND"] == "rocm"
+
+
+def test_should_replace_old_shared_depot_without_mutating_it_when_precompile_policy_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given: a recorded shared depot built without the no-auto-precompile policy in its key.
+    registry = repository(tmp_path)
+    copy_julia_setup_inputs(tmp_path)
+    use_fixture_shared_root(monkeypatch, tmp_path)
+    monkeypatch.setattr("kamerton_build.adapters.julia.shutil.which", lambda _name: sys.executable)
+    old_locks = shared_tools.julia_lock_inputs(tmp_path)
+    assert old_locks["JULIA_PKG_PRECOMPILE_AUTO"] == "0"
+    del old_locks["JULIA_PKG_PRECOMPILE_AUTO"]
+    previous = shared_tools.Install(
+        "julia-depot", old_locks, {"julia": str(Path(sys.executable).resolve())}
+    )
+    sentinel_rel = "compiled/v1.13/Reactant_jll/precompiled.ji"
+    locator = install_fixture(
+        tmp_path, shared_tools.JULIA_SHARED_DEPOT, previous, {sentinel_rel: b"old-cache"}
+    )
+    old_folder = locator.readlink()
+    calls: list[tuple[bool, Mapping[str, str]]] = []
+
+    def run(_argv: list[str], offline: bool, inputs: Mapping[str, str]) -> int:
+        calls.append((offline, dict(inputs)))
+        return 0
+
+    # When: lookup checks the old locator, then setup creates and warms the replacement depot.
+    with pytest.raises(shared_tools.SharedToolError, match="other lock files"):
+        shared_tools.julia_depot_path(tmp_path)
+    julia.setup_shared_depot(registry, run)
+    first_count = len(calls)
+    new_folder = locator.readlink()
+    julia.setup_shared_depot(registry, run)
+    # Then: a distinct depot is created and reused with auto-precompile off, leaving the old intact.
+    assert new_folder != old_folder
+    assert locator.readlink() == new_folder
+    assert shared_tools.julia_depot_path(tmp_path).endswith(f":{new_folder}")
+    assert (old_folder / sentinel_rel).read_bytes() == b"old-cache"
+    assert not (new_folder / sentinel_rel).exists()
+    per_pass = len(shared_tools.julia_projects(tmp_path)) + 1
+    assert first_count == 2 * per_pass and len(calls) == 3 * per_pass
+    assert all(not offline for offline, _ in calls[:per_pass])
+    assert all(offline for offline, _ in calls[per_pass:])
+    assert all(inputs.get("JULIA_PKG_PRECOMPILE_AUTO") == "0" for _, inputs in calls)

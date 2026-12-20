@@ -45,6 +45,7 @@ from ..machine.readiness import observe_readiness
 from ..models import TRAIN_SCOPE, BenchmarkCell, BenchmarkPlan, is_measured_job
 from ..publication.wall_cost import PointWallObserver
 from ..results.verify import verify_result_bundle
+from ..runtime.standalone_cpu_build import standalone_cpu_flag
 from ..storage.artifacts import create_manifest, sync_tree
 from ..storage.payload_records import retain_payload_records
 from ..storage.store import FileStore
@@ -65,6 +66,7 @@ from .measurement_parameters import records_only
 from .measurement_report import RAW_SCHEMA, derive_measurement_report
 from .measurement_routes import (
     MeasurementRouteStorage,
+    preflight_route_rocm,
     prepare_measurement_route,
     reverify_measurement_route,
 )
@@ -123,6 +125,7 @@ def run_measurement_cell(
     plan, cell = work
     if is_measured_job(plan) and lock is None:
         raise BenchmarkError("BENCH_MEASUREMENT_LOCK", "real measurement requires held common lock")
+    preflight_route_rocm(root, cell)
     cost = PointWallObserver(enabled=plan.report_kind == "benchmark")
     history = preflight_measurement(root, plan, cell, store, attempt.adaptive_context)
     bundle = store.create_work_directory(str(expected["job_id"]), cell.cell_id)
@@ -436,12 +439,17 @@ def collect_measurement(context: MeasurementContext) -> JsonObject:
 def session_start_boundary(
     root: Path, cell: BenchmarkCell, lock: JsonObject | None, parameters: JsonObject | None = None
 ) -> JsonObject:
+    standalone_cpu = (
+        standalone_cpu_flag(cell.route_binding) if isinstance(cell.route_binding, dict) else False
+    )
     return _session_start_boundary(
         root,
         cell,
         lock,
         parameters,
         observers=SessionStartObservers(
-            observe_processor_use, measurement_boundary, observe_run_identity
+            observe_processor_use,
+            measurement_boundary,
+            partial(observe_run_identity, standalone_cpu=standalone_cpu),
         ),
     )

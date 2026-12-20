@@ -162,7 +162,7 @@ export default function mount(stage, ctx = {}) {
 
     verdict.className = `sf-verdict cf-verdict ${cancelled ? 'is-fail' : 'is-pass'}`;
     verdict.innerHTML = cancelled
-      ? `<div><strong>Errors cancelled!</strong> Output 1 is too high (${signed(errOne)}) and output 2 is too low (${signed(errTwo)}), so their sum is ${signed(rawSum)}. The squared loss is still <strong>${mse.toFixed(2)}</strong>, and its slope sends <strong>${signed(gradOne)}</strong> back to output 1 and <strong>${signed(gradTwo)}</strong> back to output 2.</div>`
+      ? `<div><strong>Errors canceled!</strong> Output 1 is too high (${signed(errOne)}) and output 2 is too low (${signed(errTwo)}), so their sum is ${signed(rawSum)}. The squared loss is still <strong>${mse.toFixed(2)}</strong>, and its slope sends <strong>${signed(gradOne)}</strong> back to output 1 and <strong>${signed(gradTwo)}</strong> back to output 2.</div>`
       : mse < 1e-4
         ? `<div><strong>Zero miss, zero slope.</strong> Both outputs match their targets, so the loss is 0.00 and neither output asks the weights to move.</div>`
         : `<div><strong>One score, two signed pushes.</strong> The loss is <strong>${mse.toFixed(2)}</strong>. Its slope sends <strong>${signed(gradOne)}</strong> to output 1 (nudge ${gradOne > 0 ? 'down' : gradOne < 0 ? 'up' : 'nowhere'}) and <strong>${signed(gradTwo)}</strong> to output 2 (nudge ${gradTwo > 0 ? 'down' : gradTwo < 0 ? 'up' : 'nowhere'}).</div>`;

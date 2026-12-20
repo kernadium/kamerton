@@ -198,6 +198,7 @@ def registered_native_inputs(
     *,
     selected_engines: frozenset[str] | None = None,
     fixed_image: bool = True,
+    standalone_cpu_engines: frozenset[str] = frozenset(),
 ) -> dict[str, str]:
     """Bind only registered native consumers; educational empty-base child stays unchanged."""
 
@@ -205,6 +206,7 @@ def registered_native_inputs(
         repository_root,
         runner_environment,
         selected_engines=selected_engines,
+        standalone_cpu_engines=standalone_cpu_engines,
         policy=rust_native_inputs.NativeInputPolicy(
             llvm_data_root=_LLVM_IMAGE_DATA_ROOT,
             llvm_cache_root=_LLVM_IMAGE_CACHE_ROOT,
@@ -221,6 +223,8 @@ def registered_gate_inputs(
     components: Sequence[gate_registry.QualityComponent],
     runner_environment: Mapping[str, str],
     fixed_image: bool = True,
+    *,
+    standalone_cpu_engines: frozenset[str] = frozenset(),
 ) -> Mapping[str, str]:
     """Apply the shared native policy only when the actual ordinary commands invoke Cargo."""
 
@@ -235,6 +239,7 @@ def registered_gate_inputs(
             runner_environment,
             selected_engines=cargo_engines,
             fixed_image=fixed_image,
+            standalone_cpu_engines=standalone_cpu_engines & cargo_engines,
         )
         if cargo_engines
         else {}
@@ -252,7 +257,10 @@ def _reject_native_runtime_configuration(
 
 
 def resolve_cargo_host(
-    repository_root: Path, runner_environment: Mapping[str, str]
+    repository_root: Path,
+    runner_environment: Mapping[str, str],
+    *,
+    standalone_cpu: bool = False,
 ) -> RustCargoHost:
     """Resolve the rustup proxy and exact standard or locked native build-tool PATH."""
 
@@ -277,14 +285,17 @@ def resolve_cargo_host(
         raise RustEnvironmentError("cargo is not an absolute rustup proxy")
     native_linker = _resolved_executable(shutil.which("cc", path=runner_path), "native linker")
     native_ld = _resolved_executable(shutil.which("ld", path=runner_path), "native ld")
-    protected = _repository_directory(repository_root, "build/coverage/rust/path")
+    protected_relative = (
+        "build/coverage/rust-standalone-cpu/path" if standalone_cpu else "build/coverage/rust/path"
+    )
+    protected = _repository_directory(repository_root, protected_relative)
     ld_entry = protected / "ld"
     entries = tuple(protected.iterdir())
     if not entries:
         ld_entry.symlink_to(native_ld)
     hipconfig = None
     native_tools: tuple[tuple[str, Path], ...] = ()
-    if _registered_engines(repository_root) & {"rust_cubecl", "rust_burn"}:
+    if not standalone_cpu and _registered_engines(repository_root) & {"rust_cubecl", "rust_burn"}:
         rocm = _rocm_root(runner_environment)
         hipconfig = _resolved_executable(
             (rocm / "bin/hipconfig").as_posix(), "HIP configuration host"
@@ -383,15 +394,55 @@ def activate_rust_environment(
     return RustCoverageEnvironment(child, host)
 
 
+def activate_standalone_cpu_rust_environment(
+    repository_root: Path,
+    runner_environment: Mapping[str, str],
+    cargo_home: Path,
+    rustup_home: Path,
+) -> RustCoverageEnvironment:
+    """Resolve CPU-only Rust fixture hosts in an isolated protected PATH without ROCm."""
+
+    host = resolve_cargo_host(repository_root, runner_environment, standalone_cpu=True)
+    child = _closed_environment(
+        repository_root, (cargo_home, rustup_home), runner_environment, host, frozenset()
+    )
+    return RustCoverageEnvironment(child, host)
+
+
+def registered_routed_gate_inputs(
+    root: Path,
+    rows: Sequence[Mapping[str, object]],
+    selected: Sequence[gate_registry.QualityComponent],
+    route: str | None,
+    caller: Mapping[str, str],
+) -> dict[str, str]:
+    """Bind registered Rust native inputs, omitting ROCm only for standalone CPU rows."""
+    standalone = (
+        frozenset(
+            str(row["component_id"])
+            for row in rows
+            if isinstance(development := row.get("development"), Mapping)
+            and "standalone_cpu_gates" in development
+        )
+        if route == "cpu"
+        else frozenset()
+    )
+    return dict(
+        registered_gate_inputs(root, selected, caller, False, standalone_cpu_engines=standalone)
+    )
+
+
 __all__ = [
     "RustCargoHost",
     "RustCoverageEnvironment",
     "RustEnvironmentError",
     "RustSemanticOverrideError",
     "activate_rust_environment",
+    "activate_standalone_cpu_rust_environment",
     "build_closed_environment",
     "registered_gate_inputs",
     "registered_native_inputs",
+    "registered_routed_gate_inputs",
     "reject_caller_overrides",
     "require_cargo_process_argv",
     "resolve_cargo_host",

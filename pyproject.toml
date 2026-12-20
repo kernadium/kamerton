@@ -1,5 +1,5 @@
 [tool.pytest.ini_options]
-addopts = "--strict-config --strict-markers -ra -m \"not rust_toolchain\""
+addopts = "--strict-config --strict-markers -ra -m \"not rust_toolchain and not rust_coverage_toolchain\""
 filterwarnings = ["error"]
 # Tests use two grammars: test_should_* functions, and When* context classes
 # with should_* methods. Without these patterns pytest silently skips the second grammar.
@@ -8,6 +8,7 @@ python_functions = ["test_*", "should_*"]
 testpaths = ["tools/quality/tests", "tools/test-harness/tests", "tools/benchmark-tui/tests"]
 markers = [
   "coverage_bound_dotnet_educational_train: the single real ordinary-train integration case consumes the forced coverage Release build receipt",
+  "rust_coverage_toolchain: the test needs the pinned Rust coverage nightly and llvm-cov/llvm-profdata tools and runs under Python quality coverage",
   "rust_toolchain: the test needs the Rust family's prepared fixture tools and runs in the Rust family's row",
   "timing: timing-sensitive or process-reaping test that runs exclusively without overlapping work",
 ]

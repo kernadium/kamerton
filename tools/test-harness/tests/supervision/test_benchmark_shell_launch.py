@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import errno
-import fcntl
 import os
 import shlex
 import sys
@@ -20,7 +19,12 @@ from kamerton_benchmark.machine.measurement_memory_observer import MemorySampler
 from kamerton_benchmark.runtime.runtime_identity import capture_launch_host
 from kamerton_benchmark.streams import verify_stream_record
 from kamerton_benchmark.supervision.process_supervision import UtilizationSampler
-from kamerton_benchmark.supervision.shell_launch import ShellLaunch, authenticated_shell_launch
+from kamerton_benchmark.supervision.shell_launch import (
+    ShellLaunch,
+    _add_seals_linux,
+    _create_sealable_memfd_linux,
+    authenticated_shell_launch,
+)
 from kamerton_benchmark.supervision.worker import (
     EngineInvocation,
     LaunchBinding,
@@ -254,7 +258,7 @@ def test_should_refuse_guard_when_snapshot_is_not_sealed_and_readonly(
     entry, payload = shell_fixture(tmp_path)
     descriptor = os.open(entry, os.O_RDONLY)
     work = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
-    invalid = os.memfd_create("invalid-snapshot", os.MFD_ALLOW_SEALING)
+    invalid = _create_sealable_memfd_linux("invalid-snapshot")
     try:
         os.write(invalid, payload)
         if mutation == "unsealed":
@@ -262,8 +266,7 @@ def test_should_refuse_guard_when_snapshot_is_not_sealed_and_readonly(
             os.close(invalid)
             invalid = readonly
         else:
-            seals = fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL
-            fcntl.fcntl(invalid, fcntl.F_ADD_SEALS, seals)
+            _add_seals_linux(invalid)
         with authenticated_shell_launch(
             descriptor, sha256_bytes(payload), capture_launch_host(Path("/bin/sh"))
         ) as shell:

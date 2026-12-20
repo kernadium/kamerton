@@ -60,6 +60,11 @@ from ..runtime.source_binding import (
     source_projection,
     verify_source_binding,
 )
+from ..runtime.standalone_cpu_build import (
+    standalone_cpu_flag,
+    verify_standalone_cpu_flag_allowed,
+    verify_standalone_cpu_outputs,
+)
 from ..time_budget.train_sequence_inputs import (
     TRAIN_SEQUENCE_CONTROL_ROLE,
     train_cycle_steps,
@@ -395,6 +400,17 @@ def _verify_declared_input_identities(
     """Replay the captured identity records against the exact plan, not missing live binaries."""
     declaration = require_object(cell.route_binding, "declared route")
     intent = cpp_build_intent(declaration, cell.engine_id, cell.operation, cell.phase_id)
+    standalone_cpu = verify_standalone_cpu_flag_allowed(
+        retained,
+        cell.engine_id,
+        cell.requested_execution,
+        declaration,
+        route=require_object(binding["route"], "route"),
+    )
+    if standalone_cpu_flag(binding) != standalone_cpu:
+        raise BenchmarkError(
+            "BENCH_ROUTE_INPUT", "captured standalone CPU build flag differs from plan"
+        )
     if intent is not None:
         verify_cpp_build_intent(
             declaration,
@@ -407,7 +423,11 @@ def _verify_declared_input_identities(
             producer_root=Path(require_string(binding["repository_root"], "producer root")),
         )
     runtime = runtime_input_references(
-        retained, cell.engine_id, declaration["runtime_inputs"], execution=cell.requested_execution
+        retained,
+        cell.engine_id,
+        declaration["runtime_inputs"],
+        execution=cell.requested_execution,
+        standalone_cpu=standalone_cpu,
     )
     if binding["runtime_inputs"] != runtime or any(
         binding[name] != declaration[name]
@@ -457,19 +477,24 @@ def _verify_build_binding(
 ) -> None:
     retained = bundle / "route-inputs"
     quality = load_json(retained / "spec/quality-gates.json", "retained quality")
-    component = _selected(quality, "components", "component_id", binding["engine_id"])
+    engine_id = require_string(binding["engine_id"], "engine")
+    _selected(quality, "components", "component_id", engine_id)
+    standalone_cpu = standalone_cpu_flag(binding)
     configuration = require_object(binding["build_configuration"], "build configuration")
     if source_projection(configuration) != source_projection(binding):
         raise BenchmarkError("BENCH_ENGINE_SOURCE", "build and result consumed source differ")
     if configuration.get("kind") == "interpreted_runtime":
-        verify_interpreted_registry(quality, require_string(binding["engine_id"], "engine"))
+        verify_interpreted_registry(quality, engine_id)
         identity = retained_runtime_identity(
             retained, require_array(binding["runtime_inputs"], "runtime")
         )
         verify_interpreted_binding(binding, identity)
         verify_runtime_query_receipt(bundle / "build-logs/runtime", binding, identity)
         return
-    if require_object(component["gates"], "gates")["build"] != binding["build_commands"]:
+    if (
+        registered_build_commands(retained, engine_id, standalone_cpu=standalone_cpu)
+        != binding["build_commands"]
+    ):
         raise BenchmarkError("BENCH_ENGINE_BUILD", "build commands differ from actual registry")
     if "build_timeout_seconds" in binding and binding["build_timeout_seconds"] != timeout_seconds:
         raise BenchmarkError("BENCH_ENGINE_BUILD", "retained build timeout differs")
@@ -480,7 +505,10 @@ def _verify_build_binding(
     if actual_configuration != build_configuration(
         require_array(binding["build_commands"], "commands"),
         measured=measured,
-        producer=_retained_native_producer(retained, binding, configuration),
+        producer=_retained_native_producer(
+            retained, binding, configuration, standalone_cpu=standalone_cpu
+        ),
+        standalone_cpu=standalone_cpu,
     ):
         raise BenchmarkError("BENCH_MEAS_BUILD", "retained build configuration differs")
     if "runtime_identity" in configuration:
@@ -490,12 +518,16 @@ def _verify_build_binding(
         verify_registered_runtime_binding(retained, binding, identity)
         verify_runtime_query_receipt(bundle / "build-logs/runtime", binding, identity)
     else:
-        _verify_native_executable(binding)
+        _verify_native_executable(binding, standalone_cpu=standalone_cpu)
     verify_build_receipt(bundle, binding, timeout_seconds, result_identity)
 
 
 def _retained_native_producer(
-    retained: Path, binding: JsonObject, configuration: JsonObject
+    retained: Path,
+    binding: JsonObject,
+    configuration: JsonObject,
+    *,
+    standalone_cpu: bool = False,
 ) -> NativeProducer | None:
     """Re-derive a narrowed producer scope from the original source and the retained receipt."""
     if "optimization_scope" not in configuration:
@@ -506,6 +538,7 @@ def _retained_native_producer(
         CompilerInputContext(
             source_tree=require_string(binding["source_tree"], "source tree"),
             evidence=(retained, binding),
+            standalone_cpu=standalone_cpu,
         ),
     )
     if producer is None:
@@ -513,10 +546,13 @@ def _retained_native_producer(
     return producer
 
 
-def _verify_native_executable(binding: JsonObject) -> None:
+def _verify_native_executable(binding: JsonObject, *, standalone_cpu: bool = False) -> None:
     executable = require_string(require_array(binding["argv"], "argv")[0], "executable")
+    engine_id = require_string(binding["engine_id"], "engine")
+    build_outputs = require_array(binding["build_outputs"], "outputs")
+    verify_standalone_cpu_outputs(engine_id, build_outputs, standalone_cpu=standalone_cpu)
     outputs = [
-        *require_array(binding["build_outputs"], "outputs"),
+        *build_outputs,
         *(
             require_object(value, "staging row")["staged_output"]
             for value in require_array(binding.get("registered_output_staging", []), "staging")

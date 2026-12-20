@@ -24,7 +24,7 @@
 <p>Suppose the misses move to [{{fact:concept.loss.toy_trade_err_0|f1}}, {{fact:concept.loss.toy_trade_err_1|f1}}]. Output two gets worse, yet the loss still drops to {{fact:concept.loss.toy_trade_mse|f2}} because output one gained more. Still, the only way to reach a loss of zero is to get every output exact.</p>
 <p>You can see the same score on our tiny film story from <a href="training-step.html#loss">One training step</a>. Across {{fact:story.rows}} evenings and {{fact:story.model.output_width}} outputs ({{fact:story.score_count}} scores in all), the untrained network starts with a mean squared error loss of {{fact:story.train.run.fp32.loss|f3}}.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">L(p, t) = \frac{1}{B\,O} \sum_{b=1}^{B} \sum_{o=1}^{O} (p_{bo} - t_{bo})^2</div>
 <p>In plain words: find each gap between guess and truth. Square each gap so it is not negative. Then average all of them.</p>
 </details>
@@ -42,7 +42,7 @@
 <p>That tilt is the <strong>slope</strong> (the gradient) of the loss. For squared error, the slope brings the signed error straight back. Output one gets a positive slope of {{fact:concept.loss.toy_grad_0|f1}}, telling weights to push it down. Output two gets a negative slope of {{fact:concept.loss.toy_grad_1|f1}}, telling weights to push it up.</p>
 <p>That list of slopes is the starting signal for the backward pass. Every earlier weight receives its share of that push through the chain rule. On our film story, both guesses were too low, so the output bias receives negative gradients [{{fact:story.train.grad.output_projection.bias.0|f3}}, {{fact:story.train.grad.output_projection.bias.1|f3}}].</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">\frac{\partial L}{\partial p_{bo}} = \frac{2\,(p_{bo} - t_{bo})}{B\,O}</div>
 <p>In plain words: take twice each output's signed miss. Then divide by the total count of scores in the batch.</p>
 </details>

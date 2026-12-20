@@ -17,129 +17,15 @@ from kamerton_benchmark.jsonio import (
 )
 from kamerton_benchmark.publication.public_rows.output_check import PYTORCH_ENGINE_IDS
 from kamerton_benchmark.publication.public_rows.validation import (
-    COMMAND_TEMPLATE_BY_POINT,
     KNOWN_DEFECT_DESCRIPTIONS,
+    REQUIRED_DEFECT_IDS_BY_ROUTE,
+    V010_PUBLIC_COMMIT,
+    V010_PUBLIC_TREE,
 )
 
-from ..render import heading_slug
+from .reproduction_templates import _TEMPLATES, template_anchor, template_markdown
 
 _MAIN_CODE = "https://github.com/kernadium/kamerton"
-_FORWARD = COMMAND_TEMPLATE_BY_POINT[("forward", "diagnostic_network_2_batch1_existing_2a_streams")]
-_FORWARD_LARGE = COMMAND_TEMPLATE_BY_POINT[
-    ("forward", "diagnostic_network_2_batch16384_existing_2a_streams")
-]
-_TRAIN_POINT = "network_2_batch16384_adamw32"
-_TRAIN = COMMAND_TEMPLATE_BY_POINT[("ordinary_train_session_completed_work_v1", _TRAIN_POINT)]
-_GPU_SETUP = (
-    "set -eu\n"
-    "set --\n"
-    'if [ -n "${GPU_DEVICE_PATH:-}" ]; then set -- --gpu-device-path "$GPU_DEVICE_PATH"; fi\n'
-)
-_APPLY_ROUTE = '--route "$ROUTE" --lock "$MACHINE_LOCK" "$@"'
-_FORWARD_SETUP = (
-    _GPU_SETUP
-    + "mkdir -p build/benchmark\n"
-    + "workspace=$(mktemp -d build/benchmark/preview-forward.XXXXXX)\n"
-)
-_FORWARD_STORAGE = (
-    '--tuning-store "$(pwd -P)/$workspace/tuning" --state-root "$workspace/state" --json'
-)
-_TRAIN_STATE = '"$workspace/state"'
-_SELECT_PLAN_PY = (
-    "import hashlib, json, sys; from pathlib import Path; "
-    "idx = json.loads(Path(sys.argv[1]).read_bytes()); "
-    "plans = Path(sys.argv[4]).resolve(); "
-    "pts = [p for r in idx['routes'] if r.get('route_id') == sys.argv[2] "
-    "for p in r.get('points', []) if p.get('point_id') == sys.argv[3]]; "
-    "(len(pts) == 1 and pts[0].get('status') == 'admitted') "
-    "or sys.exit('training point not admitted'); "
-    "ref = pts[0]['plan']; raw = ref['path']; "
-    "(isinstance(raw, str) and chr(10) not in raw) or sys.exit('invalid plan path'); "
-    "p = Path(raw); "
-    "(not p.is_absolute() and '..' not in p.parts and not p.is_symlink() "
-    "and p.is_file() and p.resolve().is_relative_to(plans)) "
-    "or sys.exit('invalid plan path'); "
-    "(hashlib.sha256(p.read_bytes()).hexdigest() == ref['sha256']) "
-    "or sys.exit('plan sha256 mismatch'); "
-    "print(raw)"
-)
-_READ_LIST_REV_PY = (
-    "import json, sys; from pathlib import Path; "
-    "e = json.loads(Path(sys.argv[1]).read_bytes()); "
-    "d = e.get('data') if isinstance(e, dict) else None; "
-    "r = d.get('revision') if isinstance(d, dict) else None; "
-    "(isinstance(e, dict) and e.get('status') == 'success' and isinstance(d, dict) "
-    "and d.get('kind') == 'queue_list' and type(r) is int and r >= 0) "
-    "or sys.exit('bad queue list'); "
-    "print(r)"
-)
-_READ_ADD_FIELD_PY = (
-    "import json, sys; from pathlib import Path; "
-    "e = json.loads(Path(sys.argv[1]).read_bytes()); "
-    "d = e.get('data') if isinstance(e, dict) else None; "
-    "k = sys.argv[2]; v = d.get(k) if isinstance(d, dict) else None; "
-    "(isinstance(e, dict) and e.get('status') == 'success' and isinstance(d, dict) "
-    "and d.get('kind') == 'queue_add') or sys.exit('bad queue add'); "
-    "((isinstance(v, str) and bool(v) and chr(10) not in v) if k == 'job_id' "
-    "else (type(v) is int and v >= 0)) or sys.exit('bad queue add field'); "
-    "print(v)"
-)
-_TEMPLATES = {
-    _FORWARD: (
-        "Reproduce Network 2 forward at batch 1",
-        _FORWARD_SETUP
-        + (
-            f"./kamerton bench run-routes {_APPLY_ROUTE} "
-            "--workload-profile benchmarks/profiles/network-2-batch1.json "
-            f"{_FORWARD_STORAGE}"
-        ),
-        "",
-    ),
-    _FORWARD_LARGE: (
-        "Reproduce Network 2 forward at batch 16,384",
-        _FORWARD_SETUP
-        + (
-            f"./kamerton bench run-routes {_APPLY_ROUTE} "
-            "--workload-profile benchmarks/profiles/network-2-batch16384.json "
-            f"{_FORWARD_STORAGE}"
-        ),
-        "",
-    ),
-    _TRAIN: (
-        "Reproduce Network 2 AdamW32 training at batch 16,384",
-        _GPU_SETUP
-        + (
-            "py=.venv/bin/python\n"
-            'if [ ! -x "$py" ]; then py=python3; fi\n'
-            "mkdir -p build/benchmark\n"
-            "workspace=$(mktemp -d build/benchmark/preview-train.XXXXXX)\n"
-            f"./kamerton bench prepare-training-plans {_APPLY_ROUTE} --observe-runtime "
-            '--output-directory "$workspace/plans" '
-            f'--state-root {_TRAIN_STATE} --json > "$workspace/prepare.json"\n'
-            f'PLAN_PATH=$("$py" -I -c "{_SELECT_PLAN_PY}" '
-            f'"$workspace/plans/training-plans.json" "$ROUTE" "{_TRAIN_POINT}" '
-            '"$workspace/plans")\n'
-            f"./kamerton bench queue list --state-root {_TRAIN_STATE} --json "
-            '> "$workspace/queue-list.json"\n'
-            f'QUEUE_REVISION=$("$py" -I -c "{_READ_LIST_REV_PY}" "$workspace/queue-list.json")\n'
-            './kamerton bench queue add --plan "$PLAN_PATH" --expected-revision "$QUEUE_REVISION" '
-            f'--client-request-id "preview-add-$ROUTE" --state-root {_TRAIN_STATE} --json '
-            '> "$workspace/queue-add.json"\n'
-            f'JOB_ID=$("$py" -I -c "{_READ_ADD_FIELD_PY}" "$workspace/queue-add.json" job_id)\n'
-            f'RESULTING_REVISION=$("$py" -I -c "{_READ_ADD_FIELD_PY}" '
-            '"$workspace/queue-add.json" resulting_revision)\n'
-            './kamerton bench run --job-id "$JOB_ID" --expected-revision "$RESULTING_REVISION" '
-            f'--client-request-id "preview-run-$ROUTE" --state-root {_TRAIN_STATE} --json'
-        ),
-        (
-            "Each invocation creates a fresh workspace and keeps prior workspaces. "
-            "The script reads `$workspace/plans/training-plans.json`, selects only point "
-            f"`{_TRAIN_POINT}` for `$ROUTE`, verifies its plan SHA-256, derives `PLAN_PATH`, "
-            "`QUEUE_REVISION`, `JOB_ID`, and `RESULTING_REVISION` from the fresh JSON replies, "
-            "and stops immediately if the point was not admitted or any command fails."
-        ),
-    ),
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -216,7 +102,8 @@ class Reproduction:
             defects_text = "Defects not reviewed"
         elif self.known_defects:
             defects_text = "Known defects: " + ", ".join(
-                KNOWN_DEFECT_DESCRIPTIONS[code] for code in self.known_defects
+                _DISPLAY_DEFECT_DESCRIPTIONS.get(code, KNOWN_DEFECT_DESCRIPTIONS[code])
+                for code in self.known_defects
             )
         else:
             defects_text = "No known defects reported"
@@ -232,34 +119,26 @@ class Reproduction:
         )
 
 
-def template_anchor(identity: str) -> str:
-    return heading_slug(_TEMPLATES[identity][0])
+_ALL_ROUTE_OWNED_DEFECT_IDS = frozenset(
+    defect_id for ids in REQUIRED_DEFECT_IDS_BY_ROUTE.values() for defect_id in ids
+)
+_DISPLAY_DEFECT_DESCRIPTIONS: dict[str, str] = {
+    "julia_reactant_gpu_xla_tuning_off_gfx1151": (
+        "Julia Reactant runs XLA with tuning switched off on gfx1151"
+    ),
+    "mojo_cpu_unpacked_8byte_slots": (
+        "Outside packed matrix-multiply operands, the Mojo processor route keeps unpacked tensor "
+        "views, decoded parameters, and returned outputs and losses in 8-byte slots, while "
+        "working compute buffers and optimizer state keep each value at its own size"
+    ),
+    "mojo_gpu_not_qualified_tf32_enabled": (
+        "Mojo on the GPU is not qualified and keeps use_tf32=True for gfx1151 compilation "
+        "(no TF32 hardware path exists on AMD RDNA 3.5)"
+    ),
+}
 
 
-def template_markdown(identities: set[str]) -> list[str]:
-    if not identities:
-        return []
-    lines = [
-        "Export `ROUTE` as the route shown in the table and `MACHINE_LOCK` as the shared "
-        "absolute machine lock path. Export `GPU_DEVICE_PATH` only for GPU routes, as the "
-        "verified local device directory. Run from the linked source revision.",
-        "",
-        "For a GPU route, save the command block as `reproduce.sh`. Export "
-        "`KAMERTON_GPU_AUTHORITY` as the absolute path of the existing GPU lock shared "
-        "by all jobs on this device. It must be a different file from `MACHINE_LOCK`. "
-        'Run `flock --exclusive "$KAMERTON_GPU_AUTHORITY" sh ./reproduce.sh` so the '
-        "benchmark inherits the held lock. If your scheduler already gives the script "
-        "that exclusive lock descriptor, run the script directly; do not lock it twice. "
-        "CPU routes do not need this GPU lock.",
-        "",
-    ]
-    for identity, (heading, command, instructions) in _TEMPLATES.items():
-        if identity in identities:
-            lines.extend((f"## {heading}", ""))
-            if instructions:
-                lines.extend((instructions, ""))
-            lines.extend(("```sh", command, "```", ""))
-    return lines
+__all__ = ["ReleasedCode", "Reproduction", "reproduction", "template_anchor", "template_markdown"]
 
 
 def _normalised_scope(code: ReleasedCode, engine_id: str) -> str | None:
@@ -312,18 +191,29 @@ def _matching_released_code(
     earlier_released_code: ReleasedCode | None,
     recorded_revision: str | None,
     recorded_tree: str | None,
+    *,
+    strict_v011_v010_only: bool = False,
 ) -> ReleasedCode | None:
     if released_code is None:
         return None
+    if strict_v011_v010_only:
+        exact_v010 = (
+            earlier_released_code is not None
+            and earlier_released_code.revision == V010_PUBLIC_COMMIT
+            and earlier_released_code.tree == V010_PUBLIC_TREE
+            and recorded_revision == V010_PUBLIC_COMMIT
+            and recorded_tree == V010_PUBLIC_TREE
+        )
+        return earlier_released_code if exact_v010 else None
     if recorded_revision == released_code.revision:
         return (
             released_code if recorded_tree is None or recorded_tree == released_code.tree else None
         )
     if earlier_released_code is not None and recorded_revision == earlier_released_code.revision:
         return earlier_released_code if recorded_tree == earlier_released_code.tree else None
-    if recorded_tree is not None and recorded_tree == released_code.tree:
-        return released_code
-    return None
+    return (
+        released_code if recorded_tree is not None and recorded_tree == released_code.tree else None
+    )
 
 
 def _released_code_url(matched_code: ReleasedCode | None, engine_id: str) -> str | None:
@@ -344,6 +234,7 @@ def reproduction(
     route: str,
     released_code: ReleasedCode | None,
     earlier_released_code: ReleasedCode | None = None,
+    strict_v011_v010_only: bool = False,
 ) -> Reproduction:
     """Consume only context the public row validator already admitted."""
     if earlier_released_code is not None and released_code is None:
@@ -360,11 +251,16 @@ def reproduction(
     recorded_revision = _recorded_object_id(context, "source_revision", "source revision")
     recorded_tree = _recorded_object_id(context, "source_tree", "source tree")
     matched_code = _matching_released_code(
-        released_code, earlier_released_code, recorded_revision, recorded_tree
+        released_code,
+        earlier_released_code,
+        recorded_revision,
+        recorded_tree,
+        strict_v011_v010_only=strict_v011_v010_only,
     )
     matches_pin = matched_code is not None
     route_doc = require_object(document["route"], "public route")
-    engine_id = str(route_doc["engine_id"])
+    engine_id = require_string(route_doc["engine_id"], "public route engine_id")
+    target = require_string(route_doc["target"], "public route target")
     route_name = require_string(route_doc["name"], "public route name")
     code_url = _released_code_url(matched_code, engine_id)
     machine_label = (
@@ -378,8 +274,13 @@ def reproduction(
     elif runtime["status"] == "not_applicable" and engine_id not in PYTORCH_ENGINE_IDS:
         runtime_label = "Separate framework runtime not applicable"
     raw_defect_ids = defects.get("ids")
+    route_defect_ids = frozenset(REQUIRED_DEFECT_IDS_BY_ROUTE.get((engine_id, target), ()))
     known_defects = (
-        tuple(str(item) for item in raw_defect_ids)
+        tuple(
+            str(item)
+            for item in raw_defect_ids
+            if str(item) in route_defect_ids or str(item) not in _ALL_ROUTE_OWNED_DEFECT_IDS
+        )
         if defects["status"] == "reviewed" and isinstance(raw_defect_ids, list)
         else ()
     )

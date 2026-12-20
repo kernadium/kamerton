@@ -24,6 +24,8 @@ PINS = (
 
 def repository(path: Path) -> Registry:
     files = (
+        ".config/dotnet-tools.json",
+        "spec/dependency-obligations.json",
         "spec/quality-gates.json",
         "spec/development-verification.json",
         "spec/engines.json",
@@ -77,6 +79,35 @@ def matching_tool_versions(registry: Registry) -> dict[str, str]:
     return versions
 
 
+def populate_fixture_rust_homes(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stage synthetic CARGO_HOME and RUSTUP_HOME directories for hermetic doctor tests."""
+    for variable, name in (("CARGO_HOME", ".fixture-cargo"), ("RUSTUP_HOME", ".fixture-rustup")):
+        directory = root / name
+        directory.mkdir(exist_ok=True)
+        monkeypatch.setenv(variable, directory.as_posix())
+
+
+def populate_fixture_rocm_sdk(root: Path) -> Path:
+    """Create minimal synthetic ROCm SDK marker files for hermetic doctor tests."""
+    for relative, executable in (
+        ("include/hip/hip_runtime_api.h", False),
+        ("include/hsa/hsa.h", False),
+        ("include/hsa/hsa_ext_amd.h", False),
+        ("lib/libamdhip64.so", False),
+        ("lib/llvm/bin/clang++", True),
+        ("lib/llvm/bin/clang-tidy", True),
+        ("lib/llvm/bin/llvm-objdump", True),
+        ("lib/llvm/lib/libLLVM.so.24.0git", False),
+        ("bin/hipconfig", True),
+    ):
+        target = root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("#!/bin/sh\nexit 0\n" if executable else "/* fixture */\n")
+        if executable:
+            target.chmod(0o755)
+    return root.resolve()
+
+
 def stub_cpp_doctor_probes(
     monkeypatch: pytest.MonkeyPatch,
     registry: Registry,
@@ -87,19 +118,27 @@ def stub_cpp_doctor_probes(
 ) -> None:
     """Stub native C++ doctor probes at the standard ROCm location without spawning tools."""
     monkeypatch.delenv("ROCM_PATH", raising=False)
+    fixture_rocm = populate_fixture_rocm_sdk(registry.root / ".fixture-rocm")
+    monkeypatch.setattr("kamerton_build.rocm_environment.DEFAULT_ROCM_ROOT", fixture_rocm)
     tool_versions = matching_tool_versions(registry)
 
     def probe(argv: list[str], _root: str) -> tuple[bool, str]:
-        if override_tool is not None and argv[0] == override_tool:
+        if "--dump-dom" in argv:
+            output = "<html><head></head><body></body></html>"
+        elif argv == ["hipconfig", "--rocmpath"]:
+            output = fixture_rocm.as_posix()
+        elif override_tool is not None and argv[0] == override_tool:
             assert override_output is not None
-            return True, override_output
-        if argv[0] in tool_versions:
-            return True, tool_versions[argv[0]]
-        if fallback_output is not None:
-            return True, fallback_output
-        if argv[0] == "cmake":
-            return True, f"cmake version {registry.version('cpp')}"
-        return True, f"Python {registry.version('python')}.10"
+            output = override_output
+        elif argv[0] in tool_versions:
+            output = tool_versions[argv[0]]
+        elif fallback_output is not None:
+            output = fallback_output
+        elif argv[0] == "cmake":
+            output = f"cmake version {registry.version('cpp')}"
+        else:
+            output = f"Python {registry.version('python')}.10"
+        return True, output
 
     monkeypatch.setattr(doctor, "_probe", probe)
     monkeypatch.setattr("kamerton_build.doctor.shutil.which", lambda _name: "/fixture/tool")

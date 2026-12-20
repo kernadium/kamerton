@@ -18,7 +18,7 @@ from .benchmark_campaign.cli import register_benchmark_campaign_command
 from .comparison.comparison_cli import register_comparison_commands
 from .forward_session.plan_preparation import PreparationOptions, prepare_session_plan
 from .forward_session.reference_cli import register_reference_commands
-from .forward_session.runtime_observation import observe_session_runtime
+from .forward_session.runtime_observation import ObservationOptions, observe_session_runtime
 from .jsonio import (
     BenchmarkError,
     JsonObject,
@@ -167,6 +167,7 @@ def _prepare_session_plan_command(
             arguments.runtime_observation,
             arguments.workload_profile,
             _fitness_check_pairs(arguments.fitness_check),
+            standalone_cpu_build=bool(arguments.standalone_cpu_build),
         ),
     )
 
@@ -187,6 +188,14 @@ def _configure_session_plan(parser: argparse.ArgumentParser) -> None:
         type=Path,
         help="Julia/Python: runtime-identity.json from observe-session-runtime (no launch here)",
     )
+    parser.add_argument(
+        "--standalone-cpu-build",
+        action="store_true",
+        help=(
+            "CPU routes only: use the engine's standalone CPU build recipe on hosts without "
+            "ROCm; standalone CPU results are never publishable"
+        ),
+    )
     _add_fitness_check_argument(parser)
     _finish_parser(parser, "prepare-session-plan", _prepare_session_plan_command)
 
@@ -198,8 +207,11 @@ def _observe_session_runtime_command(
         root,
         arguments.settings,
         arguments.lock,
-        gpu_device_path=arguments.gpu_device_path,
-        fitness_overrides=_fitness_check_pairs(arguments.fitness_check),
+        options=ObservationOptions(
+            gpu_device_path=arguments.gpu_device_path,
+            fitness_overrides=_fitness_check_pairs(arguments.fitness_check),
+            standalone_cpu_build=bool(arguments.standalone_cpu_build),
+        ),
     )
 
 
@@ -208,6 +220,14 @@ def _configure_runtime_observation(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--lock", required=True, type=Path, help="absolute shared lock path")
     parser.add_argument(
         "--gpu-device-path", type=Path, help="GPU routes only: device directory under /sys"
+    )
+    parser.add_argument(
+        "--standalone-cpu-build",
+        action="store_true",
+        help=(
+            "CPU routes only: observe a standalone CPU route on hosts without ROCm; "
+            "standalone CPU results are never publishable"
+        ),
     )
     _add_fitness_check_argument(parser)
     _finish_parser(parser, "observe-session-runtime", _observe_session_runtime_command)
@@ -396,6 +416,15 @@ def _announce_plan_checks(job: JsonObject, plan: BenchmarkPlan) -> None:
         print(
             f"NOT PUBLISHABLE: job {job['job_id']} runs with changed machine fitness checks: "
             + "; ".join(changed),
+            file=sys.stderr,
+            flush=True,
+        )
+    if any(
+        isinstance(cell.route_binding, dict) and cell.route_binding.get("standalone_cpu_build")
+        for cell in plan.cells
+    ):
+        print(
+            f"NOT PUBLISHABLE: job {job['job_id']} runs with --standalone-cpu-build",
             file=sys.stderr,
             flush=True,
         )

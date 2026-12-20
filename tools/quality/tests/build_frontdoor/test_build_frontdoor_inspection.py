@@ -34,6 +34,7 @@ from tools.quality.tests.build_frontdoor.build_frontdoor_support import (
     ROOT,
     change_registry,
     matching_tool_versions,
+    populate_fixture_rust_homes,
     repository,
     stub_cpp_doctor_probes,
 )
@@ -260,9 +261,13 @@ def test_should_compare_exact_pin_when_doctor_probes_native_tool(
 ) -> None:
     # Given: a synthetic tool probe, not compiler evidence.
     registry = repository(tmp_path)
+    populate_fixture_rust_homes(registry.root, monkeypatch)
+    monkeypatch.delenv("KAMERTON_CHROMIUM_BIN", raising=False)
     tool_versions = matching_tool_versions(registry)
 
     def probe(argv: list[str], _root: str) -> tuple[bool, str]:
+        if "--dump-dom" in argv:
+            return True, "<html><head></head><body></body></html>"
         if argv[:2] == ["rustup", "run"]:
             return True, observed
         if argv[0] in tool_versions:

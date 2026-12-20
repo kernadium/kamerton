@@ -112,15 +112,26 @@ def _with_results(page: Page, results: PreviewResults | None) -> Page:
         return page
     if page.slug == _RESULTS_SLUG:
         return Page(page.slug, page.title, page.section, _RESULTS_SUMMARY, results.markdown())
+    run_times_notice = (
+        results.run_times_measured_on_version_notice or results.measured_on_version_notice
+    )
     if page.slug == _METHOD_SLUG and results.run_durations is not None:
         return replace(
-            page, fragment=page.fragment + format_run_durations_method_html(results.run_durations)
+            page,
+            fragment=page.fragment
+            + format_run_durations_method_html(
+                results.run_durations,
+                measured_on_notice=run_times_notice,
+            ),
         )
     if page.slug == _MEASURING_SPEED_SLUG and results.run_durations is not None:
         appended = (
             page.markdown.rstrip()
             + "\n\n"
-            + format_run_durations_markdown(results.run_durations)
+            + format_run_durations_markdown(
+                results.run_durations,
+                measured_on_notice=run_times_notice,
+            )
             + "\n"
         )
         return replace(page, markdown=appended)

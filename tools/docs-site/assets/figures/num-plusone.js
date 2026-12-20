@@ -62,7 +62,7 @@ export default function mount(stage, ctx = {}) {
     steps.innerHTML = log.slice(-5).map((s) => `<li class="${s.to === s.from ? 'is-stuck' : ''}">${grouped(s.from)} + 1 = <b>${grouped(s.to)}</b>${s.to === s.from ? ` <span>${lv('stuck', 'rounded back')}</span>` : ''}</li>`).join('');
     const nb = L + 2;
     status.innerHTML = stuck
-      ? lv(`Stuck. ${fmt().name} stores every whole number up to ${grouped(L)}; above it, the numbers it can store are at least two apart. ${grouped(L)} + 1 = ${grouped(L + 1)} lies exactly halfway between ${grouped(L)} and ${grouped(nb)}, and a tie goes to the “even” neighbour, which is ${grouped(L)} itself. So ${grouped(L)} is the first whole number where adding 1 rounds back to the same number.`,
+      ? lv(`Stuck. ${fmt().name} stores every whole number up to ${grouped(L)}; above it, the numbers it can store are at least two apart. ${grouped(L)} + 1 = ${grouped(L + 1)} lies exactly halfway between ${grouped(L)} and ${grouped(nb)}, and a tie goes to the “even” neighbor, which is ${grouped(L)} itself. So ${grouped(L)} is the first whole number where adding 1 rounds back to the same number.`,
         `${grouped(L)} = 2^${fmt().m + 1}: the spacing doubles to 2 at 2^${fmt().m + 1}, so ${grouped(L)} + 1 is a tie between ${grouped(L)} and ${grouped(nb)}; round-to-nearest-even keeps the even significand, ${grouped(L)}. This is the consecutive-integer limit. Above it, +1 sometimes reaches the next stored value and sometimes rounds back.`)
       : log.length
         ? lv(`${grouped(value)} is stored exactly. Keep pressing: whole numbers count up one by one until ${grouped(L)}.`, `Exact so far; every integer up to 2^${fmt().m + 1} = ${grouped(L)} is representable.`)

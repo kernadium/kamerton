@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
@@ -16,7 +17,10 @@ namespace Kamerton.Educational.Tests.Runner;
 /// <summary>Verifies parity through the actual built runner process boundary.</summary>
 public sealed class RunnerProcessParityTests
 {
+    private const int LinuxTextFileBusyErrorCode = 26;
+    private const int MaxBusyTextStartAttempts = 5;
     private static readonly Lock DeploymentAndStartLock = new();
+    private static readonly TimeSpan BusyTextRetryDelay = TimeSpan.FromMilliseconds(20);
     private static readonly TimeSpan ChildExitTimeout = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan ChildCleanupTimeout = TimeSpan.FromSeconds(10);
 
@@ -180,8 +184,35 @@ public sealed class RunnerProcessParityTests
         lock (DeploymentAndStartLock)
         {
             PopulateIsolatedRunnerLayout(canonicalExecutable, isolatedDirectory);
+            return StartProcessWithBusyTextRetry(() => Process.Start(start), Thread.Sleep);
+        }
+    }
+
+    internal static Process StartProcessUnderDeploymentGate(ProcessStartInfo start)
+    {
+        lock (DeploymentAndStartLock)
+        {
             return Process.Start(start)
-                ?? throw new InvalidOperationException("The built runner process did not start.");
+                ?? throw new InvalidOperationException("Process-channel fixture did not start.");
+        }
+    }
+
+    internal static Process StartProcessWithBusyTextRetry(Func<Process?> startProcess, Action<TimeSpan> waitBeforeRetry)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return startProcess() ?? throw new InvalidOperationException("The built runner process did not start.");
+            }
+            catch (Win32Exception error)
+                when (OperatingSystem.IsLinux()
+                    && error.NativeErrorCode == LinuxTextFileBusyErrorCode
+                    && attempt < MaxBusyTextStartAttempts
+                )
+            {
+                waitBeforeRetry(BusyTextRetryDelay);
+            }
         }
     }
 

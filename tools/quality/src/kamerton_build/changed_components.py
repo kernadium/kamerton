@@ -15,13 +15,6 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from kamerton_smoke.input_ownership import docs_site_consumers
-from kamerton_smoke.shared_code_map import (
-    SHARED_SOURCE_CONSUMERS,
-    cross_family_source_consumers,
-    shared_code_rule,
-)
-
 from . import shared_tools
 from .registry import BuildError
 
@@ -67,15 +60,17 @@ def _matches_folder(name: str, folder: str) -> bool:
 
 def _matches_shared(name: str, identifier: str, folder: str, shared: Sequence[str]) -> bool:
     if "docs_site" in shared:
-        docs_owners = docs_site_consumers(name)
+        input_ownership = importlib.import_module("kamerton_smoke.input_ownership")
+        docs_owners = input_ownership.docs_site_consumers(name)
         if docs_owners is not None:
             return identifier in docs_owners
-    rule = shared_code_rule(name)
+    shared_code_map = importlib.import_module("kamerton_smoke.shared_code_map")
+    rule = shared_code_map.shared_code_rule(name)
     if rule is not None:
         return identifier in rule.consumers
-    if name.startswith("src/") and identifier in SHARED_SOURCE_CONSUMERS:
+    if name.startswith("src/") and identifier in shared_code_map.SHARED_SOURCE_CONSUMERS:
         return True
-    if identifier in cross_family_source_consumers(name):
+    if identifier in shared_code_map.cross_family_source_consumers(name):
         return True
     if _matches_folder(folder, "src/python") and _matches_folder(name, "src/python/shared"):
         return True

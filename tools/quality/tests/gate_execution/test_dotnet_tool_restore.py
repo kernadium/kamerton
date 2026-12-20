@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import re
+import urllib.error
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -84,7 +85,7 @@ class _NuGet:
         self.calls.append(argv)
         payload = (self.root / dotnet_tools.FEED / _ARTIFACT).read_bytes()
         folder = self.root / dotnet_tools.PACKAGES / "csharpier" / "1.4.0"
-        folder.mkdir(parents=True)
+        folder.mkdir(parents=True, exist_ok=True)
         (folder / _ARTIFACT).write_bytes(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as archive:
             archive.extractall(folder)
@@ -156,11 +157,19 @@ def test_should_refuse_before_restoring_when_one_package_byte_changes(
     assert not (root / dotnet_tools.FEED).exists()
 
 
-def test_should_name_the_reviewed_package_when_the_offline_folder_lacks_it(tmp_path: Path) -> None:
-    # Given: an offline folder without the pinned package
+def test_should_name_the_reviewed_package_when_the_offline_folder_lacks_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given: an offline folder without the pinned package and no network reachability
     root, shared = _repository(tmp_path, _package_bytes())
     (shared / dotnet_tools.OFFLINE_FOLDER / _ARTIFACT).unlink()
     nuget = _NuGet(root)
+
+    def offline_error(url: str, *, timeout: int) -> object:
+        del url, timeout
+        raise urllib.error.URLError("offline test")
+
+    monkeypatch.setattr("urllib.request.urlopen", offline_error)
 
     # When: setup restores the local tools
     def operation() -> object:
@@ -170,6 +179,83 @@ def test_should_name_the_reviewed_package_when_the_offline_folder_lacks_it(tmp_p
     url = re.escape("https://api.nuget.org/v3-flatcontainer/csharpier/1.4.0/csharpier.1.4.0.nupkg")
     with pytest.raises(BuildError, match=rf"{url} \([0-9]+ bytes, SHA-256 [0-9a-f]{{64}}\)"):
         operation()
+    assert nuget.calls == []
+
+
+def test_should_download_and_verify_package_when_offline_folder_is_empty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given: an empty offline folder and a verified upstream response returning exact bytes
+    payload = _package_bytes()
+    root, shared = _repository(tmp_path, payload)
+    cached = shared / dotnet_tools.OFFLINE_FOLDER / _ARTIFACT
+    cached.unlink()
+    nuget = _NuGet(root)
+    fetched_urls: list[str] = []
+
+    class _Reply(io.BytesIO):
+        def __enter__(self) -> _Reply:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            self.close()
+
+    def fake_urlopen(url: str, *, timeout: int) -> _Reply:
+        assert timeout > 0
+        fetched_urls.append(url)
+        return _Reply(payload)
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    # When: setup restores the local tools twice (first cold, second cached)
+    dotnet_tools.restore_local_tools(root, shared, nuget)
+    assert cached.is_file() and cached.read_bytes() == payload
+
+    def forbidden_urlopen(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("cached package must not hit the network")
+
+    monkeypatch.setattr("urllib.request.urlopen", forbidden_urlopen)
+    dotnet_tools.restore_local_tools(root, shared, nuget)
+    # Then: the cold run downloads once and publishes atomically; the second restore never downloads
+    assert len(fetched_urls) == 1
+    assert nuget.calls == [list(dotnet_tools.TOOL_RESTORE), list(dotnet_tools.TOOL_RESTORE)]
+
+
+@pytest.mark.parametrize(
+    "tamper_kind",
+    [
+        pytest.param("wrong-size", id="downloaded-wrong-size"),
+        pytest.param("wrong-hash", id="downloaded-wrong-sha256"),
+    ],
+)
+def test_should_refuse_and_leave_no_cached_file_when_downloaded_package_mismatches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tamper_kind: str
+) -> None:
+    # Given: an empty offline folder and an upstream response with wrong size or wrong digest
+    payload = _package_bytes()
+    root, shared = _repository(tmp_path, payload)
+    cached = shared / dotnet_tools.OFFLINE_FOLDER / _ARTIFACT
+    cached.unlink()
+    bad_bytes = (
+        payload + b"extra" if tamper_kind == "wrong-size" else bytes([payload[0] ^ 1]) + payload[1:]
+    )
+
+    class _Reply(io.BytesIO):
+        def __enter__(self) -> _Reply:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            self.close()
+
+    monkeypatch.setattr(
+        "urllib.request.urlopen", lambda _url, _timeout=None, **_kw: _Reply(bad_bytes)
+    )
+    nuget = _NuGet(root)
+    # When: setup attempts to download and restore the local tool
+    # Then: setup refuses before writing to the cache or feed or running NuGet
+    with pytest.raises(BuildError, match=re.escape(f"differs from the reviewed {_ARTIFACT}")):
+        dotnet_tools.restore_local_tools(root, shared, nuget)
+    assert not cached.exists()
+    assert not (root / dotnet_tools.FEED).exists()
     assert nuget.calls == []
 
 

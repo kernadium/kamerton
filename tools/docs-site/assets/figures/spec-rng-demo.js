@@ -96,7 +96,7 @@ export default function mount(stage, ctx = {}) {
     const rows = r.attempts.map((a) => `<tr><td>${a.attempt}</td><td>${hex64(a.stream).slice(2)}</td><td title="lanes ${a.lane} and ${a.lane + 1}">${h8(a.w1)} ${h8(a.w2)}</td><td>${num(a.first, 6)}, ${num(a.second, 6)}</td><td>${num(a.s, 6)}</td><td>${a.ok ? '<span class="rd-yes">' + CHECK + 'in</span>' : '<span class="rd-no">' + CROSS + 'out</span>'}</td></tr>`).join('');
     trace.innerHTML = `
       <p class="rd-trace-head"><strong>${NAMES[p.role]} weight [${sel.element >> 1}, ${sel.element & 1}]</strong> <span class="sf-note">random matrix ${p.ordinal}, element ${sel.element}</span></p>
-      <div class="sf-scroll"><table class="sf-table"><thead><tr><th scope="col">Attempt</th><th scope="col">Stream</th><th scope="col">Words</th><th scope="col">Uniform pair</th><th scope="col" title="squared distance from the centre">Squared distance</th><th scope="col" title="inside the unit circle?">Circle</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="sf-scroll"><table class="sf-table"><thead><tr><th scope="col">Attempt</th><th scope="col">Stream</th><th scope="col">Words</th><th scope="col">Uniform pair</th><th scope="col" title="squared distance from the center">Squared distance</th><th scope="col" title="inside the unit circle?">Circle</th></tr></thead><tbody>${rows}</tbody></table></div>
       <dl class="sf-stats rd-out">
         <div class="sf-stat"><dt>Bell-curve value</dt><dd>${num(r.z)}</dd><span class="n">0x${hex32(r.z)}</span></div>
         <div class="sf-stat"><dt>× scale (1/√${p.fanIn}${p.depth ? `, × 1/√${p.depth}` : ''})</dt><dd>${num(p.scale)}</dd><span class="n">0x${hex32(p.scale)}</span></div>

@@ -233,11 +233,16 @@ def test_should_stage_the_matching_rust_engine_when_a_session_route_is_prepared(
     output: JsonObject = {"path": "engine", "byte_count": 6, "sha256": "a" * 64}
 
     def staged(
-        root: Path, _store: FileStore, directory: Path, selected_engine: str, child: JsonObject
+        root: Path,
+        storage: tuple[FileStore, Path],
+        selected_engine: str,
+        child: JsonObject,
+        *,
+        standalone_cpu: bool = False,
     ) -> tuple[list[str], list[JsonObject], list[JsonObject]]:
-        assert child == {"PATH": "/usr/bin"}
+        assert child == {"PATH": "/usr/bin"} and standalone_cpu is False
         observed.append(selected_engine)
-        return [str(root / directory / "deployment/engine")], [output], []
+        return [str(root / storage[1] / "deployment/engine")], [output], []
 
     monkeypatch.setattr(plan_preparation, "rust_outputs", staged)
     monkeypatch.setattr(plan_preparation, "runtime_input_closure", lambda *_args, **_kwargs: [])
@@ -484,7 +489,9 @@ def test_should_refuse_cpp_outputs_when_registered_build_or_route_custody_differ
             require_array(commands[0], "configure").remove("-DCMAKE_BUILD_TYPE=Release")
         else:
             commands = [commands[0]]
-        monkeypatch.setattr(route_outputs, "registered_build_commands", lambda *_args: commands)
+        monkeypatch.setattr(
+            route_outputs, "registered_build_commands", lambda *_args, **_kwargs: commands
+        )
     elif fault == "symlink":
         target = directory / "nearby"
         target.write_bytes(b"nearby image")
@@ -532,26 +539,20 @@ def test_should_declare_cpp_intent_when_future_artifact_identities_are_not_yet_b
     intent = require_object(binding["build_intent"], "intent")
     assert intent["engine_id"] == engine and intent["source"] == source
     assert binding["argv"] == [str(_ROOT / str(intent["output_path"]))]
-    assert binding["runtime_inputs"] == []
+    assert binding["runtime_inputs"] == [] and binding["qualification"] is None
     assert "build_outputs" not in binding and "producer_identity_sha256" not in binding
-    assert binding["qualification"] is None
-    with pytest.raises(BenchmarkError):
-        cpp_build_intent(
-            binding, "python_jax", "forward", "ordinary_forward_session_completed_work_v1"
-        )
-    assert (
-        cpp_build_intent(binding, engine, "train", "ordinary_train_session_completed_work_v1")
-        == intent
+    fwd, trn = (
+        "ordinary_forward_session_completed_work_v1",
+        "ordinary_train_session_completed_work_v1",
     )
-    with pytest.raises(BenchmarkError):
-        cpp_build_intent(binding, engine, "train", "ordinary_forward_session_completed_work_v1")
-    with pytest.raises(BenchmarkError):
-        cpp_build_intent(
-            binding | {"build_outputs": []},
-            engine,
-            "forward",
-            "ordinary_forward_session_completed_work_v1",
-        )
+    for candidate, name, operation, phase in (
+        (binding, "python_jax", "forward", fwd),
+        (binding, engine, "train", fwd),
+        (binding | {"build_outputs": []}, engine, "forward", fwd),
+    ):
+        with pytest.raises(BenchmarkError):
+            cpp_build_intent(candidate, name, operation, phase)
+    assert cpp_build_intent(binding, engine, "train", trn) == intent
 
 
 _CURRENT_TREE = "c" * 40

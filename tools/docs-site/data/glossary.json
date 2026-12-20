@@ -287,7 +287,7 @@
       "category": "numerics",
       "synonyms": ["banker's rounding", "ties to even", "round half to even"],
       "abbreviations": ["RNE"],
-      "guided": "Our tie-breaking rule when a number lands halfway between two ticks. It picks the neighbour whose last bit is even (0), so sums do not drift upward.",
+      "guided": "Our tie-breaking rule when a number lands halfway between two ticks. It picks the neighbor whose last bit is even (0), so sums do not drift upward.",
       "expert": "IEEE 754 default rounding mode (roundTiesToEven) mandated by NUMERICS-001 for BF16 conversion and float arithmetic. Midpoints round to the adjacent representable encoding with LSB = 0, eliminating half-ULP directional bias.",
       "related": ["bf16", "ulp", "fma"],
       "links": [
@@ -368,14 +368,14 @@
     },
     {
       "id": "optimizer-state-q8",
-      "inline_always": ["quantised moments", "quantized moments"],
+      "inline_always": ["quantized moments", "quantised moments"],
       "term": "8-bit optimizer state",
       "category": "optimizers",
       "synonyms": [
         "q8 state",
         "8-bit moments",
-        "quantised moments",
         "quantized moments",
+        "quantised moments",
         "blockwise 8-bit",
         "hybrid blockwise 8-bit AdamW"
       ],

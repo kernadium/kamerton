@@ -149,7 +149,10 @@ end
             control.source,
             control.fixture.configuration,
         )
-        command = ordinary_composed_observation_command(control.prepared.arguments)
+        rocm_environment = synthetic_reactant_rocm_environment()
+        command = withenv("ROCM_PATH" => rocm_environment["ROCM_PATH"]) do
+            ordinary_composed_observation_command(control.prepared.arguments)
+        end
         # Then: exact bytes survive, target checking precedes serialization, and public roles stay unchanged.
         @test write_tensor_pack(observed) == write_tensor_pack(control.records)
         @test control.checks == [:target, :cache, :records]

@@ -50,7 +50,11 @@ function _parse_test_shard_summary(output::String, expected_suite::String)
     )
 end
 
-function _run_test_shard(entry_path::String, shard_index::Int)
+function _run_test_shard(
+    entry_path::String,
+    shard_index::Int;
+    extra_args::Vector{String} = String[],
+)
     executable = Base.julia_cmd().exec
     project = Base.active_project()
     command = addenv(
@@ -61,6 +65,7 @@ function _run_test_shard(entry_path::String, shard_index::Int)
             "--project=$project",
             entry_path,
             "--shard=$shard_index",
+            extra_args...,
         ]),
         "OPENBLAS_NUM_THREADS" => "1",
         "JULIA_NUM_THREADS" => "1",
@@ -74,11 +79,17 @@ function _run_test_shard(entry_path::String, shard_index::Int)
     )
 end
 
-function _run_test_shards(entry_path::String, suite_name::String, shard_count::Int)
+function _run_test_shards(
+    entry_path::String,
+    suite_name::String,
+    shard_count::Int;
+    extra_args::Vector{String} = String[],
+)
     started = time()
     results = Vector{Any}(undef, shard_count)
     @sync for shard_index = 1:shard_count
-        @async results[shard_index] = _run_test_shard(entry_path, shard_index)
+        @async results[shard_index] =
+            _run_test_shard(entry_path, shard_index; extra_args = extra_args)
     end
     elapsed = round(time() - started; digits = 1)
     passed = 0

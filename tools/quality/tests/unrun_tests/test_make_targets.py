@@ -9,7 +9,7 @@ from typing import Any, cast
 
 import pytest
 from kamerton_quality.gate_registry import RegistryError
-from kamerton_quality.unrun_tests import unrun_mojo
+from kamerton_quality.unrun_tests import _gate_commands, _test_commands, unrun_mojo
 from kamerton_quality.unrun_tests.make_targets import build_target_runs_file, trace_make_targets
 
 from tools.quality.tests.native_toolchains.fixture_host_support import fixture_executable
@@ -231,15 +231,7 @@ def test_should_reach_every_live_repository_mojo_test_file_when_quality_gates_ar
         check=True,
     ).stdout.decode("utf-8")
     files = [name for name in listing.split("\0") if name and not name.startswith("vendor/")]
-    gates_document = cast(
-        dict[str, Any],
-        json.loads((_REPOSITORY_ROOT / "spec/quality-gates.json").read_text(encoding="utf-8")),
-    )
-    commands = [
-        list(command)
-        for component in cast(list[dict[str, Any]], gates_document["components"])
-        for command in component["gates"].get("test", [])
-    ]
+    commands = _test_commands(_REPOSITORY_ROOT)
     exceptions_document = cast(
         dict[str, Any],
         json.loads(
@@ -254,11 +246,7 @@ def test_should_reach_every_live_repository_mojo_test_file_when_quality_gates_ar
     # When: GNU make dry-run tracing runs over the live repository test and build commands.
     make_trace = trace_make_targets(_REPOSITORY_ROOT, commands)
     missing = unrun_mojo(_REPOSITORY_ROOT, files, make_trace)
-    build_commands = [
-        list(command)
-        for component in cast(list[dict[str, Any]], gates_document["components"])
-        for command in component["gates"].get("build", [])
-    ]
+    build_commands = _gate_commands(_REPOSITORY_ROOT, "build")
     build_trace = trace_make_targets(_REPOSITORY_ROOT, build_commands)
     # Then: unrun Mojo test files match the exceptions list exactly, pytest files are traced,
     # and every build_target-backed exception is reached, compiled, and executed by build gates.

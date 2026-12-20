@@ -235,7 +235,7 @@ export default async function mount(stage, ctx = {}) {
       element.className = 'cfg-numbers';
       const note = document.createElement('p');
       note.className = 'k-hint cfg-wide';
-      note.innerHTML = lv('Your figures stay in this page\'s address and are never sent anywhere. The starting values are examples, not a real machine. Instructions for your device are not published here.', 'Kept in the address fragment only; starting values are the catalogue\'s examples; instruction support is "not published" for a custom device.');
+      note.innerHTML = lv('Your figures stay in this page\'s address and are never sent anywhere. The starting values are examples, not a real machine. Instructions for your device are not published here.', 'Kept in the address fragment only; starting values are the catalog\'s examples; instruction support is "not published" for a custom device.');
       element.append(numberField('memoryBytes', 'Usable memory', '', 1e9, 'GB'), numberField('bandwidth', 'Memory bandwidth', '', 1e9, 'GB/s'),
         numberField('peak', 'Matrix peak', '', 1e12, 'trillion operations per second'), note);
       return element;

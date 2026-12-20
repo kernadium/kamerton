@@ -18,6 +18,7 @@ from kamerton_benchmark.jsonio import (
 )
 from kamerton_benchmark.machine import measurement_cpu, measurement_fitness
 from kamerton_benchmark.measurement import measurement_routes
+from kamerton_benchmark.measurement.measurement_build import BuildRunOptions
 from kamerton_benchmark.ordinary.ordinary_requests import artifact_reference
 from kamerton_benchmark.ordinary.ordinary_train import INITIAL_ROLES
 from kamerton_benchmark.results.execution import run_job
@@ -61,8 +62,9 @@ def stub_build(
     _environment: dict[str, str],
     log_root: Path,
     *,
-    timeout_seconds: int,
+    options: BuildRunOptions,
 ) -> list[JsonValue]:
+    timeout_seconds, standalone_cpu = options.timeout_seconds, options.standalone_cpu
     log_root.mkdir(parents=True)
     (log_root / "TEST_ONLY_FAKE_BUILD.stdout").write_bytes(b"no compiler or build executed\n")
     registry = load_json(root / "spec/quality-gates.json", "fake registry")
@@ -71,7 +73,17 @@ def stub_build(
         for value in require_array(registry["components"], "components")
         if require_object(value, "row")["component_id"] == engine_id
     )
-    commands = require_array(require_object(row["gates"], "gates")["build"], "commands")
+    commands = (
+        require_array(
+            require_object(
+                require_object(row["development"], "development")["standalone_cpu_gates"],
+                "standalone_cpu_gates",
+            )["build"],
+            "commands",
+        )
+        if standalone_cpu
+        else require_array(require_object(row["gates"], "gates")["build"], "commands")
+    )
     for ordinal, argv in enumerate(commands):
         directory = log_root / f"{ordinal:04d}"
         directory.mkdir()

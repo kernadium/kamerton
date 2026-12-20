@@ -298,7 +298,7 @@ def test_should_render_and_verify_site_when_pinned_result_projection_is_supplied
     repository: Path, tmp_path: Path
 ) -> None:
     # Given: a documentation repository and a pinned synthetic forward result commit.
-    shutil.copy2(_ROOT / "VERSION", repository / "VERSION")
+    (repository / "VERSION").write_text("0.1.0\n", encoding="ascii")
     root = repository / "benchmarks"
     profiles = root / "profiles"
     profiles.mkdir(exist_ok=True)
@@ -349,7 +349,7 @@ def test_should_read_results_and_released_code_in_linked_worktree_when_path_is_s
     staged_root = tmp_path / "staged-checkout"
     shutil.copytree(_ROOT / "benchmarks", staged_root / "benchmarks")
     shutil.copytree(_ROOT / "spec", staged_root / "spec")
-    shutil.copy2(_ROOT / "VERSION", staged_root / "VERSION")
+    (staged_root / "VERSION").write_text("0.1.0\n", encoding="ascii")
     main_results = tmp_path / "results-main"
     main_results.mkdir()
     pin = commit_synthetic_forward_result(main_results)

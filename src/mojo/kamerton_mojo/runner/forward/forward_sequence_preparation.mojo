@@ -176,18 +176,21 @@ def prepare_forward_sequence(
                 ),
             )
         raise _unimplemented("unsupported_forward_compute_dtype")
-    if compute == "bf16":
-        return _execute_prepared_sequence(
-            request,
-            prepare_gpu_sequence_owner[DType.bfloat16](
-                target, request, inputs, engine, admission^
-            ),
-        )
-    if compute == "fp32":
+    if compute != "bf16" and compute != "fp32":
+        raise _unimplemented("unsupported_forward_compute_dtype")
+    comptime if has_accelerator():
+        if compute == "bf16":
+            return _execute_prepared_sequence(
+                request,
+                prepare_gpu_sequence_owner[DType.bfloat16](
+                    target, request, inputs, engine, admission^
+                ),
+            )
         return _execute_prepared_sequence(
             request,
             prepare_gpu_sequence_owner[DType.float32](
                 target, request, inputs, engine, admission^
             ),
         )
-    raise _unimplemented("unsupported_forward_compute_dtype")
+    else:
+        raise _unimplemented("max_gpu_accelerator_unavailable")

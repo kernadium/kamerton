@@ -204,13 +204,13 @@ def _training_label_rows() -> tuple[JsonObject, ...]:
 
 
 def test_should_render_all_six_method_labels_ranges_and_ranking_flags_when_projected(
-    checkout: Path,
+    checkout: Path, v010_root: Path
 ) -> None:
     # Given: pinned preview rows covering steady ranked, all 6 labels, range >=2, and 1-interval.
     for row in (*_forward_label_rows(), *_training_label_rows()):
         _put(checkout, canonical_json_bytes(row))
     # When: projecting the pinned commit into PreviewResults and Markdown.
-    projected = read_preview_results(ROOT, _pin(checkout))
+    projected = read_preview_results(v010_root, _pin(checkout))
     page = projected.markdown()
     # Then: every label renders verbatim, range shows for >=2 intervals, and labels stay unranked.
     assert (
@@ -269,7 +269,7 @@ def test_should_render_all_six_method_labels_ranges_and_ranking_flags_when_proje
 
 
 def test_should_not_escalate_repeatability_mismatch_when_route_does_not_declare_repeatability(
-    checkout: Path,
+    checkout: Path, v010_root: Path
 ) -> None:
     # Given: a training row with mismatched starts where declared_repeatable is absent (false).
     non_repeatable = _make_row(
@@ -297,7 +297,7 @@ def test_should_not_escalate_repeatability_mismatch_when_route_does_not_declare_
     _put(checkout, canonical_json_bytes(non_repeatable))
     pin = ResultsPin(checkout, _pin(checkout).revision)
     # When: projecting the pinned results commit.
-    projected = read_preview_results(ROOT, pin)
+    projected = read_preview_results(v010_root, pin)
     # Then: the row keeps its time and label (unranked) without adding an owner escalation.
     row = next(item for item in projected.rows if item.status == "preview")
     assert row.ranked_eligible is False

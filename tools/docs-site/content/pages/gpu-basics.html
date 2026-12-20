@@ -5,7 +5,7 @@
 <p>The GPU groups threads into teams called workgroups. All the teams together form one grid. Our C++ HIP engine gives every output value its own thread, and any extra threads past the last output return right away.</p>
 <p>In the SwiGLU step of our first test job (conformance case 1), there are {{fact:gpu.case1_rows}} rows of {{fact:gpu.intermediate_width}} values, or {{fact:gpu.swiglu_elements|int}} values in total. So the engine launches {{fact:gpu.swiglu_elements|int}} working threads. Before the first run, it asks the GPU driver for the best team size on that chip and saves the answer.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">G = \lceil E / B \rceil,\qquad i = \mathrm{blockIdx.x}\cdot B + \mathrm{threadIdx.x}</div>
 <p>In plain words: divide the total elements E by the team size B and round up to get the number of workgroups. Each thread finds its exact slot from its team number and seat number.</p>
 </details>
@@ -24,7 +24,7 @@
 <p>Our C++ Kokkos matrix multiply widens inputs to FP32 first. It reuses one scratch buffer and calls a math library.</p>
 <p>For the up step in conformance case 1, {{fact:gpu.case1_rows}} rows of {{fact:gpu.input_width}} inputs make {{fact:gpu.case1_rows}} rows of {{fact:gpu.intermediate_width}} outputs. That gives {{fact:gpu.matmul_outputs|int}} outputs. Each one sums {{fact:gpu.matmul_multiply_adds}} pairs in the library before one checked store.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">C_{ij} = \sum_{k=0}^{K-1} A_{ik} B_{kj}</div>
 <p>In plain words: widen both tables to FP32. Let the math library find the FP32 product. Then round once at the store.</p>
 </details>

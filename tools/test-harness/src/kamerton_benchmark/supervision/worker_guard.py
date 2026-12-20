@@ -138,9 +138,21 @@ def _launch_sealed_shell(
     ):
         os._exit(127)
     snapshot, interpreter = shell
-    required = fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL
+    try:
+        required = fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL
+        seals = fcntl.fcntl(snapshot, fcntl.F_GET_SEALS)
+    except AttributeError:
+        if sys.platform != "linux":
+            os._exit(127)
+        required = (
+            int(getattr(fcntl, "F_SEAL_WRITE", 8))
+            | int(getattr(fcntl, "F_SEAL_GROW", 4))
+            | int(getattr(fcntl, "F_SEAL_SHRINK", 2))
+            | int(getattr(fcntl, "F_SEAL_SEAL", 1))
+        )
+        seals = fcntl.fcntl(snapshot, int(getattr(fcntl, "F_GET_SEALS", 1034)))
     if (
-        fcntl.fcntl(snapshot, fcntl.F_GET_SEALS) & required != required
+        seals & required != required
         or fcntl.fcntl(snapshot, fcntl.F_GETFL) & os.O_ACCMODE != os.O_RDONLY
     ):
         os._exit(127)

@@ -292,11 +292,14 @@ end
                 core._runner_bytes(incoming[input.name].bytes),
             prepared.request.inputs,
         )
-        command = Base.invokelatest(
-            reactant_child_command,
-            prepared.arguments,
-            reactant_request_backend(prepared.request),
-        )
+        rocm_environment = synthetic_reactant_rocm_environment()
+        command = withenv("ROCM_PATH" => rocm_environment["ROCM_PATH"]) do
+            Base.invokelatest(
+                reactant_child_command,
+                prepared.arguments,
+                reactant_request_backend(prepared.request),
+            )
+        end
         @test any(
             argument ->
                 startswith(argument, "--project=") &&

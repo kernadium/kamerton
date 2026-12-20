@@ -23,6 +23,7 @@ from kamerton_benchmark.jsonio import (
     require_object,
 )
 from kamerton_benchmark.measurement import measurement_routes
+from kamerton_benchmark.measurement.measurement_build import BuildRunOptions
 from kamerton_benchmark.models import _parse_cells, load_plan
 from kamerton_benchmark.repeatability.assessment import MINIMUM_INDEPENDENT_EXECUTIONS
 from kamerton_benchmark.results.verify import verify_result_bundle
@@ -222,12 +223,17 @@ def test_should_build_cold_output_when_ordinary_deployment_is_not_declared(
         path.unlink()
 
     def cold_build(
-        root: Path, engine: str, environment: dict[str, str], logs: Path, *, timeout_seconds: int
+        root: Path,
+        engine: str,
+        environment: dict[str, str],
+        logs: Path,
+        *,
+        options: BuildRunOptions,
     ) -> list[JsonValue]:
         for path, payload, mode in saved:
             path.write_bytes(payload)
             path.chmod(mode)
-        return stub_build(root, engine, environment, logs, timeout_seconds=timeout_seconds)
+        return stub_build(root, engine, environment, logs, options=options)
 
     monkeypatch.setattr(measurement_routes, "_registered_build", cold_build)
     plan = load_json(plan_path, "plan")

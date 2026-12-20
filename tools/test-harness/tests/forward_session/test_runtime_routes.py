@@ -274,3 +274,95 @@ def test_should_deliver_kmp_affinity_disabled_to_spawned_child_when_worker_launc
     # Then: the spawned child receives KMP_AFFINITY=disabled unchanged and exits cleanly.
     assert result["status"] == "succeeded" and result["exit_code"] == 0
     assert captured.read_text(encoding="utf-8") == "disabled"
+
+
+_VISIBILITY_KEYS = ("HIP_VISIBLE_DEVICES", "ROCR_VISIBLE_DEVICES", "CUDA_VISIBLE_DEVICES")
+_HIDDEN_VISIBILITY = dict.fromkeys(_VISIBILITY_KEYS, "")
+
+
+def _observed_visibility(env: dict[str, str]) -> dict[str, str]:
+    return {key: env[key] for key in _VISIBILITY_KEYS if key in env}
+
+
+@pytest.mark.parametrize(
+    ("route_name", "is_host_cpu"),
+    (
+        pytest.param("julia-cpu", True, id="julia-openblas"),
+        pytest.param("julia-reactant-cpu", True, id="julia-reactant-cpu"),
+        pytest.param("julia-gpu", False, id="julia-reactant-rocm"),
+    ),
+)
+@pytest.mark.parametrize(
+    "supplied",
+    (
+        pytest.param({}, id="all-absent"),
+        pytest.param(
+            {"HIP_VISIBLE_DEVICES": "-1", "ROCR_VISIBLE_DEVICES": "-1", "CUDA_VISIBLE_DEVICES": ""},
+            id="mixed-hidden",
+        ),
+        pytest.param({"HIP_VISIBLE_DEVICES": "2"}, id="single-nonempty"),
+        pytest.param({"CUDA_VISIBLE_DEVICES": ""}, id="single-empty"),
+    ),
+)
+def test_should_normalize_supplied_visibility_masks_on_julia_cpu_routes_when_preparing_env(
+    monkeypatch: pytest.MonkeyPatch,
+    route_name: str,
+    is_host_cpu: bool,
+    supplied: dict[str, str],
+) -> None:
+    # Given: a committed Julia route, a stubbed shared depot lookup, and caller visibility masks.
+    execution = _execution(route_name)
+    base = {"PATH": "/usr/bin", **supplied}
+    base_snapshot = dict(base)
+    depot_calls: list[str] = []
+
+    def fake_depot_path(_root: Path, *, reactant_route: str) -> str:
+        depot_calls.append(reactant_route)
+        return f"/work-{reactant_route}:/shared"
+
+    shared = SimpleNamespace(julia_depot_path=fake_depot_path)
+    monkeypatch.setattr(runtime_routes, "import_module", lambda _name: shared)
+    # When: runtime_environment prepares the Julia route's child environment.
+    child = runtime_routes.runtime_environment(_ROOT, execution, base)
+    # Then: host-CPU routes empty all three iff any mask was supplied; GPU routes stay intact.
+    assert base == base_snapshot
+    assert depot_calls == ["cpu" if is_host_cpu else "rocm"]
+    assert child["JULIA_LOAD_PATH"] == "@:@stdlib"
+    assert "PYTHONPATH" not in child
+    expected = _HIDDEN_VISIBILITY if (is_host_cpu and supplied) else supplied
+    assert _observed_visibility(child) == expected
+
+
+@pytest.mark.parametrize(
+    ("route_name", "is_cpu"),
+    (
+        pytest.param("python-jax-cpu", True, id="jax-cpu"),
+        pytest.param("python-jax-gpu", False, id="jax-gpu"),
+        pytest.param("python-iree-cpu", True, id="iree-cpu"),
+        pytest.param("python-iree-gpu", False, id="iree-gpu"),
+    ),
+)
+@pytest.mark.parametrize(
+    "supplied",
+    (
+        pytest.param({}, id="all-absent"),
+        pytest.param(
+            {"HIP_VISIBLE_DEVICES": "-1", "ROCR_VISIBLE_DEVICES": "-1", "CUDA_VISIBLE_DEVICES": ""},
+            id="mixed-hidden",
+        ),
+        pytest.param({"ROCR_VISIBLE_DEVICES": "2"}, id="single-nonempty"),
+    ),
+)
+def test_should_keep_python_cpu_unconditionally_hidden_and_gpu_masks_intact_when_preparing_env(
+    route_name: str, is_cpu: bool, supplied: dict[str, str]
+) -> None:
+    # Given: a committed Python route execution and caller visibility masks.
+    execution = _execution(route_name)
+    base = {"PYTHONPATH": "harness", "PATH": "/usr/bin", **supplied}
+    base_snapshot = dict(base)
+    # When: runtime_environment prepares the Python route's child environment.
+    child = runtime_routes.runtime_environment(_ROOT, execution, base)
+    # Then: Python CPU unconditionally empties all three masks; Python GPU preserves caller masks.
+    assert base == base_snapshot
+    expected = _HIDDEN_VISIBILITY if is_cpu else supplied
+    assert _observed_visibility(child) == expected

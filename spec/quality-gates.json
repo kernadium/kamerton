@@ -1228,7 +1228,132 @@
         },
         "family": "julia",
         "route": "mixed",
-        "runtime_lock": null
+        "runtime_lock": null,
+        "standalone_cpu_gates": {
+          "build": [
+            [
+              "env",
+              "REACTANT_GPU=none",
+              "REACTANT_GPU_VERSION=none",
+              "JULIA_LOAD_PATH=@:src/julia/Kamerton/environments/reactant:src/julia/Kamerton:@stdlib",
+              "JULIA_PKG_OFFLINE=true",
+              "JULIA_NUM_THREADS=1",
+              "julia",
+              "--optimize=2",
+              "--depwarn=error",
+              "--startup-file=no",
+              "--history-file=no",
+              "--threads=1",
+              "--compiled-modules=existing",
+              "--project=src/julia/Kamerton/environments/quality",
+              "src/julia/Kamerton/quality.jl",
+              "build-cpu"
+            ]
+          ],
+          "format": [
+            [
+              "env",
+              "REACTANT_GPU=none",
+              "REACTANT_GPU_VERSION=none",
+              "JULIA_LOAD_PATH=@:src/julia/Kamerton/environments/reactant:src/julia/Kamerton:@stdlib",
+              "JULIA_PKG_OFFLINE=true",
+              "JULIA_NUM_THREADS=1",
+              "julia",
+              "--depwarn=error",
+              "--startup-file=no",
+              "--history-file=no",
+              "--threads=1",
+              "--compiled-modules=existing",
+              "--project=src/julia/Kamerton/environments/quality",
+              "src/julia/Kamerton/quality.jl",
+              "format"
+            ]
+          ],
+          "lint": [
+            [
+              "env",
+              "OPENBLAS_NUM_THREADS=1",
+              "JULIA_LOAD_PATH=@:src/julia/Kamerton:@stdlib",
+              "JULIA_PKG_OFFLINE=true",
+              "JULIA_NUM_THREADS=1",
+              "julia",
+              "--depwarn=error",
+              "--startup-file=no",
+              "--history-file=no",
+              "--threads=1",
+              "--compiled-modules=existing",
+              "--project=src/julia/Kamerton/environments/quality",
+              "src/julia/Kamerton/quality.jl",
+              "lint"
+            ]
+          ],
+          "test": [
+            [
+              "env",
+              "JULIA_LOAD_PATH=@:@stdlib",
+              "JULIA_PKG_OFFLINE=true",
+              "julia",
+              "--depwarn=error",
+              "--startup-file=no",
+              "--history-file=no",
+              "--threads=1",
+              "--compiled-modules=existing",
+              "--project=src/julia/Kamerton",
+              "src/julia/Kamerton/test/shared_runtests.jl"
+            ],
+            [
+              "env",
+              "JULIA_LOAD_PATH=@:@stdlib",
+              "JULIA_PKG_OFFLINE=true",
+              "julia",
+              "--depwarn=error",
+              "--startup-file=no",
+              "--history-file=no",
+              "--threads=1",
+              "--compiled-modules=existing",
+              "--project=src/julia/Kamerton",
+              "src/julia/Kamerton/test/reactant_host_runtests.jl",
+              "--cpu-only"
+            ],
+            [
+              "env",
+              "JULIA_LOAD_PATH=@:@stdlib",
+              "JULIA_PKG_OFFLINE=true",
+              "HIP_VISIBLE_DEVICES=",
+              "ROCR_VISIBLE_DEVICES=",
+              "CUDA_VISIBLE_DEVICES=",
+              "REACTANT_GPU=none",
+              "REACTANT_GPU_VERSION=none",
+              "julia",
+              "--depwarn=error",
+              "--startup-file=no",
+              "--history-file=no",
+              "--threads=1",
+              "--compiled-modules=existing",
+              "--project=src/julia/Kamerton/environments/reactant",
+              "src/julia/Kamerton/test/calibrated/cpu_enzyme_runtests.jl"
+            ],
+            [
+              "env",
+              "JULIA_LOAD_PATH=@:@stdlib",
+              "JULIA_PKG_OFFLINE=true",
+              "HIP_VISIBLE_DEVICES=",
+              "ROCR_VISIBLE_DEVICES=",
+              "CUDA_VISIBLE_DEVICES=",
+              "REACTANT_GPU=none",
+              "REACTANT_GPU_VERSION=none",
+              "KAMERTON_REACTANT_DEVICE_OPTIMIZER_BACKEND=cpu",
+              "julia",
+              "--depwarn=error",
+              "--startup-file=no",
+              "--history-file=no",
+              "--threads=1",
+              "--compiled-modules=existing",
+              "--project=src/julia/Kamerton/environments/reactant",
+              "src/julia/Kamerton/test/reactant/runtests.jl"
+            ]
+          ]
+        }
       },
       "gates": {
         "build": [
@@ -1381,6 +1506,9 @@
             "env",
             "JULIA_LOAD_PATH=@:@stdlib",
             "JULIA_PKG_OFFLINE=true",
+            "HIP_VISIBLE_DEVICES=",
+            "ROCR_VISIBLE_DEVICES=",
+            "CUDA_VISIBLE_DEVICES=",
             "REACTANT_GPU=none",
             "REACTANT_GPU_VERSION=none",
             "KAMERTON_REACTANT_DEVICE_OPTIMIZER_BACKEND=cpu",
@@ -1490,7 +1618,49 @@
         },
         "family": "mojo",
         "route": "mixed",
-        "runtime_lock": null
+        "runtime_lock": null,
+        "standalone_cpu_gates": {
+          "build": [
+            [
+              "make",
+              "-f",
+              "src/mojo/Makefile",
+              "Release-cpu"
+            ]
+          ],
+          "format": [
+            [
+              "make",
+              "-f",
+              "src/mojo/Makefile",
+              "format-mojo-cpu"
+            ]
+          ],
+          "lint": [
+            [
+              "make",
+              "-f",
+              "src/mojo/Makefile",
+              "lint-mojo-native-cpu"
+            ]
+          ],
+          "test": [
+            [
+              "make",
+              "-f",
+              "src/mojo/Makefile",
+              "test-mojo-cpu-only-gates"
+            ]
+          ],
+          "typecheck": [
+            [
+              "make",
+              "-f",
+              "src/mojo/Makefile",
+              "typecheck-mojo-engine-cpu"
+            ]
+          ]
+        }
       },
       "gates": {
         "build": [
@@ -1580,7 +1750,66 @@
         },
         "family": "python",
         "route": "mixed",
-        "runtime_lock": "requirements/python_iree-runtime.lock.txt"
+        "runtime_lock": "requirements/python_iree-runtime.lock.txt",
+        "standalone_cpu_gates": {
+          "test": [
+            [
+              "env",
+              "-u",
+              "ATEN_CPU_CAPABILITY",
+              "-u",
+              "BLIS_NUM_THREADS",
+              "-u",
+              "DNNL_MAX_CPU_ISA",
+              "-u",
+              "GLIBC_TUNABLES",
+              "-u",
+              "GOTO_NUM_THREADS",
+              "-u",
+              "MKL_NUM_THREADS",
+              "-u",
+              "VECLIB_MAXIMUM_THREADS",
+              "OPENBLAS_CORETYPE=Haswell",
+              "OPENBLAS_L2_SIZE=2048",
+              "OPENBLAS_NUM_THREADS=1",
+              "NPY_DISABLE_CPU_FEATURES=X86_V4",
+              "LC_ALL=C.UTF-8",
+              "PYTEST_ADDOPTS=",
+              "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1",
+              "PYTHONDONTWRITEBYTECODE=1",
+              "PYTHONHASHSEED=0",
+              "PYTHONIOENCODING=utf-8",
+              "PYTHONNOUSERSITE=1",
+              "PYTHONPATH=src/python/iree/src:src/python/iree/tests:src/python/shared/src:canonical-reference/src:canonical-reference:tools/quality/src:tools/test-harness/src:tools/test-harness/tests:src/python/iree",
+              "PYTHONUTF8=1",
+              "SOURCE_DATE_EPOCH=0",
+              "TZ=UTC",
+              "JAX_ENABLE_X64=1",
+              "JAX_PLATFORMS=cpu",
+              "OMP_NUM_THREADS=1",
+              "XLA_PYTHON_CLIENT_PREALLOCATE=false",
+              "build/quality/python_iree/runtime/bin/python",
+              "-m",
+              "pytest",
+              "-c",
+              "src/python/iree/pyproject.toml",
+              "-p",
+              "no:cacheprovider",
+              "--strict-config",
+              "--strict-markers",
+              "-W",
+              "error",
+              "-rA",
+              "-o",
+              "python_classes=Test* When*",
+              "-o",
+              "python_functions=test_* should_*",
+              "-m",
+              "not rocm",
+              "src/python/iree/tests"
+            ]
+          ]
+        }
       },
       "gates": {
         "duplication": [
@@ -2979,7 +3208,188 @@
       "development": {
         "family": "rust",
         "route": "mixed",
-        "runtime_lock": null
+        "runtime_lock": null,
+        "standalone_cpu_gates": {
+          "build": [
+            [
+              "env",
+              "CARGO_TARGET_DIR=build/rust-burn-cpu",
+              "RUSTFLAGS=-Dwarnings -Ctarget-cpu=native",
+              "cargo",
+              "+1.100.1",
+              "build",
+              "--manifest-path",
+              "src/rust/Cargo.toml",
+              "-p",
+              "kamerton-burn",
+              "--no-default-features",
+              "--features",
+              "cpu,fusion",
+              "--locked",
+              "--offline",
+              "--target",
+              "x86_64-unknown-linux-gnu",
+              "--release"
+            ]
+          ],
+          "duplication": [
+            [
+              ".venv/bin/python",
+              "-m",
+              "kamerton_quality.duplication",
+              "--min-tokens",
+              "75"
+            ]
+          ],
+          "format": [
+            [
+              "env",
+              "CARGO_TARGET_DIR=build/rust-burn-cpu",
+              "cargo",
+              "+1.100.1",
+              "fmt",
+              "--manifest-path",
+              "src/rust/Cargo.toml",
+              "-p",
+              "kamerton-burn",
+              "--",
+              "--check"
+            ]
+          ],
+          "lint": [
+            [
+              "env",
+              "CARGO_TARGET_DIR=build/rust-burn-cpu",
+              "RUSTFLAGS=-Dwarnings -Ctarget-cpu=native",
+              "cargo",
+              "+1.100.1",
+              "clippy",
+              "--manifest-path",
+              "src/rust/Cargo.toml",
+              "-p",
+              "kamerton-burn",
+              "--no-default-features",
+              "--features",
+              "cpu,fusion",
+              "--locked",
+              "--offline",
+              "--target",
+              "x86_64-unknown-linux-gnu",
+              "--all-targets",
+              "--",
+              "-D",
+              "warnings"
+            ]
+          ],
+          "test": [
+            [
+              "env",
+              "CARGO_TARGET_DIR=build/rust-burn-cpu",
+              "RUSTFLAGS=-Dwarnings -Ctarget-cpu=native",
+              "cargo",
+              "+1.100.1",
+              "test",
+              "--manifest-path",
+              "src/rust/Cargo.toml",
+              "-p",
+              "kamerton-burn",
+              "--no-default-features",
+              "--features",
+              "cpu,fusion",
+              "--locked",
+              "--offline",
+              "--target",
+              "x86_64-unknown-linux-gnu",
+              "--lib"
+            ],
+            [
+              "env",
+              "CARGO_TARGET_DIR=build/rust-burn-cpu-release-test",
+              "RUSTFLAGS=-Dwarnings -Ctarget-cpu=native",
+              "cargo",
+              "+1.100.1",
+              "test",
+              "--manifest-path",
+              "src/rust/Cargo.toml",
+              "-p",
+              "kamerton-burn",
+              "--no-default-features",
+              "--features",
+              "cpu,fusion",
+              "--locked",
+              "--offline",
+              "--target",
+              "x86_64-unknown-linux-gnu",
+              "--all-targets",
+              "--release"
+            ],
+            [
+              "env",
+              "CARGO_TARGET_DIR=build/rust-burn-cpu",
+              "RUSTFLAGS=-Dwarnings -Ctarget-cpu=native",
+              "RUSTDOCFLAGS=-Dwarnings",
+              "cargo",
+              "+1.100.1",
+              "test",
+              "--manifest-path",
+              "src/rust/Cargo.toml",
+              "-p",
+              "kamerton-burn",
+              "--no-default-features",
+              "--features",
+              "cpu,fusion",
+              "--locked",
+              "--offline",
+              "--target",
+              "x86_64-unknown-linux-gnu",
+              "--doc"
+            ]
+          ],
+          "typecheck": [
+            [
+              "env",
+              "CARGO_TARGET_DIR=build/rust-burn-cpu",
+              "RUSTFLAGS=-Dwarnings -Ctarget-cpu=native",
+              "cargo",
+              "+1.100.1",
+              "check",
+              "--manifest-path",
+              "src/rust/Cargo.toml",
+              "-p",
+              "kamerton-burn",
+              "--no-default-features",
+              "--features",
+              "cpu,fusion",
+              "--locked",
+              "--offline",
+              "--target",
+              "x86_64-unknown-linux-gnu",
+              "--all-targets"
+            ],
+            [
+              "env",
+              "CARGO_TARGET_DIR=build/rust-burn-cpu",
+              "RUSTFLAGS=-Dwarnings -Ctarget-cpu=native",
+              "RUSTDOCFLAGS=-Dwarnings",
+              "cargo",
+              "+1.100.1",
+              "doc",
+              "--manifest-path",
+              "src/rust/Cargo.toml",
+              "-p",
+              "kamerton-burn",
+              "--no-default-features",
+              "--features",
+              "cpu,fusion",
+              "--locked",
+              "--offline",
+              "--target",
+              "x86_64-unknown-linux-gnu",
+              "--no-deps",
+              "--document-private-items"
+            ]
+          ]
+        }
       },
       "gates": {
         "build": [
@@ -3082,7 +3492,7 @@
           ],
           [
             "env",
-            "CARGO_TARGET_DIR=build/rust",
+            "CARGO_TARGET_DIR=build/rust-release-test",
             "RUSTFLAGS=-Dwarnings -Ctarget-cpu=native",
             "cargo",
             "+1.100.1",
@@ -3335,7 +3745,7 @@
           ],
           [
             "env",
-            "CARGO_TARGET_DIR=build/rust",
+            "CARGO_TARGET_DIR=build/rust-release-test",
             "RUSTFLAGS=-Dwarnings -Ctarget-cpu=native",
             "cargo",
             "+1.100.1",
@@ -3819,7 +4229,7 @@
           ],
           [
             "env",
-            "CARGO_TARGET_DIR=build/rust",
+            "CARGO_TARGET_DIR=build/rust-release-test",
             "RUSTFLAGS=-Dwarnings -Ctarget-cpu=native",
             "cargo",
             "+1.100.1",
@@ -4313,7 +4723,7 @@
           ],
           [
             "env",
-            "CARGO_TARGET_DIR=build/rust",
+            "CARGO_TARGET_DIR=build/rust-release-test",
             "RUSTFLAGS=-Dwarnings -Ctarget-cpu=native",
             "cargo",
             "+1.100.1",
@@ -4979,6 +5389,16 @@
           "mojo",
           "--version"
         ],
+        "route_tool_version_reasons": {
+          "cpu": {
+            "cc": "Standalone CPU: version check only; GCC tested on Ubuntu 24.04 and Fedora 45 at the two bounds, with intermediate versions admitted."
+          }
+        },
+        "route_tool_versions": {
+          "cpu": {
+            "cc": ">=13.3,<=16.2.1"
+          }
+        },
         "shared_dependencies": [
           "src/rust",
           "vendor/cubecl-hip-sys-7.14.6085003"

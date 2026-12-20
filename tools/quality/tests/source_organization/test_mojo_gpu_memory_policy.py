@@ -16,7 +16,9 @@ from tools.quality.tests.native_toolchains.fixture_host_paths import (
 _ROOT = Path(__file__).resolve().parents[4]
 _ENV_KEY = "MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE_PERCENT"
 _C_POLICY_SYMBOL = "kamerton_mojo_max_gpu_apply_default_memory_policy"
+_C_POLICY_PATH = "src/mojo/native/max_gpu_memory_policy.h"
 _C_TRANSPORT_PATH = "src/mojo/native/max_gpu_query_transport.c"
+_C_CPU_TRANSPORT_PATH = "src/mojo/native/max_gpu_query_transport_cpu_only.c"
 _CAPABILITY_QUERY_PATH = "src/mojo/kamerton_mojo/engine/max_gpu/max_gpu_capability_query.mojo"
 _VISIBILITY_QUERY_PATH = "src/mojo/kamerton_mojo/engine/max_gpu/max_gpu_visibility_query.mojo"
 _NATIVE_PATHS_PATH = "src/mojo/kamerton_mojo/runner/native/native_paths.mojo"
@@ -198,17 +200,22 @@ def _audit_entry_leading_guard(
 
 
 def _audit_single_source_policy(
-    c_transport_source: str,
+    c_policy_source: str,
     capability_source: str,
     native_paths_source: str,
     shipping_files: dict[str, str],
 ) -> list[str]:
     violations: list[str] = []
-    policy_idx = c_transport_source.find(f"{_C_POLICY_SYMBOL}(void)")
+    policy_idx = c_policy_source.find(f"{_C_POLICY_SYMBOL}(void)")
     if policy_idx < 0:
-        violations.append(f"{_C_TRANSPORT_PATH}:missing_{_C_POLICY_SYMBOL}")
-    elif not _C_SETENV_RE.search(c_transport_source[policy_idx:]):
-        violations.append(f"{_C_TRANSPORT_PATH}:invalid_default_or_overwrite_policy")
+        violations.append(f"{_C_POLICY_PATH}:missing_{_C_POLICY_SYMBOL}")
+    elif not _C_SETENV_RE.search(c_policy_source[policy_idx:]):
+        violations.append(f"{_C_POLICY_PATH}:invalid_default_or_overwrite_policy")
+    violations.extend(
+        f"{transport}:missing_memory_policy_include"
+        for transport in (_C_TRANSPORT_PATH, _C_CPU_TRANSPORT_PATH)
+        if '#include "max_gpu_memory_policy.h"' not in shipping_files.get(transport, "")
+    )
     for path, src in (
         (_CAPABILITY_QUERY_PATH, capability_source),
         (_NATIVE_PATHS_PATH, native_paths_source),
@@ -218,7 +225,7 @@ def _audit_single_source_policy(
     violations.extend(
         f"{path}:duplicate_memory_policy_env_key"
         for path, src in sorted(shipping_files.items())
-        if path != _C_TRANSPORT_PATH and _ENV_KEY in src
+        if path != _C_POLICY_PATH and _ENV_KEY in src
     )
     return violations
 
@@ -370,8 +377,8 @@ class TestMojoGpuMemoryPolicy(unittest.TestCase):
     def test_should_apply_single_source_policy_when_shipping_and_session_entrypoints_start(
         self,
     ) -> None:
-        # Given: Shipping C transport, Mojo wrappers, native CLI entry, and session entry sources.
-        c_transport = (_ROOT / _C_TRANSPORT_PATH).read_text(encoding="utf-8")
+        # Given: Single-source C policy header, Mojo wrappers, native CLI entry, and session entry.
+        c_policy = (_ROOT / _C_POLICY_PATH).read_text(encoding="utf-8")
         capability = (_ROOT / _CAPABILITY_QUERY_PATH).read_text(encoding="utf-8")
         native_paths = (_ROOT / _NATIVE_PATHS_PATH).read_text(encoding="utf-8")
         native_process = (_ROOT / _NATIVE_PROCESS_PATH).read_text(encoding="utf-8")
@@ -388,7 +395,7 @@ class TestMojoGpuMemoryPolicy(unittest.TestCase):
         session_issues = _audit_entry_leading_guard(
             _SESSION_PROCESS_PATH, session_process, "run_session", guard
         )
-        policy_issues = _audit_single_source_policy(c_transport, capability, native_paths, shipping)
+        policy_issues = _audit_single_source_policy(c_policy, capability, native_paths, shipping)
         dropped_session = _audit_entry_leading_guard(
             _SESSION_PROCESS_PATH,
             session_process.replace(f"    {guard}()\n", "", 1),
@@ -402,10 +409,10 @@ class TestMojoGpuMemoryPolicy(unittest.TestCase):
             guard,
         )
         clobber_override = _audit_single_source_policy(
-            c_transport.replace('"0", 0)', '"0", 1)', 1), capability, native_paths, shipping
+            c_policy.replace('"0", 0)', '"0", 1)', 1), capability, native_paths, shipping
         )
         duplicate_env = _audit_single_source_policy(
-            c_transport,
+            c_policy,
             capability,
             native_paths,
             {**shipping, "src/mojo/kamerton_mojo/synthetic.mojo": f'"{_ENV_KEY}"\n'},

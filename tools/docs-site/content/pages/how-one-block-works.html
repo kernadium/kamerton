@@ -5,7 +5,7 @@
 <p>On the side road, the block evens out a copy of the list. Then {{fact:story.model.intermediate_width}} hidden neurons compute a small correction. Where the two roads meet, the block adds that correction to the shortcut list.</p>
 <p>Each step saves its answer once in BF16 or FP32. Inside each step, running sums stay in FP32 or wider. The figure below follows evening 1 of our <strong>made-up film story</strong> (a batch of {{fact:story.rows}} evenings run together, with {{fact:story.model.model_width}} numbers in each running list).</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">n = \frac{h \odot s}{\sqrt{\operatorname{mean}(h^2) + \varepsilon}},\quad u = n W_{\mathrm{up}}^{\top},\quad g = n W_{\mathrm{gate}}^{\top},\quad a = u \odot g \odot \sigma(g),\quad h' = h + a W_{\mathrm{down}}^{\top}</div>
 <p>In plain words: scale the list with RMSNorm, then find an up score and a gate score. Mix them with SwiGLU, project back to the working width, and add that tweak to the shortcut.</p>
 </details>
@@ -29,7 +29,7 @@
 <p>The signs stay the same; only the overall size changes. The block saves that scale multiplier (the inverse RMS) in its scratchpad for the backward pass. Each slot also has a learned volume knob that starts at {{fact:story.train.init.blocks.00000000.normalization_scale.0|num}}. The shortcut road skips RMSNorm and keeps the original values intact.</p>
 </div>
 <div data-level="expert">
-<p>Evening 1: <span class="tex">h</span> = ({{fact:story.forward.fp32.residual_stream.0.0|f7}}, {{fact:story.forward.fp32.residual_stream.0.1|f7}}) and the inverse RMS <span class="tex">(\operatorname{mean}(h^2) + \varepsilon)^{-1/2}</span> = {{fact:story.forward.fp32.inverse_root_mean_square.0|f7}}, a statistic kept in the activation cache for the backward pass, stored in binary64 by the reference and in FP32 or binary64 by an engine, as its route declares. <span class="tex">n</span> = ({{fact:story.forward.fp32.normalized.0.0|f7}}, {{fact:story.forward.fp32.normalized.0.1|f7}}) is stored once; the gain <span class="tex">s</span> starts at {{fact:story.train.init.blocks.00000000.normalization_scale.0|num}}. Normalisation feeds only the branch: the residual path carries the unnormalised <span class="tex">h</span>.</p>
+<p>Evening 1: <span class="tex">h</span> = ({{fact:story.forward.fp32.residual_stream.0.0|f7}}, {{fact:story.forward.fp32.residual_stream.0.1|f7}}) and the inverse RMS <span class="tex">(\operatorname{mean}(h^2) + \varepsilon)^{-1/2}</span> = {{fact:story.forward.fp32.inverse_root_mean_square.0|f7}}, a statistic kept in the activation cache for the backward pass, stored in binary64 by the reference and in FP32 or binary64 by an engine, as its route declares. <span class="tex">n</span> = ({{fact:story.forward.fp32.normalized.0.0|f7}}, {{fact:story.forward.fp32.normalized.0.1|f7}}) is stored once; the gain <span class="tex">s</span> starts at {{fact:story.train.init.blocks.00000000.normalization_scale.0|num}}. Normalization feeds only the branch: the residual path carries the unnormalized <span class="tex">h</span>.</p>
 </div>
 
 <h2 id="projections">Weigh: up and gate projections</h2>
@@ -49,7 +49,7 @@
 <p>For evening 1, neuron one has gate {{fact:story.forward.fp32.gate_projection.0.0|f3}} and multiplier {{fact:story.forward.fp32.silu_gate.0.0|f3}}. Multiplying its up score {{fact:story.forward.fp32.up_projection.0.0|f2}} gives {{fact:story.forward.fp32.gated_activation.0.0|f3}}. Neuron two has gate {{fact:story.forward.fp32.gate_projection.0.1|f3}} and multiplier {{fact:story.forward.fp32.silu_gate.0.1|f3}}, turning {{fact:story.forward.fp32.up_projection.0.1|f2}} into {{fact:story.forward.fp32.gated_activation.0.1|f3}}.</p>
 <p>Because both rows read the same inputs, one clue can boost or mute another clue. SwiGLU runs the gate curve and multiply as one combined step, rounded and stored once as its final output.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">a = u \odot \operatorname{SiLU}(g) = u \odot g \odot \sigma(g)</div>
 <p>In plain words: take each gate number times its smooth S-curve value. Then multiply by the up score and save the answer once.</p>
 </details>
@@ -67,7 +67,7 @@
 <p>Where the two roads meet, the block adds that correction to the untouched shortcut values. The new running list becomes [{{fact:story.forward.fp32.next_residual_stream.0.0|f3}}, {{fact:story.forward.fp32.next_residual_stream.0.1|f3}}]. Because the original values survive, each block can learn a gentle adjustment.</p>
 <p>During learning, gradients flow backward both along the straight shortcut and through the block. Those two pieces add together, so the block's share can boost, weaken, or even cancel the shortcut signal. The shortcut promises a direct path, not a guaranteed size.</p>
 <details class="maths-disclosure">
-<summary>Show me the maths</summary>
+<summary>Show me the math</summary>
 <div class="tex-display">\delta = a W_{\mathrm{down}}^{\top},\qquad h' = h + \delta</div>
 <p>In plain words: combine the gated outputs using the down weights to make a tweak. Then add that tweak to the shortcut list.</p>
 </details>

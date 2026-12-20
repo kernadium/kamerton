@@ -372,3 +372,88 @@ def test_should_refuse_unclassified_native_unit_when_its_role_is_not_designated(
     records = cast(list[dict[str, object]], layout.document["native_source_roles"])
     records.append({"path": native.relative_to(tmp_path).as_posix(), "owner": "runner"})
     assert _findings(layout) == set()
+
+
+def test_should_allow_declared_alternative_transport_when_co_linked_duplicates_are_refused(
+    tmp_path: Path,
+) -> None:
+    # Given: the declared mutually exclusive query transport pair vs a second co-linked file.
+    layout = _fixture(tmp_path)
+    primary = tmp_path / "src/mojo/native/max_gpu_query_transport.c"
+    cpu_stub = tmp_path / "src/mojo/native/max_gpu_query_transport_cpu_only.c"
+    primary.parent.mkdir(parents=True)
+    body = "int kamerton_mojo_capture(int ordinal) { return ordinal; }\n"
+    primary.write_text(body)
+    cpu_stub.write_text(body)
+    records = cast(list[dict[str, object]], layout.document["native_source_roles"])
+    records.append({"path": primary.relative_to(tmp_path).as_posix(), "owner": "engine"})
+    records.append({"path": cpu_stub.relative_to(tmp_path).as_posix(), "owner": "engine"})
+    # When: the declared pair shares an owner, disagrees on owner, or an arbitrary duplicate exists.
+    # Then: only the declared alternative pair with matching owner passes.
+    assert _findings(layout) == set()
+    records[-1]["owner"] = "runner"
+    with pytest.raises(ArchitectureEdgeError, match="ambiguous ownership"):
+        tuple(audit_mojo_layout(layout))
+    records[-1]["owner"] = "engine"
+    duplicate = tmp_path / "src/mojo/native/extra_duplicate.c"
+    duplicate.write_text(body)
+    records.append({"path": duplicate.relative_to(tmp_path).as_posix(), "owner": "engine"})
+    with pytest.raises(ArchitectureEdgeError, match="duplicate co-linked definition"):
+        tuple(audit_mojo_layout(layout))
+
+
+def test_should_resolve_live_mojo_memory_policy_edges_when_header_defines_symbol() -> None:
+    # Given: the live repository Mojo layout and real Mojo callers of the shared policy header.
+    decision = json.loads((_ROOT / "spec/decisions/ARCH-001.json").read_bytes())
+    matrix = load_dependency_matrix(decision)
+    document = json.loads((_ROOT / "spec/mojo-package-layout.json").read_bytes())
+    layout = LayoutInput(
+        _ROOT, document, "spec/mojo-package-layout.json", frozenset({"mojo"}), decision, matrix
+    )
+    # When: audit_mojo_layout scans live Mojo sources and included native headers.
+    edges = [
+        edge
+        for unit in audit_mojo_layout(layout)
+        for edge in unit.edges
+        if edge.target.name == "kamerton_mojo_max_gpu_apply_default_memory_policy"
+    ]
+    # Then: both real Mojo callers resolve the header-defined symbol to the engine role.
+    paths = {edge.path for edge in edges}
+    assert "src/mojo/kamerton_mojo/engine/max_gpu/max_gpu_capability_query.mojo" in paths
+    assert "src/mojo/kamerton_mojo/runner/native/native_paths.mojo" in paths
+    assert all(edge.target.kind == "role" and edge.target.role == "engine" for edge in edges)
+
+
+def test_should_resolve_included_header_symbol_when_commented_include_is_ignored(
+    tmp_path: Path,
+) -> None:
+    # Given: a C source including a local header defining a Mojo FFI helper, plus a commented-out
+    # include for a second header whose symbol must not be registered.
+    layout = _fixture(tmp_path)
+    native_dir = tmp_path / "src/mojo/native"
+    native_dir.mkdir()
+    (native_dir / "shared_helper.h").write_text(
+        "int kamerton_mojo_header_helper(int value) { return value; }\n"
+    )
+    (native_dir / "commented_only.h").write_text(
+        "int kamerton_mojo_commented_helper(int value) { return value; }\n"
+    )
+    source = native_dir / "transport.c"
+    source.write_text(
+        '#include "shared_helper.h"\n// #include "commented_only.h"\n'
+        "int kamerton_mojo_primary(int value) { return kamerton_mojo_header_helper(value); }\n"
+    )
+    records = cast(list[dict[str, object]], layout.document["native_source_roles"])
+    records.append({"path": source.relative_to(tmp_path).as_posix(), "owner": "runner"})
+    runner_path = tmp_path / "src/mojo/kamerton_mojo/runner/__init__.mojo"
+    runner_path.write_text(
+        'from std.ffi import external_call\nexternal_call["kamerton_mojo_header_helper", Int32]()\n'
+    )
+    # When: Mojo calls the included helper vs the commented-out helper.
+    # Then: the real included helper resolves to runner; the commented-out one stays unclassified.
+    assert _findings(layout) == set()
+    runner_path.write_text(
+        "from std.ffi import external_call\n"
+        'external_call["kamerton_mojo_commented_helper", Int32]()\n'
+    )
+    assert _findings(layout) == {"ARCH_EDGE_UNCLASSIFIED"}

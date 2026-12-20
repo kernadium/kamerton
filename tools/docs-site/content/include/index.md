@@ -1,7 +1,7 @@
 :::guided
 Think of a **neural network** as a big recipe of simple times and plus steps. Its adjustable numbers are called **weights**. They start as random noise. During **training**, the network nudges those weights until its guesses match real answers.
 
-Kamerton builds the **exact same network** across **{{fact:engine_count}} engines** in **{{fact:family_count}} language families**. That gives **{{fact:route_count}}** named ways to run and benchmark them, plus **{{fact:forward_plan_count}}** speed timing plans. We compare results from the cases we check with one shared maths reference. A separate tool times benchmark runs.
+Kamerton builds the **exact same network** across **{{fact:engine_count}} engines** in **{{fact:family_count}} language families**. That gives **{{fact:route_count}}** named ways to run and benchmark them, plus **{{fact:forward_plan_count}}** speed timing plans. We compare results from the cases we check with one shared math reference. A separate tool times benchmark runs.
 
 Use the **Guided** and **Expert** switch in the top bar at any time. Both views are written to give the same facts and numbers, in different words.
 :::

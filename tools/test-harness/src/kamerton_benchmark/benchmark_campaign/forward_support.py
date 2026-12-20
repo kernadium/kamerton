@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..forward_session.plan_preparation import PreparationOptions, prepare_session_plan
-from ..forward_session.runtime_observation import observe_session_runtime
+from ..forward_session.runtime_observation import ObservationOptions, observe_session_runtime
 from ..jsonio import (
     BenchmarkError,
     JsonObject,
@@ -260,7 +260,10 @@ def _prepare_forward_plans(
     runtime_obs_path: Path | None = None
     if route.uses_runtime:
         observed = observe_session_runtime(
-            root, route.descriptor.template_path, config.lock_path, gpu_device_path=gpu_path
+            root,
+            route.descriptor.template_path,
+            config.lock_path,
+            options=ObservationOptions(gpu_device_path=gpu_path),
         )
         obs_ref = require_object(observed["runtime_observation"], "runtime observation")
         runtime_obs_path = Path(require_string(obs_ref["path"], "runtime observation path"))

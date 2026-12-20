@@ -18,7 +18,7 @@ CodeOwner = Literal[
     "mixed",
     "unknown",
 ]
-NOT_YET_KNOWN = "not yet known"
+NOT_YET_KNOWN = "unknown"
 WHERE_TIME_GOES_HEADING = "## Where the time goes"
 PYTORCH_LIMITATIONS_PARAGRAPH = (
     "PyTorch ran in eager mode without torch.compile, with this benchmark's BF16 and thread "
@@ -94,7 +94,7 @@ def format_slow_engine_limitations_markdown(
         WHERE_TIME_GOES_HEADING,
         "",
         "Each note states where the time goes and whose code that is, or states that it is "
-        "not yet known.",
+        "unknown.",
         "",
         "| Engine | Device | Where time goes | Code ownership |",
         "| --- | --- | --- | --- |",
@@ -140,7 +140,7 @@ def slow_engine_notes_from_design_reasons(
     """Build per-route time notes keyed by route_id for (route_id, engine_id, engine_name, device).
 
     Reviewed per-route measured-fact attributions and educational scalar engine design reasons take
-    precedence; unattributed routes explicitly report 'not yet known'.
+    precedence; unattributed routes explicitly report 'unknown'.
     """
     educational = _educational_engine_ids(root)
     reviewed: dict[str, tuple[str | None, CodeOwner]] = (

@@ -2779,6 +2779,9 @@
         "has_valid_failed_report": {
           "type": "boolean"
         },
+        "standalone_cpu_build": {
+          "const": true
+        },
         "wall_duration_ns": {
           "type": "integer",
           "minimum": 1

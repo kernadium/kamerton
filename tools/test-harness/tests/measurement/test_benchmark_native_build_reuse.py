@@ -245,14 +245,19 @@ def test_should_select_same_campaign_origin_when_every_native_build_identity_mat
     monkeypatch.setattr(
         measurement_routes,
         "registered_build_commands",
-        lambda _root, _engine: original["build_commands"],
+        lambda _root, _engine, **_kwargs: original["build_commands"],
     )
 
     def build_config(
-        _commands: list[JsonValue], *, measured: bool, producer: object = None
+        _commands: list[JsonValue],
+        *,
+        measured: bool,
+        producer: object = None,
+        standalone_cpu: bool = False,
     ) -> JsonObject:
         del measured
         del producer
+        del standalone_cpu
         return {"optimized": True}
 
     monkeypatch.setattr(measurement_routes, "build_configuration", build_config)
@@ -271,17 +276,25 @@ def test_should_skip_registered_hip_build_when_authenticated_origin_matches(
 ) -> None:
     # Given: the campaign selector granted a complete HIP origin and exact registry inputs.
     commands: list[JsonValue] = [["cmake", "--build", "build/cpp-hip"]]
-    monkeypatch.setattr(
-        measurement_routes,
-        "registered_build_commands",
-        lambda _root, _engine: commands,
-    )
+
+    def build_commands(
+        _root: Path, _engine: str, *, standalone_cpu: bool = False
+    ) -> list[JsonValue]:
+        assert standalone_cpu is False
+        return commands
+
+    monkeypatch.setattr(measurement_routes, "registered_build_commands", build_commands)
 
     def build_config(
-        _commands: list[JsonValue], *, measured: bool, producer: object = None
+        _commands: list[JsonValue],
+        *,
+        measured: bool,
+        producer: object = None,
+        standalone_cpu: bool = False,
     ) -> JsonObject:
         del measured
         del producer
+        del standalone_cpu
         return {"optimized": True}
 
     monkeypatch.setattr(measurement_routes, "build_configuration", build_config)
@@ -298,8 +311,12 @@ def test_should_skip_registered_hip_build_when_authenticated_origin_matches(
         tmp_path / "campaign" / "build-logs/runtime",
     )
     # When: the existing supervised build adapter handles the authenticated hit.
-    configuration, retained_commands, runtime = measurement_routes._prepare_route_build(
-        query, [], measured=True, timeout_seconds=60, reuse_native_build=True
+    configuration, retained_commands, runtime = measurement_routes._execute_route_build(
+        query,
+        [],
+        measurement_routes._RouteBuildOptions(
+            measured=True, timeout_seconds=60, reuse_native_build=True
+        ),
     )
     # Then: current registry/configuration are retained without synthetic execution evidence.
     assert configuration == {"optimized": True}
@@ -374,11 +391,14 @@ def test_should_rebuild_when_native_origin_or_live_inputs_are_not_attested(
     monkeypatch.setattr(
         measurement_routes,
         "registered_build_commands",
-        lambda _root, _engine: original["build_commands"],
+        lambda _root, _engine, **_kwargs: original["build_commands"],
     )
 
-    def build_config(_commands: list[JsonValue], *, measured: bool) -> JsonObject:
+    def build_config(
+        _commands: list[JsonValue], *, measured: bool, standalone_cpu: bool = False
+    ) -> JsonObject:
         del measured
+        del standalone_cpu
         return {"optimized": True}
 
     monkeypatch.setattr(measurement_routes, "build_configuration", build_config)

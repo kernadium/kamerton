@@ -181,7 +181,9 @@ def _capture_logged_commands(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     observed: list[list[str]] = []
     monkeypatch.setattr(execution, "require_tools", lambda *_args: None)
     monkeypatch.setattr(execution, "_quality_ready", lambda *_args: None)
-    monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", lambda *_args: {})
+    monkeypatch.setattr(
+        coverage_rust_environment, "registered_gate_inputs", lambda *_args, **_kwargs: {}
+    )
 
     def capture(
         _root: Path, command: list[str], inputs: object, log_stem: Path, _lease: object = None
@@ -237,7 +239,9 @@ def test_should_check_actual_dotnet_inputs_when_any_native_child_is_to_be_launch
     registry = repository(tmp_path)
     monkeypatch.setattr(execution, "require_tools", lambda *_args: None)
     monkeypatch.setattr(execution, "_quality_ready", lambda *_args: None)
-    monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", lambda *_args: {})
+    monkeypatch.setattr(
+        coverage_rust_environment, "registered_gate_inputs", lambda *_args, **_kwargs: {}
+    )
     checked: list[list[str]] = []
     launched: list[list[str]] = []
 
@@ -291,7 +295,9 @@ def test_should_isolate_qualification_captures_when_native_tests_share_ordered_i
         monkeypatch.setenv("TMPDIR", str(caller_scratch))
     monkeypatch.setattr(execution, "require_tools", lambda *_args: None)
     monkeypatch.setattr(execution, "_quality_ready", lambda *_args: None)
-    monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", lambda *_args: {})
+    monkeypatch.setattr(
+        coverage_rust_environment, "registered_gate_inputs", lambda *_args, **_kwargs: {}
+    )
     observed: list[Path] = []
 
     def capture(
@@ -350,7 +356,9 @@ def test_should_refuse_native_failure_when_child_did_not_pass(
     registry = repository(tmp_path)
     monkeypatch.setattr(execution, "require_tools", lambda *_args: None)
     monkeypatch.setattr(execution, "_quality_ready", lambda *_args: None)
-    monkeypatch.setattr(coverage_rust_environment, "registered_gate_inputs", lambda *_args: {})
+    monkeypatch.setattr(
+        coverage_rust_environment, "registered_gate_inputs", lambda *_args, **_kwargs: {}
+    )
     monkeypatch.setattr(native_rows, "run_logged", lambda *_args, **_kwargs: 7)
     # When: the native executor reports failure.
     with pytest.raises(BuildError) as caught:
@@ -385,6 +393,7 @@ def test_should_return_honest_refusal_when_operation_is_unavailable(
         row for row in registry_document["components"] if row["component_id"] == "python_iree"
     )
     iree["development"].pop("command_routes", None)
+    iree["development"].pop("standalone_cpu_gates", None)
     registry_path.write_text(json.dumps(registry_document))
     retained = tmp_path / "result.json"
     retained.write_text("must survive")

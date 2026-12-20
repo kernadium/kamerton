@@ -26,6 +26,7 @@ from ..jsonio import (
     sha256_bytes,
 )
 from ..runtime.git_runner import HEX_OBJECT_ID_PATTERN
+from ..runtime.standalone_cpu_build import STANDALONE_CPU_BUILD_FIELD
 from ..storage.store import FileStore
 
 RUN_DURATIONS_EXPORT_SCHEMA = "kamerton.run-durations-export/v1"
@@ -138,6 +139,12 @@ def _sanitize_route_entries(summary: JsonObject, summary_wall: int) -> list[Json
     for item in require_array(summary.get("routes"), "run_routes routes"):
         row = require_object(item, "route entry")
         route_id = _require_path_free_token(row.get("route_id"), "route_id")
+        if STANDALONE_CPU_BUILD_FIELD in row:
+            raise BenchmarkError(
+                "BENCH_PUBLICATION_INELIGIBLE",
+                f"route {route_id} used --standalone-cpu-build; standalone CPU run durations "
+                "are never publishable",
+            )
         status = _require_allowed_status(row.get("status"), RUN_ROUTES_STATUSES, "route status")
         timing, entry_ns, _count = sanitize_attempt_timing(
             row, label=f"route {route_id} wall_duration_ns"

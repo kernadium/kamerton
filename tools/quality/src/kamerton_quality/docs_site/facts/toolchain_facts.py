@@ -8,6 +8,7 @@ import tomllib
 from pathlib import Path
 
 from kamerton_build.adapters.cpp import DEFAULT_ROCM_CLANG_TIDY
+from kamerton_build.version_predicates import effective_tool_versions
 
 # (fact name, pinning file, pattern whose first group is the version)
 _PINS: tuple[tuple[str, str, str], ...] = (
@@ -44,11 +45,13 @@ _PINS: tuple[tuple[str, str, str], ...] = (
 _MANIFEST_PACKAGES: tuple[tuple[str, str, str], ...] = (
     ("reactant_jll", "src/julia/Kamerton/environments/reactant/Manifest.toml", "Reactant_jll"),
 )
-_GATE_TOOLS = (
-    ("node", "rust", "node"),
-    ("chromium", "rust", "chromium-browser"),
-    ("clang_tidy_host", "cpp", "clang-tidy"),
-    ("clang_tidy_rocm", "cpp", DEFAULT_ROCM_CLANG_TIDY),
+_GATE_TOOLS: tuple[tuple[str, str, str, str | None], ...] = (
+    ("node", "rust", "node", None),
+    ("chromium", "rust", "chromium-browser", None),
+    ("clang_tidy_host", "cpp", "clang-tidy", None),
+    ("clang_tidy_rocm", "cpp", DEFAULT_ROCM_CLANG_TIDY, None),
+    ("mojo_cc", "mojo", "cc", None),
+    ("mojo_cc_cpu", "mojo", "cc", "cpu"),
 )
 QUALITY_GATES = "spec/quality-gates.json"
 
@@ -84,8 +87,9 @@ def _manifest_versions(root: Path) -> dict[str, str]:
 def _gate_versions(root: Path) -> dict[str, str]:
     families = json.loads((root / QUALITY_GATES).read_bytes())["frontdoor"]["families"]
     versions: dict[str, str] = {}
-    for name, family, tool in _GATE_TOOLS:
-        value = families.get(family, {}).get("tool_versions", {}).get(tool)
+    for name, family, tool, route in _GATE_TOOLS:
+        effective = effective_tool_versions(families.get(family, {}), route)
+        value = effective.requirements.get(tool)
         if not isinstance(value, str) or not value:
             raise ValueError(f"{QUALITY_GATES} pins no {tool} version for the {family} family")
         versions[name] = value

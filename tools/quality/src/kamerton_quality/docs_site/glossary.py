@@ -236,10 +236,19 @@ def glossary_page(glossary: Glossary) -> Page:
 
 def _render_term_card(term: GlossaryTerm, by_id: dict[str, GlossaryTerm]) -> str:
     aliases_html = ""
-    if term.all_aliases:
+    lower_aliases = {alias.casefold() for alias in term.all_aliases}
+    visible_aliases = [
+        alias
+        for alias in term.all_aliases
+        if not (
+            "quantised" in alias.casefold()
+            and alias.casefold().replace("quantised", "quantized") in lower_aliases
+        )
+    ]
+    if visible_aliases:
         pills = "".join(
             f'<span class="glossary-alias-pill">{html.escape(alias)}</span>'
-            for alias in term.all_aliases
+            for alias in visible_aliases
         )
         aliases_html = (
             '<p class="glossary-aliases">'
@@ -293,7 +302,7 @@ def render_glossary_sections(
         '<div class="level-block" data-level="simple"><p>'
         "Every Kamerton word explained in plain language first. "
         "Search by official name or everyday nickname, such as "
-        "<code>q8 state</code>, <code>quantised moments</code>, or <code>banker's rounding</code>. "
+        "<code>q8 state</code>, <code>quantized moments</code>, or <code>banker's rounding</code>. "
         "Switch to <strong>Expert</strong> in the header any time you want bit layouts and "
         "rule IDs."
         "</p></div>",
@@ -307,7 +316,7 @@ def render_glossary_sections(
         '<label class="glossary-search-label">'
         "<span>Filter terms, synonyms or abbreviations</span>"
         '<input type="search" data-glossary-search autocomplete="off" '
-        'placeholder="Try q8 state, quantised moments, BF16, SIMD, TF32, roofline…">'
+        'placeholder="Try q8 state, quantized moments, BF16, SIMD, TF32, roofline…">'
         "</label>"
         '<div class="glossary-cat-bar" role="group" aria-label="Filter by category">'
         '<button type="button" class="glossary-cat-btn is-active" '

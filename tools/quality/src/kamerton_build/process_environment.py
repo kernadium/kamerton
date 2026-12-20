@@ -232,42 +232,73 @@ def parse_env_prefix(argv: Sequence[str]) -> EnvPrefix:
     return EnvPrefix(frozenset(unset), assignments, tuple(tokens))
 
 
+def _env_option_step(argument: str, constrained: bool) -> tuple[int, bool]:
+    """Return (tokens_consumed, options_ended) for a leading env option, or (-1, False)."""
+    if argument in {"-u", "--unset", "-C", "--chdir"}:
+        return 2, False
+    if argument in {"-i", "--ignore-environment", "-"} or argument.startswith(
+        ("--unset=", "--chdir=")
+    ):
+        return 1, False
+    if argument == "--":
+        return 1, True
+    if constrained:
+        raise BuildError("Cannot preserve device visibility through this env option.", 2)
+    return -1, False
+
+
+def _scan_env_layer(
+    command: list[str], start: int, constrained: bool
+) -> tuple[int, dict[str, str]]:
+    """Scan one env prefix from its first argument and return (executable_index, explicit_vars)."""
+    position = start
+    options_ended = False
+    explicit: dict[str, str] = {}
+    while position < len(command):
+        argument = command[position]
+        if not options_ended and argument.startswith("-"):
+            step, options_ended = _env_option_step(argument, constrained)
+            if step < 0:
+                return -1, {}
+            position += step
+        elif "=" in argument:
+            options_ended = True
+            name, value = argument.split("=", 1)
+            if name in DEVICE_VISIBILITY_VARIABLES:
+                explicit[name] = value
+            position += 1
+        else:
+            break
+    if position >= len(command):
+        if constrained or explicit:
+            raise BuildError("A device-constrained env command must name an executable.", 2)
+        return -1, {}
+    return position, explicit
+
+
 def preserve_device_visibility(argv: list[str], child: Mapping[str, str]) -> list[str]:
     """Reapply a device boundary after literal env cleanup, including nested prefixes.
 
     Native Python commands unset tuning variables with env. That cleanup must not undo the
-    check's hidden devices or a parent's restricted device set. Unknown env options refuse
-    rather than guessing where the executable begins; ordinary commands are unchanged.
+    check's hidden devices or a parent's restricted device set, while explicit empty-string
+    hides stay hidden through nested env layers even when the parent was unset. Unknown env
+    options refuse once a device constraint applies; ordinary commands are unchanged.
     """
-    assignments = [f"{name}={child[name]}" for name in DEVICE_VISIBILITY_VARIABLES if name in child]
+    effective = {name: child[name] for name in DEVICE_VISIBILITY_VARIABLES if name in child}
     command = list(argv)
     position = 0
-    while assignments and position < len(command) and Path(command[position]).name == "env":
-        position += 1
-        options_ended = False
-        while position < len(command):
-            argument = command[position]
-            if not options_ended and argument in {"-u", "--unset", "-C", "--chdir"}:
-                position += 2
-            elif not options_ended and (
-                argument in {"-i", "--ignore-environment", "-"}
-                or argument.startswith(("--unset=", "--chdir="))
-            ):
-                position += 1
-            elif not options_ended and argument == "--":
-                options_ended = True
-                position += 1
-            elif not options_ended and argument.startswith("-"):
-                raise BuildError("Cannot preserve device visibility through this env option.", 2)
-            elif "=" in argument:
-                options_ended = True
-                position += 1
-            else:
-                break
-        if position >= len(command):
-            raise BuildError("A device-constrained env command must name an executable.", 2)
-        command[position:position] = assignments
-        position += len(assignments)
+    while position < len(command) and Path(command[position]).name == "env":
+        next_position, explicit = _scan_env_layer(command, position + 1, bool(effective))
+        if next_position < 0:
+            return command
+        insert: list[str] = []
+        for name in DEVICE_VISIBILITY_VARIABLES:
+            if explicit.get(name) == "":
+                effective[name] = ""
+            elif name in effective:
+                insert.append(f"{name}={effective[name]}")
+        command[next_position:next_position] = insert
+        position = next_position + len(insert)
     return command
 
 

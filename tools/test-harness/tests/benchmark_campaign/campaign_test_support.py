@@ -56,7 +56,7 @@ def create_campaign_fixture_repo(tmp_path: Path) -> tuple[Path, str, Path, Path]
     """Create a real Git checkout containing all committed benchmark definitions and schemas."""
     repo_root = tmp_path / "repo"
     init_git_repo(repo_root)
-    shutil.copy2(_REPO_ROOT / "VERSION", repo_root / "VERSION")
+    (repo_root / "VERSION").write_text("0.1.0\n", encoding="ascii")
     shutil.copytree(_REPO_ROOT / "benchmarks", repo_root / "benchmarks", dirs_exist_ok=True)
     shutil.copytree(_REPO_ROOT / "spec", repo_root / "spec", dirs_exist_ok=True)
     head = advance_git_commit(repo_root, "fixture-ready.txt")
