@@ -22,7 +22,7 @@ pub(crate) use graph_configuration::with_execution;
 mod training_configuration;
 #[cfg(any(feature = "cpu", feature = "rocm"))]
 pub(crate) use training_configuration::training_configuration;
-#[cfg(feature = "cpu")]
+#[cfg(any(feature = "cpu", feature = "rocm"))]
 pub(crate) use training_configuration::training_configuration_with_loss;
 
 #[cfg(any(feature = "cpu", feature = "rocm"))]

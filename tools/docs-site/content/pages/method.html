@@ -1,11 +1,11 @@
-<!-- page: {"title": "How Kamerton checks its engines", "summary": "One network, one reference, fixed test cases and limits set in advance: how every engine is judged, and what counts as evidence."} -->
+<!-- page: {"title": "How Kamerton checks its engines", "summary": "One network, one reference, fixed test cases and limits: how every engine is judged, and what counts as evidence."} -->
 <div data-level="simple">
 <p class="lead">Imagine baking the same cake in {{fact:kp.engine_count|count_word}} kitchens and tasting every one against the same rulebook. Kamerton builds one neural network design {{fact:kp.engine_count|count_word}} times, in {{fact:kp.family_count|count_word}} coding languages. Each build is called an <em>engine</em>. Each engine counts once, even when it runs on both a CPU and a GPU.</p>
 <p>You pick the network size, from a tiny test up to what fits in one chip's memory. See the <a href="model-calculator.html">model calculator</a> to test sizes. Every rule on this page lives in a written rule file. Follow the links to the <a href="decisions.html">decisions page</a> for plain summaries.</p>
 <p>There are {{fact:kp.routes.benchmark_routes|int}} named benchmark routes in all. {{fact:kp.routes.both|count_word_cap}} engines have routes on both CPU and GPU. {{fact:kp.routes.gpu_only|count_word_cap}} have GPU routes only, and {{fact:kp.routes.cpu_only|count_word}} have CPU routes only. A route is just a way to run an engine, not proof it passes every check. NVIDIA hardware is not tested; all results come from one AMD test machine.</p>
 </div>
 <div data-level="expert">
-<p class="lead">{{fact:kp.engine_count|int}} engines in {{fact:kp.family_count|int}} language families implement one closed graph and are judged against one reference under rules fixed before any engine is tested. Correctness (conformance), repeatability and speed are separate questions with separate evidence. The governing files are in <code>spec/decisions/</code>; each step below links to its summary.</p>
+<p class="lead">{{fact:kp.engine_count|int}} engines in {{fact:kp.family_count|int}} language families implement one closed graph and are judged against one reference under written rules. No engine's output sets a limit. The rules did change after tests: when two engines failed on exact rounding ties, TOL-001 got a fourth variant, T (<a href="findings.html">findings</a>). Correctness (conformance), repeatability and speed are separate questions with separate evidence. The governing files are in <code>spec/decisions/</code>; each step below links to its summary.</p>
 <p>Registered benchmark routes (<code>benchmarks/route-names.json</code>): {{fact:kp.routes.both|int}} engines with CPU and GPU routes, {{fact:kp.routes.gpu_only|int}} GPU only, {{fact:kp.routes.cpu_only|int}} CPU only, {{fact:kp.routes.benchmark_routes|int}} routes in all. Each engine counts once; its CPU and GPU routes belong to one implementation. NVIDIA hardware is not tested. All machine results come from one AMD machine; <a href="limitations.html">What is verified, and known limits</a> lists the routes per device.</p>
 </div>
 
@@ -16,7 +16,7 @@
 <p>We hold three things to a high bar: the design, the code quality, and the tests. Speed claims come only from measured runs, never from guesses.</p>
 </div>
 <div data-level="expert">
-<p>The current state of the art for a deep residual MLP, as recorded in the decisions: GRAPH-001 (pre-RMSNorm residual SwiGLU blocks), OPT-STATE-001 (AdamW32 and hybrid blockwise AdamW8bit), NUMERICS-001 (BF16 storage, FP32 accumulation floor, FP32 masters and optimizer), PRNG-001 (Philox4x32-10, 1/√fan-in normal initialization with 1/√block_count on down projections). The founding goal holds the design, the engineering and the measurement to that bar. The design is state of the art; every speed or result claim comes only from measurement under the protocol below.</p>
+<p>A modern design for a deep residual MLP, as recorded in the decisions: GRAPH-001 (pre-RMSNorm residual SwiGLU blocks), OPT-STATE-001 (AdamW32 and hybrid blockwise AdamW8bit), NUMERICS-001 (BF16 storage, FP32 accumulation floor, FP32 masters and optimizer), PRNG-001 (Philox4x32-10, 1/√fan-in normal initialization with 1/√block_count on down projections). The founding goal holds the design, the engineering and the measurement to the state of the art. That is a goal, not a measured result: every speed or result claim comes only from measurement under the protocol below.</p>
 </div>
 
 <h2 id="one-network">One network design, built many times</h2>
@@ -49,7 +49,7 @@
 <h2 id="judging">How an engine is judged</h2>
 <div data-level="simple">
 <p>We check every single number an engine outputs against the reference. Shapes, counts, names, and 8-bit codes must match bit for bit.</p>
-<p>Floating-point numbers can differ in their last few digits when sums happen in a new order. A small, fixed limit says how close is close enough (<a href="decisions.html#tol-001">how close is close enough</a>). We set each limit ahead of time against a high-precision baseline, never from the engine being judged. The limit comes from {{fact:tol.legal_variant_count|count_word}} legal FP32 orders: <strong>A</strong> (separate multiplies and adds in order), <strong>P</strong> (paired sums of those products), and <strong>F</strong> (fused multiply-adds).</p>
+<p>Floating-point numbers can differ in their last few digits when sums happen in a new order. A small, fixed limit says how close is close enough (<a href="decisions.html#tol-001">how close is close enough</a>). We set each limit against a high-precision baseline, never from the engine being judged. The limit comes from {{fact:tol.legal_variant_count|count_word}} legal FP32 orders: <strong>A</strong> (separate multiplies and adds in order), <strong>P</strong> (paired sums of those products), and <strong>F</strong> (fused multiply-adds).</p>
 <p>Each checker must also prove it can catch mistakes by failing a broken test file. Last, each engine runs twice on the same chip with the same inputs, and both runs must match.</p>
 </div>
 <div data-level="expert">

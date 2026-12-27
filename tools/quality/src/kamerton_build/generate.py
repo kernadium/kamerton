@@ -105,6 +105,41 @@ def copied_products(root: Path) -> dict[str, str]:
     return products
 
 
+_PACKAGE_BYTE_COPIES: tuple[tuple[str, str, str], ...] = (
+    (
+        "canonical-reference",
+        "spec/assets/consumed-versions.json",
+        "canonical-reference/src/kamerton_canonical/configuration/consumed-versions.json",
+    ),
+    (
+        "canonical-reference",
+        "spec/optimizer-codebooks/muon-linear-momentum-f32-le-u32.hex",
+        "canonical-reference/src/kamerton_canonical/optimizer/muon/muon-linear-momentum-f32-le-u32.hex",
+    ),
+    ("canonical-reference", "LICENSE", "canonical-reference/LICENSE"),
+    ("canonical-reference", "NOTICE", "canonical-reference/NOTICE"),
+    ("src/rust/determinism", "LICENSE", "src/rust/determinism/LICENSE"),
+    ("src/rust/determinism", "NOTICE", "src/rust/determinism/NOTICE"),
+    ("src/packaging", "LICENSE", "src/packaging/rust-kamerton/LICENSE"),
+    ("src/packaging", "NOTICE", "src/packaging/rust-kamerton/NOTICE"),
+)
+
+
+def copied_byte_products(root: Path) -> dict[str, bytes]:
+    """Copy package data and attribution files as exact raw bytes without newline normalization."""
+    products: dict[str, bytes] = {}
+    for gate_dir, source_relative, destination_relative in _PACKAGE_BYTE_COPIES:
+        if not (root / gate_dir).is_dir():
+            continue
+        source = contained(root, source_relative)
+        if source.is_symlink() or not source.is_file():
+            raise BuildError(
+                f"Package byte-copy input missing: {source_relative}; expand the checkout.", 4
+            )
+        products[destination_relative] = source.read_bytes()
+    return products
+
+
 def _command_line(command: Sequence[str]) -> str:
     rendered = shlex.join(command)
     if "kamerton_quality.duplication" in command:
@@ -221,6 +256,7 @@ def _generated_assets() -> str:
                             "not the original MPFR derivation."
                         ),
                     },
+                    *_package_copy_asset_descriptors(),
                     {
                         "path": "docs/evidence/goldens/v1/objects/sha256/*/*",
                         "generator": "python -m kamerton_canonical.runner.suite.suite_cli",
@@ -258,6 +294,25 @@ def _generated_assets() -> str:
             indent=2,
         )
         + "\n"
+    )
+
+
+def _package_copy_asset_descriptors() -> tuple[dict[str, object], ...]:
+    """Describe raw-byte data and attribution copies shipped inside installable packages."""
+    return tuple(
+        {
+            "path": destination_relative,
+            "generator": "python -m kamerton_build.generate --write",
+            "inputs": [
+                "tools/quality/src/kamerton_build/**/*.py",
+                source_relative,
+            ],
+            "purpose": (
+                "Byte-exact package copy of the single editable source original; "
+                "ordinary build checks refuse any byte drift."
+            ),
+        }
+        for _, source_relative, destination_relative in _PACKAGE_BYTE_COPIES
     )
 
 
@@ -310,8 +365,9 @@ def verify(registry: Registry) -> None:
 
 
 def verify_copies(root: Path) -> None:
-    """Regenerate copied answer representations in memory and compare, without fingerprints."""
+    """Regenerate copied answer and package representations in memory and compare raw contents."""
     _verify_products(root, copied_products(root))
+    _verify_byte_products(root, copied_byte_products(root))
 
 
 def _verify_products(root: Path, expected_products: dict[str, str]) -> None:
@@ -323,6 +379,20 @@ def _verify_products(root: Path, expected_products: dict[str, str]) -> None:
             or path.read_text() != expected
             or (relative == "kamerton" and not path.stat().st_mode & 0o111)
         ):
+            raise BuildError(
+                f"Generated file stale/missing: {relative}; run "
+                "PYTHONPATH=tools/quality/src python3 -m kamerton_build.generate --write. "
+                "Generated files must reproduce their stated inputs; do not hand-edit the "
+                "output, update a fingerprint, or bypass the comparison. This invariant is "
+                "non-waivable; fix the generator/input and review any numerical change.",
+                4,
+            )
+
+
+def _verify_byte_products(root: Path, expected_products: dict[str, bytes]) -> None:
+    for relative, expected in expected_products.items():
+        path = contained(root, relative)
+        if path.is_symlink() or not path.is_file() or path.read_bytes() != expected:
             raise BuildError(
                 f"Generated file stale/missing: {relative}; run "
                 "PYTHONPATH=tools/quality/src python3 -m kamerton_build.generate --write. "
@@ -346,6 +416,12 @@ def main() -> int:
                 raise BuildError(f"Refusing generated symlink destination: {relative}")
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(expected)
+        for relative, expected_bytes in copied_byte_products(registry.root).items():
+            path = contained(registry.root, relative)
+            if path.is_symlink():
+                raise BuildError(f"Refusing generated symlink destination: {relative}")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(expected_bytes)
         (registry.root / "kamerton").chmod(0o755)
     verify(registry)
     return 0

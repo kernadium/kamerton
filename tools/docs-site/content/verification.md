@@ -83,9 +83,10 @@ per-engine runtime memory-pool settings):
   [How speed is measured](measuring-speed.html#per-engine-runtime-memory-pool-settings). Use
   `./kamerton bench probe-gpu-memory --json` to verify two-sided per-process `fdinfo` rise against a
   known allocation.
-- **Correctness binding, energy, and replay scope:** a timed training point is verified only when
-  its three correctness records (build self-test/conformance, P-step reference comparison, and
-  Fashion-MNIST learning check) are bound; otherwise it is reported `not_verified`. Energy stays
+- **Correctness binding, energy, and replay scope:** a timed training point counts as verified
+  only with three correctness records (build self-test/conformance, P-step reference comparison, and
+  Fashion-MNIST learning check). No command collects these records for a timed point, so every
+  training point is reported as not verified. Energy stays
   `not_measured` without disqualifying valid speed (see [Energy](measuring-speed.html#energy)).
   Saved session result bundles remain independently replayable through the verification commands
   below.
@@ -119,7 +120,8 @@ checks on the selected answers.
 The explicit CPU-only census uses the canonical graph and optimizer judges.
 It retains accepted wrong answers and unresolved prerequisites rather than changing limits
 to make the census pass. Empty, partial, stale or interrupted records are not a complete passing
-census. Results remain [unpublished](results.html) unless every required condition is resolved.
+census. Published results stay marked as a [preview](results.html) until every required condition is
+resolved.
 
 ## Choosing a check
 

@@ -16,7 +16,7 @@ impl<'input, G: BurnResidentGradientSource + ?Sized> BurnOptimizerStepPort<'inpu
     ) -> BurnStepResult<Self> {
         let device = context.engine.device().clone().inner();
         let mut finite = gradients
-            .resident_loss_finite()
+            .resident_pass_finite()
             .unwrap_or_else(|| Tensor::<1>::ones([1], (&device, DType::F32)).equal_elem(1.0));
         // The complete gradient registry is reduced before any candidate update is planned.
         // Retain this one device flag, not a host read or a per-parameter partial decision.

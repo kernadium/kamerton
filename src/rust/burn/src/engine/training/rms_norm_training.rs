@@ -1,6 +1,6 @@
 //! One resident bfloat16 RMSNorm training segment on Burn's ROCm route.
 
-use burn::tensor::{DType, FloatDType};
+use burn::tensor::{Bool, DType, FloatDType};
 use kamerton_configuration::NumericDataType;
 
 #[cfg(test)]
@@ -27,7 +27,7 @@ mod result;
 
 #[cfg(test)]
 use boundary::BOUNDARY_TENSOR_COUNT;
-pub(super) use boundary::{read_bfloat16_values, read_binary32_values};
+pub(super) use boundary::{read_bfloat16_values, read_binary32_values, require_finite_rows};
 #[cfg(test)]
 pub(super) use boundary::{require_dtype, upload_bfloat16_matrix};
 pub use error::BurnRmsNormTrainingError;
@@ -42,6 +42,8 @@ const FIRST_BLOCK_NORMALIZATION_SCALE: &str = "blocks.00000000.normalization_sca
 #[cfg(not(test))]
 pub(super) struct FirstBlockRmsNormGraph {
     pub(super) normalized: burn::tensor::Tensor<2>,
+    /// Mean square plus epsilon, one value for each row.
+    pub(super) root_argument: burn::tensor::Tensor<2>,
 }
 
 #[cfg(test)]
@@ -50,7 +52,18 @@ pub(super) struct FirstBlockRmsNormGraph {
     pub(super) normalization_scale: burn::tensor::Tensor<1>,
     pub(super) normalized: burn::tensor::Tensor<2>,
     pub(super) mean_square: burn::tensor::Tensor<2>,
+    pub(super) root_argument: burn::tensor::Tensor<2>,
     pub(super) inverse_root_mean_square: burn::tensor::Tensor<2>,
+}
+
+impl FirstBlockRmsNormGraph {
+    /// Tells for each row whether its statistics are finite; NaN is below no number.
+    pub(super) fn finite_rows(&self) -> burn::tensor::Tensor<2, Bool> {
+        self.root_argument
+            .clone()
+            .without_autodiff()
+            .lower_elem(f32::INFINITY)
+    }
 }
 
 /// Executes the first block's RMSNorm forward and reverse on resident Burn ROCm tensors.
@@ -318,6 +331,7 @@ pub(super) fn build_stored_rms_norm_graph_with_prepared_scale(
         normalized,
         #[cfg(test)]
         mean_square,
+        root_argument: shifted,
         #[cfg(test)]
         inverse_root_mean_square,
     }

@@ -197,6 +197,7 @@ include("native_phase_ingress_tests.jl")
 include("canonical/test_support.jl")
 include("../calibrated/calibrated_reactant_tests.jl")
 include("graph/prediction_preserved_args_tests.jl")
+include("graph/compiled_program_memory_tests.jl")
 
 include("../port_operation_ambiguity_tests.jl")
 

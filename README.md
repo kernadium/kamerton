@@ -38,7 +38,8 @@ anything.
 ```
 
 `setup` is the explicit dependency-download step. Builds and tests run offline and refuse
-missing dependencies. Replace `--engine` with `--family` to select a language family.
+missing dependencies. Tests also need the stored answers, a separate download described
+below: set `KAMERTON_ANSWERS_ROOT` before `build`. Replace `--engine` with `--family` to select a language family.
 For discovery, `./kamerton list --json` lists engine identities, checkout locations and
 registered commands. Its `route_scope` describes the checks' CPU/GPU scope, not a complete
 backend capability or qualification matrix. Build the [local documentation](tools/docs-site/README.md)
@@ -57,7 +58,18 @@ Existing installs made from the current lock files are found again and reused.
 
 What the checks verify, scenario by scenario, and the limits we already know about are listed on
 [What is verified, and known limits](tools/docs-site/content/limitations.md). Read it before
-reading any result. Our correctness check before every timing remains mandatory.
+reading any result. The benchmark compares forward outputs with the reference after the timing;
+training outputs are not compared.
+
+## Install a package
+
+Two parts of the project can be installed without the repository:
+
+- **Python:** `pip install kamerton` installs the readable reference, `import kamerton_canonical`.
+  It needs Python 3.14.
+- **Rust:** `cargo add kamerton` adds reproducible random numbers, `kamerton::determinism`.
+
+The engines, the benchmarks and the stored answers are only in the repository.
 
 ## Run the benchmark
 
@@ -81,8 +93,10 @@ points. When it continues an interrupted run, it reuses the verified references 
   --state-root build/benchmark/run1 \
   --device cpu
 
-# All 21 routes, exporting closed public results outside the checkout:
-./kamerton bench run-benchmark \
+# All 21 routes, exporting closed public results outside the checkout. The GPU routes need the GPU
+# to themselves, so the command runs under a lock on a second file:
+export KAMERTON_GPU_AUTHORITY=/tmp/kamerton-gpu.lock
+flock --exclusive "$KAMERTON_GPU_AUTHORITY" ./kamerton bench run-benchmark \
   --lock /tmp/kamerton-benchmark.lock \
   --state-root build/benchmark/run1 \
   --output-directory /path/outside/checkout/results-export \

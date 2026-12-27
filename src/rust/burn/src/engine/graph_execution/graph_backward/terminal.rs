@@ -22,7 +22,7 @@ pub(crate) struct ResidentBurnGradientRegistry {
     configuration_sha256: String,
     batch_identity: String,
     source_parameter_generation_id: super::super::BurnParameterGenerationId,
-    pub(super) loss_finite: Option<Tensor<1, Bool>>,
+    pub(super) pass_finite: Option<Tensor<1, Bool>>,
 }
 
 /// Runtime-specific immutable tensor view borrowed by the rust_burn optimizer adapter.
@@ -39,8 +39,9 @@ pub(crate) trait BurnResidentGradientSource {
         index: u64,
     ) -> Result<(String, TensorShape), BurnGradientSourceError>;
     fn resident_tensor(&self, index: usize) -> Option<&RankedTensor>;
-    /// Loss-free imported gradients have no loss receipt; training carries its resident flag.
-    fn resident_loss_finite(&self) -> Option<Tensor<1, Bool>> {
+    /// Whether the forward pass of these gradients met only finite values; imported gradients have
+    /// no such pass.
+    fn resident_pass_finite(&self) -> Option<Tensor<1, Bool>> {
         None
     }
 }
@@ -59,8 +60,8 @@ pub(in crate::engine) struct ResidentBackwardTerminal {
 macro_rules! impl_burn_resident_gradient_source {
     ($registry:ty) => {
         impl BurnResidentGradientSource for $registry {
-            fn resident_loss_finite(&self) -> Option<Tensor<1, Bool>> {
-                self.loss_finite.clone()
+            fn resident_pass_finite(&self) -> Option<Tensor<1, Bool>> {
+                self.pass_finite.clone()
             }
 
             fn source_configuration_sha256(&self) -> &str {
@@ -254,7 +255,7 @@ fn parameter_gradients(
         });
     }
     Ok(ResidentBurnGradientRegistry {
-        loss_finite: None,
+        pass_finite: None,
         entries: pending.into_boxed_slice(),
         configuration_sha256: copy_text(configuration_sha256)?,
         batch_identity: copy_text(batch_identity)?,
@@ -314,7 +315,7 @@ fn assemble_result(
         input_values: input_values.into_boxed_slice(),
         input_tensor,
         gradient_registry: BurnGradientRegistry {
-            loss_finite: resident.loss_finite,
+            pass_finite: resident.pass_finite,
             entries: entries.into_boxed_slice(),
             configuration_sha256: resident.configuration_sha256,
             batch_identity: resident.batch_identity,

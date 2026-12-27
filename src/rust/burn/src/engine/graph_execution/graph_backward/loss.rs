@@ -1,6 +1,6 @@
 //! Configuration-selected wide loss on rust_burn's retained bfloat16 prediction tape.
 
-use burn::tensor::{DType, Device, FloatDType, Int, Tensor, TensorData};
+use burn::tensor::{Bool, DType, Device, FloatDType, Int, Tensor, TensorData};
 use kamerton_configuration::LossIdentity;
 
 use super::super::graph_forward::graph::GraphDimensions;
@@ -145,6 +145,25 @@ pub(super) fn build_prediction(
         });
     }
     Ok(LossGraph { loss, identity })
+}
+
+/// Decides on the device whether the loss and the statistics of every row are finite.
+///
+/// The rows need a decision of their own: a row that the normalizations turned into zeros gives an
+/// ordinary loss.
+pub(super) fn pass_is_finite(
+    loss: &Tensor<1>,
+    finite_rows: Option<&Tensor<2, Bool>>,
+) -> Tensor<1, Bool> {
+    let finite_loss = loss.clone().without_autodiff().is_finite();
+    match finite_rows {
+        Some(rows) => {
+            // CubeCL reduces one axis at a time, so the rows are reduced as a vector.
+            let row_count = rows.dims()[0];
+            finite_loss.bool_and(rows.clone().reshape([row_count]).all())
+        }
+        None => finite_loss,
+    }
 }
 
 pub(super) const fn configured_identity(target: &BurnGraphTarget<'_>) -> LossIdentity {

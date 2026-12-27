@@ -53,7 +53,7 @@ from .routes import (
 )
 
 FORMAT_VERSION = 1
-V011_VERSION = "0.1.1"
+REUSED_V010_RESULTS_VERSIONS = frozenset({"0.1.1", "0.1.2"})
 V010_PUBLIC_VERSION = "0.1.0"
 V010_PUBLIC_COMMIT = "3123e161705620e6e556cc0aa5d2113a0e122186"
 V010_PUBLIC_TREE = "61a2f61c2eb87ab0c9b6adcd9ca56abc4fa223af"
@@ -160,12 +160,12 @@ def is_pinned_v010_result(row: JsonObject) -> bool:
 
 
 def _validate_kamerton_version(row: JsonObject, version: str, *, require_pinned_v010: bool) -> None:
-    if version == V011_VERSION and require_pinned_v010:
+    if version in REUSED_V010_RESULTS_VERSIONS and require_pinned_v010:
         if not is_pinned_v010_result(row):
             raise BenchmarkError(
                 "BENCH_PUBLIC_RESULT_VERSION",
-                "Kamerton 0.1.1 site results admit only exact public v0.1.0 results with pinned "
-                f"commit {V010_PUBLIC_COMMIT} and tree {V010_PUBLIC_TREE}",
+                f"Kamerton {version} site results admit only exact public v{V010_PUBLIC_VERSION} "
+                f"results with pinned commit {V010_PUBLIC_COMMIT} and tree {V010_PUBLIC_TREE}",
             )
         return
     if row["kamerton_version"] != version:
@@ -490,12 +490,12 @@ __all__ = [
     "PREVIEW_POINTS",
     "REASON_DESCRIPTIONS",
     "REQUIRED_DEFECT_IDS_BY_ROUTE",
+    "REUSED_V010_RESULTS_VERSIONS",
     "SCALING_NOT_ASSESSED_NOTE",
     "SCALING_OUTSIDE_BAND_NOTE",
     "V010_PUBLIC_COMMIT",
     "V010_PUBLIC_TREE",
     "V010_PUBLIC_VERSION",
-    "V011_VERSION",
     "WARMUP_NOT_ASSESSED_NOTE",
     "is_pinned_v010_result",
     "required_defect_ids",

@@ -17,7 +17,7 @@ from pathlib import Path
 from threading import Event, Timer
 from typing import BinaryIO
 
-from kamerton_build import pinned_cpu
+from kamerton_build import configure_reuse, pinned_cpu
 
 from . import command_supervisor, integrated_gpu_authority, lane_locks, machine_concurrency
 from .execution_cancellation import (
@@ -162,6 +162,27 @@ class _ErrorLines:
         return bytes(forwardable)
 
 
+def _prepared_launch(
+    argv: Sequence[str], env: Mapping[str, str], route: StreamRoute, cwd: Path
+) -> tuple[Sequence[str], Mapping[str, str], StreamRoute]:
+    """Apply the GPU authority and the thread limit of the present context to one launch.
+
+    A fresh C++ configure gets no thread limit: it compiles only small probes, and its recorded
+    environment must not change with the number of commands that run side by side."""
+    argv, env, route = integrated_gpu_authority.apply_to_launch(argv, env, route, cwd=cwd)
+    thread_limit = machine_concurrency.active_thread_limit()
+    if thread_limit is not None and configure_reuse.configure_roots(cwd, argv) is None:
+        env = machine_concurrency.apply_thread_bounds(argv, env, thread_limit)
+    return argv, env, route
+
+
+def launch_environment(
+    argv: Sequence[str], env: Mapping[str, str], *, cwd: Path
+) -> Mapping[str, str]:
+    """The environment that run_forwarded gives to this command in the present context."""
+    return _prepared_launch(argv, env, StreamRoute(), cwd)[1]
+
+
 def run_forwarded(
     argv: Sequence[str],
     *,
@@ -179,16 +200,11 @@ def run_forwarded(
     one command's output stays readable on its own while side-by-side siblings share the
     forwarded streams. A command pinning OpenBLAS kernels this CPU cannot run never starts.
     """
-    argv, env, resolved_route = integrated_gpu_authority.apply_to_launch(
-        argv, env, route or StreamRoute(), cwd=cwd
-    )
+    argv, env, resolved_route = _prepared_launch(argv, env, route or StreamRoute(), cwd)
     lane_fds = lane_locks.active_lane_descriptors()
     if lane_fds:
         merged_fds = tuple(dict.fromkeys((*resolved_route.inherited_descriptors, *lane_fds)))
         resolved_route = replace(resolved_route, inherited_descriptors=merged_fds, supervised=True)
-    thread_limit = machine_concurrency.active_thread_limit()
-    if thread_limit is not None:
-        env = machine_concurrency.apply_thread_bounds(argv, env, thread_limit)
     refusal = pinned_cpu.command_refusal(argv, env)
     if refusal is not None:
         return _refuse_before_launch(refusal, log_stem)

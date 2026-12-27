@@ -32,7 +32,7 @@ From the repository root:
 ./kamerton test --engine rust_cubecl
 ```
 
-As an unregistered convenience on a CPU-only host without a GPU, run the dev-only CubeCL CPU unit test double from `src/rust` so `src/rust/.cargo/config.toml` applies:
+As an unregistered convenience on a CPU-only host without a GPU, run the dev-only CubeCL CPU unit test double from `src/rust` so `src/rust/.cargo/config.toml` applies. This build needs the LLVM bundle too, so set `XDG_DATA_HOME` and `KAMERTON_LLVM_BUNDLE_CACHE` first, as [LLVM-BUNDLE.md](LLVM-BUNDLE.md) describes:
 
 ```sh
 (cd src/rust && cargo +1.100.1 test -p kamerton-cubecl --lib)

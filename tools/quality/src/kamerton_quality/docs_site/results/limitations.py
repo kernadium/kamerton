@@ -29,6 +29,33 @@ PYTORCH_LIMITATIONS_PARAGRAPH = (
     "native AVX-512 BF16 instructions. Some of our CPU routes widen operands and multiply in "
     "FP32; we did not trace every route or shape."
 )
+# Bound strictly to the published Dec 12-13 v0.1.0 results revision; replace on remeasurement.
+V010_PUBLIC_RESULTS_REVISION = "918e034a7a7c40befac2e5d6c80dd5c86dcf8087"
+V010_JAX_GPU_TRAINING_PROFILE_ID = "network_2_batch16384_adamw32"
+V010_PYTORCH_BF16_BATCH1_PROFILE_ID = "diagnostic_network_2_batch1_existing_2a_streams"
+V010_PYTORCH_AUTOCAST_NOTE = (
+    "For BF16 prediction, this run used autocast. It converted the FP32 weight matrices to "
+    "BF16 on every call (50 matrices for network 2), even at batch size 1. These conversions "
+    "can be done once at load time instead. We have not measured the effect on these times."
+)
+V010_PYTORCH_LIMITATIONS_PARAGRAPH = (
+    "PyTorch ran in eager mode without torch.compile, with this benchmark's BF16 and thread "
+    "settings. ROCm TunableOp was off; AdamW used its default, non-fused implementation. "
+    f"{V010_PYTORCH_AUTOCAST_NOTE} "
+    "The harness sets KMP_AFFINITY=disabled on the PyTorch CPU and ROCm routes so the ROCm OpenMP "
+    "runtime leaves the main thread's assigned CPU mask unchanged. Each result records its own "
+    "thread environment. In a focused CPU linear-layer probe on this processor, oneDNN used "
+    "native AVX-512 BF16 instructions. Some of our CPU routes widen operands and multiply in "
+    "FP32; we did not trace every route or shape."
+)
+V010_JAX_GPU_TUNING_NOTE = (
+    "In this run all 315 saved compiler choices matched the first candidate. We cannot tell "
+    "whether tuning found the fastest kernels. The benchmark used the host clock to time the "
+    "kernels that ran."
+)
+V010_STORED_ROUTE_TIME_NOTES: Mapping[str, tuple[str, CodeOwner]] = {
+    "python-jax-gpu": (V010_JAX_GPU_TUNING_NOTE, "unknown"),
+}
 _OWNER_LABELS: dict[CodeOwner, str] = {
     "project": "our engine code",
     "framework": "framework code",
@@ -88,6 +115,7 @@ def format_slow_engine_limitations_markdown(
     entries: Sequence[SlowEngineLimitation],
     *,
     include_pytorch_scope: bool = True,
+    pytorch_scope_paragraph: str = PYTORCH_LIMITATIONS_PARAGRAPH,
 ) -> str:
     """Render per-route time attribution notes and the verbatim PyTorch comparison scope."""
     lines = [
@@ -111,7 +139,7 @@ def format_slow_engine_limitations_markdown(
             f"{where} | {owner} |"
         )
     if include_pytorch_scope:
-        lines.extend(("", "### PyTorch comparison scope", "", PYTORCH_LIMITATIONS_PARAGRAPH))
+        lines.extend(("", "### PyTorch comparison scope", "", pytorch_scope_paragraph))
     return "\n".join(lines)
 
 
@@ -175,13 +203,57 @@ def slow_engine_notes_from_design_reasons(
     return tuple(notes)
 
 
+def v010_stored_result_notes(
+    *,
+    strict_reused_v010: bool,
+    results_revision: str,
+    measured_rows: Sequence[tuple[str, str, str, str]],
+) -> tuple[dict[str, tuple[str | None, CodeOwner]] | None, str]:
+    """Return v0.1.0 stored-result route notes and PyTorch paragraph only for the pinned run.
+
+    Each tuple in measured_rows is (route_id, engine_id, number_type, profile_id) for rows
+    with status "preview".
+    """
+    if not strict_reused_v010 or results_revision != V010_PUBLIC_RESULTS_REVISION:
+        return None, PYTORCH_LIMITATIONS_PARAGRAPH
+    has_jax_training = any(
+        route_id == "python-jax-gpu" and profile_id == V010_JAX_GPU_TRAINING_PROFILE_ID
+        for route_id, _engine_id, _number_type, profile_id in measured_rows
+    )
+    has_pytorch_bf16_batch1 = any(
+        engine_id == "python_pytorch"
+        and number_type == "bf16"
+        and profile_id == V010_PYTORCH_BF16_BATCH1_PROFILE_ID
+        for _route_id, engine_id, number_type, profile_id in measured_rows
+    )
+    route_notes: dict[str, tuple[str | None, CodeOwner]] | None = (
+        {"python-jax-gpu": V010_STORED_ROUTE_TIME_NOTES["python-jax-gpu"]}
+        if has_jax_training
+        else None
+    )
+    pytorch_paragraph = (
+        V010_PYTORCH_LIMITATIONS_PARAGRAPH
+        if has_pytorch_bf16_batch1
+        else PYTORCH_LIMITATIONS_PARAGRAPH
+    )
+    return route_notes, pytorch_paragraph
+
+
 __all__ = [
     "NOT_YET_KNOWN",
     "PYTORCH_LIMITATIONS_PARAGRAPH",
     "REVIEWED_ROUTE_TIME_NOTES",
+    "V010_JAX_GPU_TRAINING_PROFILE_ID",
+    "V010_JAX_GPU_TUNING_NOTE",
+    "V010_PUBLIC_RESULTS_REVISION",
+    "V010_PYTORCH_AUTOCAST_NOTE",
+    "V010_PYTORCH_BF16_BATCH1_PROFILE_ID",
+    "V010_PYTORCH_LIMITATIONS_PARAGRAPH",
+    "V010_STORED_ROUTE_TIME_NOTES",
     "WHERE_TIME_GOES_HEADING",
     "CodeOwner",
     "SlowEngineLimitation",
     "format_slow_engine_limitations_markdown",
     "slow_engine_notes_from_design_reasons",
+    "v010_stored_result_notes",
 ]

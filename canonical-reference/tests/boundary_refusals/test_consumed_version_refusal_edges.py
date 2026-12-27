@@ -102,27 +102,32 @@ def test_should_refuse_version_pairs_when_their_grammar_or_order_is_invalid(
     [
         pytest.param("missing", "declaration is missing", id="missing-declaration"),
         pytest.param("symlink", "declaration is missing", id="symlinked-declaration"),
+        pytest.param("invalid-utf8", "declaration is invalid", id="invalid-utf8-declaration"),
+        pytest.param("invalid-json", "declaration is invalid", id="invalid-json-declaration"),
         pytest.param("indented", "is not canonical", id="non-canonical-declaration"),
     ],
 )
 def test_should_refuse_the_declaration_when_its_file_is_not_canonical_regular_bytes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, state: str, message: str
 ) -> None:
-    # Given: a stand-in checkout whose declaration is absent, linked or re-indented.
-    real_root = Path(versions_module.__file__).resolve().parents[4]
-    payload = (real_root / versions_module.SOURCE_VERSION_PATH).read_bytes()
-    declaration = tmp_path / versions_module.SOURCE_VERSION_PATH
-    declaration.parent.mkdir(parents=True)
+    # Given: a stand-in module folder whose adjacent declaration is absent, linked or malformed.
+    payload = Path(versions_module.__file__).with_name("consumed-versions.json").read_bytes()
+    module_file = tmp_path / "canonical-reference/src/kamerton_canonical/configuration/module.py"
+    module_file.parent.mkdir(parents=True)
+    declaration = module_file.with_name("consumed-versions.json")
     if state == "symlink":
         target = tmp_path / "elsewhere.json"
         target.write_bytes(payload)
         declaration.symlink_to(target)
+    elif state == "invalid-utf8":
+        declaration.write_bytes(b"\xff\xfe")
+    elif state == "invalid-json":
+        declaration.write_bytes(b"{not-json")
     elif state == "indented":
         declaration.write_text(json.dumps(json.loads(payload), indent=1), encoding="utf-8")
-    module_file = tmp_path / "canonical-reference/src/kamerton_canonical/configuration/module.py"
     monkeypatch.setattr(versions_module, "__file__", str(module_file))
-    # When: the shared declaration is read from that checkout.
-    # Then: only the single canonical regular file can supply consumed meanings.
+    # When: the adjacent declaration is read from that module directory.
+    # Then: only the canonical regular file beside the module can supply consumed meanings.
     with pytest.raises(CanonicalReferenceError, match=message):
         current_consumed_versions()
 

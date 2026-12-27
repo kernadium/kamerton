@@ -90,7 +90,7 @@ def test_should_make_the_same_objects_when_the_configuration_is_reused(
     # The front door runs every native command with SOURCE_DATE_EPOCH=0. GNU ranlib still writes
     # the current time into an archive's symbol-table member, so the tiny project passes -D.
     tool_path = _toolchain_path()
-    environment = {**os.environ, "PATH": tool_path, "SOURCE_DATE_EPOCH": "0"}
+    environment = {"PATH": tool_path, "SOURCE_DATE_EPOCH": "0"}
     root = _repository(tmp_path)
     runs: list[list[str]] = []
 
@@ -101,7 +101,9 @@ def test_should_make_the_same_objects_when_the_configuration_is_reused(
         return _run([argv], base, environment)[0]
 
     monkeypatch.setattr(native_rows, "run_logged", real_run)
-    monkeypatch.setattr(native_rows, "child_environment", lambda *_args: {"PATH": tool_path})
+    monkeypatch.setattr(
+        native_rows, "child_environment", lambda *_args, **_slot: {"PATH": tool_path}
+    )
     stem = tmp_path / "log"
     build = ["cmake", "--build", BUILD]
     run = native_rows.run_row_reusing_configuration

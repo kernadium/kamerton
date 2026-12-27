@@ -53,8 +53,92 @@ function assert_single_store_rounding(backend)
         @test stored_word(gate) == 0x3f80
         @test stored_word(incoming_gradient) == 0x3fce
     end
+    assert_nearest_even_activation_store(backend)
+    assert_shared_activation_gradient_store(backend)
+    assert_weight_store(backend)
     assert_reduced_parameter_gradient_storage(backend)
     assert_absent_output_bias_gradient(backend)
+end
+
+"""Return FP32 values around every BF16 word and the word that nearest-even rounding stores."""
+function activation_store_cases()
+    values, expected_words = Float32[], UInt16[]
+    for word = UInt32(0x0000):UInt32(0xffff), dropped in (0x0000, 0x7fff, 0x8000, 0x8001)
+        value = reinterpret(Float32, (word << 16) | dropped)
+        rounds_up = dropped > 0x8000 || (dropped == 0x8000 && isodd(word))
+        push!(values, value)
+        push!(expected_words, isnan(value) ? 0x7fc0 : UInt16(word + rounds_up))
+    end
+    return values, expected_words
+end
+
+function assert_nearest_even_activation_store(backend)
+    @testset "Should store the nearest even BF16 word when an activation is any BF16 value or lies around a tie on $backend" begin
+        # Given: every BF16 word with four lower halves: zero, just below the tie, the tie and
+        # just above it. Integer arithmetic on the word gives the answer.
+        values, expected_words = activation_store_cases()
+        placed = Kamerton.backend_array(backend, reshape(values, :, 4))
+
+        # When: the backend stores them as one activation.
+        store = Kamerton.backend_compile_step(
+            backend,
+            activation -> Kamerton.compute_activation_store(Core.BFloat16, activation),
+        )
+        stored = Kamerton.backend_execution_scope(backend) do
+            Kamerton.backend_to_host(backend, store(placed))
+        end
+
+        # Then: zero signs, subnormals and infinities keep their words; NaN only stays NaN.
+        @test eltype(stored) === Core.BFloat16
+        stored_words = map(vec(reinterpret(UInt16, stored))) do word
+            (word & 0x7fff) > 0x7f80 ? 0x7fc0 : word
+        end
+        @test count(stored_words .!= expected_words) == 0
+    end
+end
+
+"""Two layers read one stored activation; their weights are the gradients they send back."""
+function two_reader_loss(inputs, gain, first_weights, second_weights)
+    stored = Kamerton.compute_activation_store(Core.BFloat16, inputs .* gain)
+    return sum(Kamerton.compute_cast(Float32, stored) .* first_weights) +
+           sum(Kamerton.compute_cast(Float32, stored) .* second_weights)
+end
+
+function assert_shared_activation_gradient_store(backend)
+    @testset "Should round each reader's gradient and their sum to BF16 when two layers read one activation on $backend" begin
+        # Given: gradients in steps of the BF16 spacing above one. Rounded first, the rows sum to
+        # the ties 2 + 3 steps and 2 + 1 step; unrounded sums would both store 2 + 2 steps.
+        spacing = 2.0f0^-7
+        place(values) = Kamerton.backend_array(backend, reshape(values, 2, 1))
+        first_weights = place(Float32[1+1.6f0*spacing, 1+1.4f0*spacing])
+        second_weights = place(Float32[1+0.6f0*spacing, 1+0.4f0*spacing])
+        inputs = place(Float32[1, 1])
+        gain = place(fill(1 + 2.0f0^-17, 2))
+        enzyme = Base.get_extension(Kamerton, :KamertonEnzymeExt)
+
+        # When: differentiate the store and the FP32 product in front of it.
+        function reverse_readers(inputs, gain, first_weights, second_weights)
+            return enzyme._compute_stage_vjp2(
+                two_reader_loss,
+                inputs,
+                zero(inputs),
+                gain,
+                zero(gain),
+                first_weights,
+                second_weights,
+            )
+        end
+        execute = Kamerton.backend_compile_step(backend, reverse_readers)
+        input_gradient, gain_gradient = Kamerton.backend_execution_scope(backend) do
+            execute(inputs, gain, first_weights, second_weights)
+        end
+
+        # Then: the unit inputs show the stored sums 2 + 4 steps and 2. The other gradient is
+        # their FP32 product with the gain, whose low bits no further store may remove.
+        words(values) = vec(reinterpret(UInt32, Kamerton.backend_to_host(backend, values)))
+        @test words(gain_gradient) == UInt32[0x40020000, 0x40000000]
+        @test words(input_gradient) == UInt32[0x40020041, 0x40000040]
+    end
 end
 
 function assert_absent_output_bias_gradient(backend)
@@ -134,5 +218,45 @@ function assert_reduced_parameter_gradient_storage(backend)
         @test reinterpret(UInt16, Kamerton.backend_to_host(backend, inputs)) == input_words
         @test reinterpret(UInt16, Kamerton.backend_to_host(backend, incoming)) ==
               gradient_words
+    end
+end
+
+"""A product with rounded weights; the other factor is the gradient of those weights."""
+rounded_weight_loss(weights, cotangents) =
+    sum(Kamerton.compute_param_quantize_f32(Core.BFloat16, weights) .* cotangents)
+
+function assert_weight_store(backend)
+    @testset "Should round a weight to BF16 with its zero sign and return its gradient unrounded when a product reads it on $backend" begin
+        # Given: both zeros, a value above a tie and an odd and an even tie. No cotangent is a
+        # BF16 value.
+        place(values) = Kamerton.backend_array(backend, values)
+        words(values) = reinterpret(UInt32, Kamerton.backend_to_host(backend, values))
+        weight_words = UInt32[0x80000000, 0x00000000, 0x3f808001, 0xbf818000, 0x3f828000]
+        cotangent_words = UInt32[0x3f800001, 0xbf7fffff, 0x40490fdb, 0x3eaaaaab, 0xc02df854]
+        weights = place(Array(reinterpret(Float32, weight_words)))
+        cotangents = place(Array(reinterpret(Float32, cotangent_words)))
+        enzyme = Base.get_extension(Kamerton, :KamertonEnzymeExt)
+
+        # When: round the weights, and differentiate a product with the rounded weights.
+        function round_and_reverse(weights, cotangents)
+            rounded = Kamerton.compute_param_quantize_f32(Core.BFloat16, weights)
+            gradient, _ = enzyme._compute_stage_vjp2(
+                rounded_weight_loss,
+                weights,
+                zero(weights),
+                cotangents,
+                zero(cotangents),
+            )
+            return rounded, gradient
+        end
+        execute = Kamerton.backend_compile_step(backend, round_and_reverse)
+        rounded, gradient = Kamerton.backend_execution_scope(backend) do
+            execute(weights, cotangents)
+        end
+
+        # Then: ties go to the even word, and every gradient word arrives as it was sent.
+        @test words(rounded) ==
+              UInt32[0x80000000, 0x00000000, 0x3f810000, 0xbf820000, 0x3f820000]
+        @test words(gradient) == cotangent_words
     end
 end

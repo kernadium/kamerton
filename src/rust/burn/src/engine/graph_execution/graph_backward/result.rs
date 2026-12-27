@@ -48,7 +48,7 @@ pub struct BurnGradientRegistry {
     pub(super) configuration_sha256: String,
     pub(super) batch_identity: String,
     pub(super) source_parameter_generation_id: BurnParameterGenerationId,
-    pub(super) loss_finite: Option<Tensor<1, Bool>>,
+    pub(super) pass_finite: Option<Tensor<1, Bool>>,
 }
 
 impl BurnGradientRegistry {

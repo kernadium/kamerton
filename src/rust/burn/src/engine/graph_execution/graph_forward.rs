@@ -9,7 +9,7 @@ use crate::{BurnGraphStage, BurnGraphTensorRole};
 
 use super::InitializedBurnEngine;
 use super::rms_norm_training::{
-    read_bfloat16_values, read_binary32_values, require_execution_data_types,
+    read_bfloat16_values, read_binary32_values, require_execution_data_types, require_finite_rows,
     require_selected_runtime_route,
 };
 
@@ -31,6 +31,9 @@ pub(in crate::engine) mod retained;
 #[cfg(all(test, feature = "rocm"))]
 #[path = "graph_forward/when_persisted_cache_is_reversed_tests.rs"]
 mod when_persisted_cache_is_reversed_tests;
+#[cfg(all(test, any(feature = "cpu", feature = "rocm")))]
+#[path = "graph_forward/when_row_statistics_overflow_tests.rs"]
+pub(in crate::engine) mod when_row_statistics_overflow_tests;
 pub(crate) use cache_codec::validate_activation_cache_records;
 pub use cache_codec::{ActivationCacheError, export_activation_cache};
 pub(crate) use cache_restore::restore_activation_cache;
@@ -42,7 +45,8 @@ pub(crate) use result::{
     BurnForwardSnapshotAuthority, BurnResidentForwardResult, ForwardAuthority,
 };
 
-const PREDICTION_BOUNDARY_TENSOR_COUNT: usize = 1;
+/// The prediction and, for each of its rows, whether the statistics of that row are finite.
+const PREDICTION_BOUNDARY_TENSOR_COUNT: usize = 2;
 
 struct PreparedGraph {
     graph: graph::GraphCandidate,
@@ -65,7 +69,9 @@ struct PreparedForward {
 /// adds the widened selected-store bias, then stores once. Each projection uses its resolved
 /// Burn route; source selection alone does not attest emitted GPU instructions or qualification.
 ///
-/// Only the final prediction crosses one terminal transaction. The complete tape, parameter
+/// Only the final prediction and one truth value for each row cross one terminal transaction. A
+/// row is refused there when its RMSNorm statistics are not finite: the squares of a finite row can
+/// overflow, and the normalization would then return zeros. The complete tape, parameter
 /// leaves, generation, caller-authenticated input-plus-target batch identity, and logical cache
 /// roster are adopted atomically after that boundary succeeds. A later successful forward
 /// supersedes the prior one-use authority, while a failed replacement preserves it. The configured
@@ -182,6 +188,7 @@ fn forward_selected(
     let graph::GraphCandidate {
         retained,
         cache_invocations,
+        ..
     } = graph;
     let cache = result::activation_cache(result.publication.clone(), cache_invocations);
     let state = RetainedForwardState::new(retained, cache);
@@ -216,8 +223,9 @@ fn prepare(
         retain_diagnostics,
         retain_cache,
     )?;
-    let transaction =
-        Transaction::default().register(graph.prediction().clone().without_autodiff());
+    let transaction = Transaction::default()
+        .register(graph.prediction().clone().without_autodiff())
+        .register(graph.finite_rows.clone());
     let boundary = engine.complete_transaction(transaction);
     #[cfg(test)]
     crate::transfer_observation::prediction();
@@ -228,13 +236,18 @@ fn prepare(
         detail: format!("{error:?}"),
     })?;
     let boundary_count = boundary.len();
-    let [prediction] = <[TensorData; PREDICTION_BOUNDARY_TENSOR_COUNT]>::try_from(boundary)
-        .map_err(
+    let [prediction, finite_rows] =
+        <[TensorData; PREDICTION_BOUNDARY_TENSOR_COUNT]>::try_from(boundary).map_err(
             |_boundary| BurnGraphForwardError::BoundaryTensorCountMismatch {
                 expected: PREDICTION_BOUNDARY_TENSOR_COUNT,
                 actual: boundary_count,
             },
         )?;
+    require_finite_rows(
+        &finite_rows,
+        BurnGraphStage::RmsRootArgument,
+        dimensions.batch_size,
+    )?;
     let (output_values, storage_data_type) =
         prediction_values(&prediction, dimensions.output_count()?)?;
     let publication = result::publication(
@@ -340,6 +353,7 @@ pub(crate) fn forward_resident(
     let graph::GraphCandidate {
         retained,
         cache_invocations,
+        ..
     } = graph;
     let cache = result::activation_cache(publication.clone(), cache_invocations);
     let state = RetainedForwardState::new(retained, cache);

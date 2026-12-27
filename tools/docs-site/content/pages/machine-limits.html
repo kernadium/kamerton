@@ -48,7 +48,7 @@
 
 <h2 id="probes">How the measured-reference probes work</h2>
 <div data-level="simple">
-<p>This repository has CPU and AMD GPU measured-reference probes. Kept results on the test box run these probes and publish their measured references beside each result. Any unmeasured cell stays marked clearly. Here is how they work:</p>
+<p>This repository has CPU and AMD GPU measured-reference probes. Kept results on the test box run these probes and publish their measured references beside each result. In the first published results, only the GPU rows have a measured reference: the CPU probe did not build at that time. Any unmeasured cell stays marked clearly. Here is how the probes work:</p>
 <ul>
 <li><strong>Matrix probes:</strong> time big FP32 and BF16 matrix math on CPU and GPU. They use standard libraries with no quiet swap.</li>
 <li><strong>Memory probes:</strong> time copying big blocks of memory on CPU and GPU. CPU blocks are over four times the cache size so data comes from main memory.</li>

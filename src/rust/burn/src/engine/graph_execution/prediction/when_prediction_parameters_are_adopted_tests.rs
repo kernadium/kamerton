@@ -2,6 +2,7 @@
 
 use super::when_resident_prediction_is_executed_tests::engine;
 use super::{BurnResidentPredictionError, BurnResidentPredictionOwner};
+use crate::engine::graph_forward::when_row_statistics_overflow_tests::edit_parameter;
 use crate::engine::{
     BurnEngineStateArtifact, BurnEngineStateError, BurnGraphForwardResult,
     BurnParameterInitializationError, BurnParameterRegistry, InitializedBurnEngine, dump_state,
@@ -9,6 +10,7 @@ use crate::engine::{
 };
 use kamerton_contracts::v1::TensorShape;
 use kamerton_cryptography::sha256_hex;
+use rstest::rstest;
 use std::error::Error;
 
 fn bits(output: &BurnGraphForwardResult) -> Vec<u32> {
@@ -19,9 +21,11 @@ fn bits(output: &BurnGraphForwardResult) -> Vec<u32> {
         .collect()
 }
 
-#[rstest::rstest]
+#[rstest]
+#[case::bf16("bf16")]
+#[case::fp32("fp32")]
 fn should_adopt_complete_compute_views_when_a_new_generation_is_authenticated(
-    #[values("bf16", "fp32")] dtype: &str,
+    #[case] dtype: &str,
 ) -> Result<(), Box<dyn Error>> {
     // Given: two independent loaded generations and the replacement's ordinary prediction.
     let mut owner = BurnResidentPredictionOwner::new(engine(dtype, true, 7)?)?;
@@ -47,34 +51,17 @@ fn should_adopt_complete_compute_views_when_a_new_generation_is_authenticated(
 
 fn with_bias(dtype: &str, bias: f32) -> Result<InitializedBurnEngine, Box<dyn Error>> {
     let mut source = engine(dtype, true, 7)?;
-    let plan = kamerton_configuration::ParameterShapePlan::new(&source.model_configuration);
-    let mut parameters = Vec::new();
-    for ordinal in 0..plan.parameter_count() {
-        let descriptor = plan.descriptor(ordinal)?;
-        let entry = source
-            .parameter_registry
-            .get(descriptor.canonical_name())
-            .ok_or("missing parameter")?;
-        let data = if let Some(tensor) = entry.rank_one_tensor() {
-            tensor.clone().without_autodiff().into_data()
-        } else if let Some(tensor) = entry.rank_two_tensor() {
-            tensor.clone().without_autodiff().into_data()
-        } else {
-            return Err("unsupported parameter rank".into());
-        };
-        let mut values = data.as_slice::<f32>()?.to_vec();
-        if descriptor.canonical_name() == "output_projection.bias" {
-            values.fill(bias);
-        }
-        parameters.push(HostParameter::new(descriptor, values)?);
-    }
-    source.parameter_registry = BurnParameterRegistry::upload(&source.device, parameters)?;
+    edit_parameter(&mut source, "output_projection.bias", |values| {
+        values.fill(bias);
+    })?;
     Ok(source)
 }
 
-#[rstest::rstest]
+#[rstest]
+#[case::bf16("bf16")]
+#[case::fp32("fp32")]
 fn should_replace_prepared_bias_when_only_the_master_bias_changes(
-    #[values("bf16", "fp32")] dtype: &str,
+    #[case] dtype: &str,
 ) -> Result<(), Box<dyn Error>> {
     // Given: identical matrices/scales and independently authenticated changed master bias.
     let mut owner = BurnResidentPredictionOwner::new(engine(dtype, true, 7)?)?;

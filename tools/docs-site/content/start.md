@@ -13,7 +13,9 @@ From the repository root:
 ```
 
 `list` gives the exact current native commands, SDK pins and source closure.
-`doctor` inspects prerequisites. `setup` explicitly downloads missing dependencies.
+`doctor` inspects prerequisites. `setup` explicitly downloads missing dependencies. `test` also
+needs the [stored answers](install.html#stored-answers), a separate download: set
+`KAMERTON_ANSWERS_ROOT` before `build`.
 Builds and tests use the resulting pinned inputs offline. Do not replace a missing SDK
 or runtime with another installation and relabel its results.
 

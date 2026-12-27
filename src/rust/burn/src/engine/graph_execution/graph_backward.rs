@@ -163,11 +163,11 @@ pub(in crate::engine) fn execute_resident_reverse(
 ) -> Result<ResidentGraphBackward, BurnGraphBackwardError> {
     let loss_graph = loss::build(&graph, target, dimensions)?;
     let gradients = loss_graph.loss.backward();
+    let pass_finite = loss::pass_is_finite(&loss_graph.loss, graph.finite_rows());
     let mut terminal = terminal::retain(engine, graph, &gradients, dimensions, batch_identity)?;
-    // Public inspection and resident training carry the same produced-loss device flag.
+    // Public inspection and resident training carry the same device flag of the forward pass.
     // The existing host loss check remains at its declared observation boundary.
-    terminal.gradient_registry.loss_finite =
-        Some(loss_graph.loss.clone().without_autodiff().is_finite().all());
+    terminal.gradient_registry.pass_finite = Some(pass_finite);
     Ok(ResidentGraphBackward {
         loss_graph,
         terminal,

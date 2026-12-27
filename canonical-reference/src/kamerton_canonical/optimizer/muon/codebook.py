@@ -19,10 +19,7 @@ MUON_MAXIMUM_CODE: Final = 254
 
 @cache
 def muon_codebook() -> FloatTensor:
-    path = (
-        Path(__file__).resolve().parents[5]
-        / "spec/optimizer-codebooks/muon-linear-momentum-f32-le-u32.hex"
-    )
+    path = Path(__file__).with_name("muon-linear-momentum-f32-le-u32.hex")
     if path.is_symlink() or not path.is_file():
         raise OptimizerError("Muon codebook asset must be a regular retained file")
     raw = path.read_bytes()

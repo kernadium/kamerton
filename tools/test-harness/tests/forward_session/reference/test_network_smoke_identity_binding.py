@@ -111,7 +111,7 @@ def test_should_reject_mismatched_committed_examples_identity_when_looked_up_col
     field: str,
 ) -> None:
     # Given: the committed Network-2 251-example answer identity and a single-field mismatch.
-    golden = SOURCE_ROOT / COMMITTED_ANSWER_DIRECTORY / "9ebfaf7feb6d9e03024686906308e1e9"
+    golden = SOURCE_ROOT / COMMITTED_ANSWER_DIRECTORY / "58e5d02da7a90c66cf55e864e0542062"
     document = load_json(golden / ANSWER_FILE, "committed answer")
     authentic = require_object(document["identity"], "identity")
     mismatched = _mutated_identity(authentic, field)
@@ -274,11 +274,11 @@ def test_should_derive_exact_committed_examples_digest_when_network2_batch1_prof
     }
     assert tampered_derived is None
     assert DISTINCT_EXAMPLE_COUNT == _EXPECTED_DISTINCT_EXAMPLE_COUNT
-    golden = SOURCE_ROOT / COMMITTED_ANSWER_DIRECTORY / "9ebfaf7feb6d9e03024686906308e1e9"
+    golden = SOURCE_ROOT / COMMITTED_ANSWER_DIRECTORY / "58e5d02da7a90c66cf55e864e0542062"
     committed_id = require_object(
         load_json(golden / ANSWER_FILE, "committed answer")["identity"], "identity"
     )
-    assert answer_folder(committed_id).name == "9ebfaf7feb6d9e03024686906308e1e9"
+    assert answer_folder(committed_id).name == "58e5d02da7a90c66cf55e864e0542062"
 
 
 def _write_bf16_output_answer(

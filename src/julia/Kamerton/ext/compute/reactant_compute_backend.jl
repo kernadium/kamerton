@@ -2,9 +2,9 @@
 Reactant/XLA backend hooks for the generic `AbstractArray{T}` Julia compute engine.
 
 Under `ReactantComputeBackend`, BF16 rounding boundaries are preserved in a single
-Reactant compile pass via `Reactant.Ops.optimization_barrier` +
-`Reactant.Ops.ignore_derivatives`, pre-inline `Reactant.Compiler.enzyme_pass`, and
-`xla_allow_excess_precision = false`.
+Reactant compile pass via `Reactant.Ops.optimization_barrier`, pre-inline
+`Reactant.Compiler.enzyme_pass`, and `xla_allow_excess_precision = false`. Weights add
+`Reactant.Ops.ignore_derivatives`, because their gradients stay in Float32.
 `ReactantComputeBackend` specializes `compute_graph_backward` for compiled execution.
 Its backward barriers call the graph differentiation methods in `enzyme_graph_backward.jl`;
 `KamertonEnzymeExt` loads those methods and the primitive rules in `enzyme_cpu_rules.jl`.
@@ -189,30 +189,19 @@ function Kamerton.backend_compile_step(
     end
 end
 
-function _reactant_bf16_barrier_ste_f32(values::Reactant.TracedRArray{Float32,N}) where {N}
-    # NUMERICS-001 requires an explicit BF16 rounding boundary that XLA GPU cannot fold
-    # across convert(f32->bf16)->convert(bf16->f32). Placing optimization_barrier behind
-    # ignore_derivatives keeps the barrier inactive for Enzyme-MLIR while preserving exact
-    # BF16-rounded forward values and full-precision straight-through gradients.
-    detached = Reactant.Ops.ignore_derivatives(values)
-    rounded_bf16 = only(
-        Reactant.Ops.optimization_barrier(Reactant.TracedRNumber{Core.BFloat16}.(detached)),
-    )
-    rounded_f32 = Reactant.TracedRNumber{Float32}.(rounded_bf16)
-    return rounded_f32 .+ (values .- detached)
-end
+# NUMERICS-001 requires an explicit BF16 rounding boundary. The barrier keeps XLA from folding
+# convert(f32->bf16) into a later convert(bf16->f32), which would skip the rounding.
+_reactant_bf16_store(values::Reactant.TracedRArray{Float32}) =
+    only(Reactant.Ops.optimization_barrier(Reactant.TracedRNumber{Core.BFloat16}.(values)))
 
 function Kamerton.compute_activation_store(
     ::Type{T},
     values::Reactant.TracedRArray{Float32,N},
 ) where {T<:Union{Float32,Core.BFloat16},N}
     T === Float32 && return values
-    # Forward: optimization_barrier pins the BF16 store against XLA GPU conversion folding.
-    # Enzyme-MLIR reverse: BF16(Float32(BF16(x))) rounds fan-out cotangent sums back to BF16
-    # storage before widening to Float32 for the upstream layer (GRAPH-001).
-    ste_f32 = _reactant_bf16_barrier_ste_f32(values)
-    rounded = Reactant.TracedRNumber{Core.BFloat16}.(ste_f32)
-    return Reactant.TracedRNumber{Core.BFloat16}.(Reactant.TracedRNumber{Float32}.(rounded))
+    # Enzyme-MLIR differentiates the store itself: consumers add their gradients in BF16, and
+    # only that BF16 sum is widened to Float32 for the upstream layer (GRAPH-001).
+    return _reactant_bf16_store(values)
 end
 
 function Kamerton.compute_param_quantize_f32(
@@ -220,7 +209,12 @@ function Kamerton.compute_param_quantize_f32(
     values::Reactant.TracedRArray{Float32,N},
 ) where {T<:Union{Float32,Core.BFloat16},N}
     T === Float32 && return values
-    return _reactant_bf16_barrier_ste_f32(values)
+    # A weight is rounded for the product, but its gradient must keep all Float32 bits
+    # (NUMERICS-001). The store is therefore hidden from Enzyme-MLIR, and the zero-valued
+    # difference carries the gradient past it unrounded. Subtracting +0 also keeps a -0 weight.
+    detached = Reactant.Ops.ignore_derivatives(values)
+    rounded_f32 = Reactant.TracedRNumber{Float32}.(_reactant_bf16_store(detached))
+    return rounded_f32 .- (detached .- values)
 end
 
 Kamerton.compute_param_quantize_f32(

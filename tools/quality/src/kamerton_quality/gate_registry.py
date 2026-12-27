@@ -7,6 +7,7 @@ import os
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from functools import partial
 from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast
@@ -20,7 +21,7 @@ from . import fail_fast as _fail_fast
 from . import integrated_gpu_authority
 from .architecture_edges.architecture_edges_model import ArchitectureEdgeError
 from .execution_cancellation import CommandCancelledError, RunCancellation
-from .execution_resources import fresh_log_directory, run_forwarded
+from .execution_resources import fresh_log_directory, launch_environment, run_forwarded
 from .gate_execution import STOPPED_FAIL_FAST, GateRow, run_families
 from .no_tests_run import judged_exit
 from .resource_classification import gate_resources
@@ -411,24 +412,28 @@ def _run_gate_command(
 ) -> Mapping[str, object]:
     if cancel is not None and cancel.cancelled:
         return {"status": "unavailable", "disposition": STOPPED_FAIL_FAST}
-    cmd, env = launch.command, launch.environment
-    extra = {} if launch.refused is None else {"reuse_refused": launch.refused}
-    reused_cfg, fresh_cfg = (
-        configure_reuse.check_gate_reuse(repository_root, cmd, env, launch.log_stem)
-        if row.gate == "build"
-        else (False, False)
-    )
-    if reused_cfg:
-        return {"observed_exit": 0, "configuration_reused": True, **extra}
+    cmd = launch.command
+    extra: dict[str, object] = {} if launch.refused is None else {"reuse_refused": launch.refused}
+
+    def launched(stem: Path) -> int:
+        """Judge, run and record a configure with the one environment that it really gets here."""
+        env = launch_environment(cmd, launch.environment, cwd=repository_root)
+        run = partial(run_forwarded, cmd, cwd=repository_root, env=env, log_stem=stem)
+        if row.gate != "build":
+            return run()
+        reused, fresh = configure_reuse.check_gate_reuse(repository_root, cmd, env, stem)
+        if reused:
+            extra["configuration_reused"] = True
+            return 0
+        code = configure_reuse.invoke_with_forget(repository_root, cmd, fresh, run)
+        if fresh and code == 0:
+            configure_reuse.record_if_ready(repository_root, cmd, env)
+        return code
+
     try:
         observed, observation = integrated_gpu_authority.run_gate_row_with_recovery(
             row,
-            lambda stem: configure_reuse.invoke_with_forget(
-                repository_root,
-                cmd,
-                fresh_cfg,
-                lambda: run_forwarded(cmd, cwd=repository_root, env=env, log_stem=stem),
-            ),
+            launched,
             lambda code, stem: judged_exit(row.gate, row.argv, code, stem),
             log_stem=launch.log_stem,
             cancel=None if cancel is None else cancel.event,
@@ -436,27 +441,30 @@ def _run_gate_command(
     except CommandCancelledError, gpu_authority.GpuWaitCancelledError:
         return {"status": "unavailable", "disposition": STOPPED_FAIL_FAST}
     finally:
-        process_environment.remove_per_run_triton_cache(env.get("TRITON_CACHE_DIR"))
+        process_environment.remove_per_run_triton_cache(launch.environment.get("TRITON_CACHE_DIR"))
     importlib.import_module("kamerton_build.dotnet_stamp").after_row(repository_root, row, observed)
     if cancel is not None and cancel.last_stopped_in_flight:
         return {"observed_exit": observed, "disposition": STOPPED_FAIL_FAST}
-    if fresh_cfg and observed == 0:
-        configure_reuse.record_if_ready(repository_root, cmd, env)
     return {**observation, **extra}
 
 
 def _ordinary_row_environment(
     repository_root: Path, row: GateRow, environment: Mapping[str, str]
 ) -> Mapping[str, str]:
-    """Bind worktree-scoped caches (and NuGet depot for .NET rows) on ordinary gates."""
+    """Bind worktree-scoped caches (and NuGet depot for .NET rows) on ordinary gates.
+
+    A CMake row gets the front door's closed environment: no other variable of the caller reaches
+    the build, and none of them makes an unchanged tree look changed.
+    """
     resolved = repository_root.resolve()
-    base = {
-        **environment,
-        **process_environment.isolated_cache_environment(resolved, create=True),
-    }
-    if row.argv[:1] != ("dotnet",):
-        return base
-    return {**base, **process_environment.dotnet_environment(resolved)}
+    caches = process_environment.isolated_cache_environment(resolved, create=True)
+    if row.argv[:1] == ("cmake",):
+        allowed = process_environment.CALLER_VARIABLES & environment.keys()
+        caller = {name: environment[name] for name in allowed}
+        return {**process_environment.environment(caller, root=resolved), **caches}
+    if row.argv[:1] == ("dotnet",):
+        return {**environment, **caches, **process_environment.dotnet_environment(resolved)}
+    return {**environment, **caches}
 
 
 def run_registered_gates(

@@ -3,11 +3,12 @@
 use super::*;
 use kamerton_configuration::{AdmittedConfiguration, LossIdentity};
 use kamerton_contracts::v1::{ElementDataType, TensorShape};
+use rstest::rstest;
 use std::error::Error;
 
 pub(crate) use crate::process::execution::admitted_cpu_execution as execution;
 
-fn configuration(
+pub(super) fn configuration(
     dtype: &str,
     bias: bool,
     loss: LossIdentity,
@@ -18,7 +19,7 @@ fn configuration(
     )
 }
 
-#[rstest::rstest]
+#[rstest]
 #[case::bf16_unbiased_mse("bf16", false, LossIdentity::MeanSquaredError)]
 #[case::bf16_biased_mse("bf16", true, LossIdentity::MeanSquaredError)]
 #[case::bf16_unbiased_ce("bf16", false, LossIdentity::SoftmaxCrossEntropy)]
@@ -90,7 +91,7 @@ fn should_execute_one_cpu_model_for_both_stores_heads_and_losses(
     Ok(())
 }
 
-#[rstest::rstest]
+#[rstest]
 #[case::bf16_unbiased_mse("bf16", false, LossIdentity::MeanSquaredError)]
 #[case::bf16_biased_mse("bf16", true, LossIdentity::MeanSquaredError)]
 #[case::bf16_unbiased_ce("bf16", false, LossIdentity::SoftmaxCrossEntropy)]
@@ -139,7 +140,7 @@ fn should_match_the_preserved_independent_complete_manual_reverse_on_cpu(
     Ok(())
 }
 
-#[rstest::rstest]
+#[rstest]
 #[case::bf16("bf16")]
 #[case::fp32("fp32")]
 fn should_restore_cpu_cached_outputs_without_replaying_forward(

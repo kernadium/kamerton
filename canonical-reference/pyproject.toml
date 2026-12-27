@@ -1,3 +1,34 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kamerton"
+version = "0.1.2"
+description = "Readable reference implementation of a small neural network, from the Kamerton project (preview)"
+readme = "README.md"
+license = "Apache-2.0 AND MIT"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Kernadium" }]
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "mpmath==1.3.0",
+    "numpy==2.5.5",
+    "rfc8785==0.1.4",
+]
+
+[project.urls]
+Repository = "https://github.com/kernadium/kamerton"
+Documentation = "https://kamerton.kernadium.dev/"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["kamerton_canonical*"]
+
+[tool.setuptools.package-data]
+"kamerton_canonical.configuration" = ["consumed-versions.json"]
+"kamerton_canonical.optimizer.muon" = ["muon-linear-momentum-f32-le-u32.hex"]
+
 [tool.pytest.ini_options]
 addopts = "--strict-config --strict-markers -ra"
 filterwarnings = ["error"]

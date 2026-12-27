@@ -5,8 +5,8 @@ The public documentation address is [kamerton.kernadium.dev](https://kamerton.ke
 Build, compare or preview the documentation from the repository root:
 
 ```sh
-PYTHONPATH=tools/quality/src:tools/test-harness/src .venv/bin/python -m kamerton_quality.docs_site build
-PYTHONPATH=tools/quality/src:tools/test-harness/src .venv/bin/python -m kamerton_quality.docs_site check
+PYTHONPATH=canonical-reference/src:tools/quality/src:tools/test-harness/src .venv/bin/python -m kamerton_quality.docs_site build
+PYTHONPATH=canonical-reference/src:tools/quality/src:tools/test-harness/src .venv/bin/python -m kamerton_quality.docs_site check
 PYTHONPATH=canonical-reference/src:tools/quality/src:tools/test-harness/src .venv/bin/python -m kamerton_quality.docs_site preview
 ```
 

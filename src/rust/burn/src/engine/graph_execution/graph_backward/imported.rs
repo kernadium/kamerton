@@ -36,7 +36,7 @@ pub fn import_gradients(
         entries.push(upload(entry, &device)?);
     }
     Ok(BurnGradientRegistry {
-        loss_finite: None,
+        pass_finite: None,
         entries: entries.into_boxed_slice(),
         configuration_sha256: engine.configuration_sha256().into(),
         batch_identity: batch_identity.into(),

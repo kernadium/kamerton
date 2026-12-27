@@ -91,12 +91,17 @@ def consumed_versions_from_document(value: object) -> ConsumedVersions:
 
 
 def current_consumed_versions() -> ConsumedVersions:
-    """Read the single shared declaration included in actual generation/build inputs."""
-    path = Path(__file__).resolve().parents[4] / SOURCE_VERSION_PATH
+    """Read the package-adjacent consumed semantic version declaration."""
+    path = Path(__file__).with_name("consumed-versions.json")
     if path.is_symlink() or not path.is_file():
         raise CanonicalReferenceError("source-owned consumed version declaration is missing")
     payload = path.read_bytes()
-    value = json.loads(payload)
+    try:
+        value = json.loads(payload)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+        raise CanonicalReferenceError(
+            "source-owned consumed version declaration is invalid"
+        ) from error
     if canonical_bytes(value) != payload:
         raise CanonicalReferenceError("source-owned consumed version declaration is not canonical")
     return consumed_versions_from_document(value)

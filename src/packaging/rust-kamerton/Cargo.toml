@@ -1,0 +1,20 @@
+[package]
+name = "kamerton"
+version = "0.1.2"
+edition = "2024"
+rust-version = "1.99.1"
+description = "The Rust crates of the Kamerton project under one name (preview)"
+license = "Apache-2.0"
+repository = "https://github.com/kernadium/kamerton"
+documentation = "https://kamerton.kernadium.dev/"
+readme = "README.md"
+include = [
+    "/Cargo.toml",
+    "/LICENSE",
+    "/NOTICE",
+    "/README.md",
+    "/src/**",
+]
+
+[dependencies]
+kamerton-determinism = "0.1.2"

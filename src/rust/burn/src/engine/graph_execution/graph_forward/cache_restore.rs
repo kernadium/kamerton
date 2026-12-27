@@ -68,6 +68,7 @@ pub(crate) fn restore_activation_cache(
     let graph = RetainedGraph::new(
         input,
         prediction,
+        None,
         restore.leaves.into_boxed_slice(),
         restore.failures,
         None,

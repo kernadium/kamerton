@@ -33,7 +33,11 @@ from .formatting import (
     TRAINING_CONFORMANCE_NOTE,
     collect_output_check_escalations,
 )
-from .limitations import SlowEngineLimitation, format_slow_engine_limitations_markdown
+from .limitations import (
+    PYTORCH_LIMITATIONS_PARAGRAPH,
+    SlowEngineLimitation,
+    format_slow_engine_limitations_markdown,
+)
 from .reproduction import Reproduction, template_markdown
 from .run_durations import RunDurationsSummary, format_run_durations_markdown
 
@@ -229,6 +233,7 @@ class PreviewResults:
     slow_engine_limitations: tuple[SlowEngineLimitation, ...] = ()
     measured_on_version_notice: str | None = None
     run_times_measured_on_version_notice: str | None = None
+    pytorch_limitations_paragraph: str = PYTORCH_LIMITATIONS_PARAGRAPH
 
     @property
     def complete(self) -> bool:
@@ -319,7 +324,13 @@ class PreviewResults:
             lines.extend(("", format_run_durations_markdown(self.run_durations)))
         if self.slow_engine_limitations:
             lines.extend(
-                ("", format_slow_engine_limitations_markdown(self.slow_engine_limitations))
+                (
+                    "",
+                    format_slow_engine_limitations_markdown(
+                        self.slow_engine_limitations,
+                        pytorch_scope_paragraph=self.pytorch_limitations_paragraph,
+                    ),
+                )
             )
         ceiling_audit = audit_ceiling_rows(
             [(row.engine, row.device, row.point, row.machine_reference) for row in self.rows]

@@ -9,6 +9,8 @@ AdamW32 keeps both weight memories in FP32. Hybrid 8-bit AdamW packs big weight 
 
 The 32-bit and 8-bit Muon momentum tables use separate exact file layouts. A Muon weight table does not invent a fake second AdamW memory. Saving state, freezing neurons, and resetting neurons all keep cohort age, step count, and weight version tags intact. See [Neuron reset](neuron-reset.html) for what a reset changes.
 
+[Gupta and colleagues](https://arxiv.org/abs/2509.23106) used blockwise linear quantization to store 8-bit Muon momentum before Kamerton. Kamerton uses its own exact file layout. The paper's results are not results of this code.
+
 ## Implementations and checks
 
 Only our reference program and {{fact:kp.muon_engine_list}} include these optional Muon modes. The fast .NET engine keeps its own math and does not borrow the teaching code. Shared file-saving helpers handle layout checks only, never Muon math.
@@ -33,6 +35,11 @@ The Muon FP32 and q8 momentum representations have distinct exact layouts. A Muo
 does not carry a fabricated second AdamW moment. Persistence, freezing and neuron reset
 must preserve the declared cohort products, update count and parameter generation.
 [Neuron reset](neuron-reset.html) describes what one reset changes.
+
+Storing Muon's momentum in 8-bit form with blockwise linear quantization was published before
+Kamerton by Gupta et al.,
+[“Effective Quantization of Muon Optimizer States”](https://arxiv.org/abs/2509.23106). Kamerton
+uses its own exact file layout, and the paper's results are not results of this code.
 
 ## Implementations and checks
 

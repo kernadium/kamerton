@@ -6,11 +6,13 @@ function _train_test_fixture(
     loss_identity::Symbol = :mean_squared_error,
     output_bias::Bool = true,
     seed::Int = 19,
+    model_width::Int = 4,
     intermediate_width::Int = 6,
+    batch_size::Int = 2,
 )
     model = Kamerton.ModelConfiguration(;
         input_width = UInt64(4),
-        model_width = UInt64(4),
+        model_width = UInt64(model_width),
         intermediate_width = UInt64(intermediate_width),
         output_width = UInt64(3),
         block_count = UInt64(2),
@@ -30,7 +32,7 @@ function _train_test_fixture(
         contract_id = Kamerton.CONFIGURATION_CONTRACT_ID,
         model_configuration = model,
         workload_configuration = Kamerton.WorkloadConfiguration(;
-            batch_size = UInt64(2),
+            batch_size = UInt64(batch_size),
             loss_identity,
         ),
         optimizer_configuration = opt_cfg,

@@ -55,7 +55,7 @@ pub enum BurnGraphForwardError {
         /// Exact shared-contract refusal.
         source: TensorShapeError,
     },
-    /// A graph input or materialized prediction failed validation.
+    /// A graph input, the statistics of a row or the materialized prediction failed validation.
     Graph {
         /// Exact graph refusal.
         source: BurnGraphError,

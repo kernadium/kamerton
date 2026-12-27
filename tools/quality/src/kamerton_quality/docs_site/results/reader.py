@@ -65,7 +65,11 @@ from .hardware_binding import (
     binding_for_document,
     load_results_hardware_context,
 )
-from .limitations import slow_engine_notes_from_design_reasons
+from .limitations import (
+    SlowEngineLimitation,
+    slow_engine_notes_from_design_reasons,
+    v010_stored_result_notes,
+)
 from .models import (
     PreviewResults,
     ResultIdentity,
@@ -74,13 +78,13 @@ from .models import (
     ResultsRequirement,
 )
 from .reproduction import ReleasedCode, Reproduction, reproduction
-from .run_durations import RunDurationDiscovery, discover_run_durations
-from .v011_policy import (
+from .reused_v010_policy import (
     measured_on_version_notice,
     reused_v010_row_note,
     run_times_measured_on_version_notice,
-    validate_v011_release_sources,
+    validate_reused_v010_release_sources,
 )
+from .run_durations import RunDurationDiscovery, discover_run_durations
 
 _RESULT = re.compile(rb"100644 blob ([0-9a-f]{40})\t(([0-9a-f]{64})\.json)")
 
@@ -96,7 +100,7 @@ class _ProjectionSource:
     released_code: ReleasedCode | None
     hardware: ResultsHardwareContext
     earlier_released_code: ReleasedCode | None = None
-    strict_v011_v010_only: bool = False
+    strict_reused_v010_only: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,7 +223,7 @@ def _row(
     if hashlib.sha256(content).hexdigest() != expected:
         raise ValueError("cannot read exact content-addressed result bytes from Git")
     document = _validate_blob_document(
-        content, source.root, source.hardware, require_pinned_v010=source.strict_v011_v010_only
+        content, source.root, source.hardware, require_pinned_v010=source.strict_reused_v010_only
     )
     profile = str(document["profile_id"])
     if profile not in PREVIEW_POINTS:
@@ -252,7 +256,7 @@ def _row(
         route=pending.reproduction.route,
         released_code=source.released_code,
         earlier_released_code=source.earlier_released_code,
-        strict_v011_v010_only=source.strict_v011_v010_only,
+        strict_reused_v010_only=source.strict_reused_v010_only,
     )
     row = ResultRow(
         identity,
@@ -278,7 +282,7 @@ def _row(
             backend_id=identity.backend_id,
             target=identity.target,
             status=status,
-            strict_v011_v010_only=source.strict_v011_v010_only,
+            strict_reused_v010_only=source.strict_reused_v010_only,
         ),
     )
     return identity, row, rate_ctx
@@ -437,9 +441,9 @@ def results_input_paths(root: Path) -> tuple[Path, ...]:
 
 
 def _expected_source_commits(
-    pin: ResultsPin, formatted: tuple[ResultRow, ...], *, strict_v011: bool
+    pin: ResultsPin, formatted: tuple[ResultRow, ...], *, strict_reused_v010: bool
 ) -> tuple[str, ...]:
-    if strict_v011:
+    if strict_reused_v010:
         return (V010_PUBLIC_COMMIT,)
     return tuple(
         dict.fromkeys(
@@ -451,6 +455,39 @@ def _expected_source_commits(
             if commit is not None
         )
     )
+
+
+def _preview_result_limitations(
+    root: Path,
+    pin: ResultsPin,
+    formatted: tuple[ResultRow, ...],
+    *,
+    strict_reused_v010: bool,
+) -> tuple[tuple[SlowEngineLimitation, ...], str]:
+    v010_route_notes, pytorch_paragraph = v010_stored_result_notes(
+        strict_reused_v010=strict_reused_v010,
+        results_revision=pin.revision,
+        measured_rows=[
+            (
+                row.reproduction.route,
+                row.identity.engine_id,
+                row.identity.number_type,
+                row.identity.profile_id,
+            )
+            for row in formatted
+            if row.status == "preview"
+        ],
+    )
+    slow_notes = slow_engine_notes_from_design_reasons(
+        root,
+        [
+            (row.reproduction.route, row.identity.engine_id, row.engine, row.device)
+            for row in formatted
+            if not row.unranked_comparison
+        ],
+        explicit_notes=v010_route_notes,
+    )
+    return slow_notes, pytorch_paragraph
 
 
 def _read_preview_results(
@@ -472,7 +509,7 @@ def _read_preview_results(
     if not entries:
         return PreviewResults(revision=pin.revision)
     checkout_version = (root / "VERSION").read_text(encoding="ascii").strip()
-    strict_v011 = validate_v011_release_sources(
+    strict_reused_v010 = validate_reused_v010_release_sources(
         checkout_version,
         pin.earlier_public_source_revision,
         earlier_released_code,
@@ -480,22 +517,24 @@ def _read_preview_results(
     rows = _pending_rows(root)
     rate_contexts: dict[ResultIdentity, _RowRateContext] = {}
     source = _ProjectionSource(
-        root, runner, released_code, hardware, earlier_released_code, strict_v011
+        root, runner, released_code, hardware, earlier_released_code, strict_reused_v010
     )
     for entry in entries:
         identity, row, rate_ctx = _row(source, entry, rows)
         rows[identity] = row
         rate_contexts[identity] = rate_ctx
     formatted = _format_machine_reference_rows(rows, rate_contexts)
-    expected_commits = _expected_source_commits(pin, formatted, strict_v011=strict_v011)
+    expected_commits = _expected_source_commits(
+        pin, formatted, strict_reused_v010=strict_reused_v010
+    )
     measured_revisions = tuple(
         row.reproduction.source_revision for row in formatted if row.status != "missing"
     )
     notice = measured_on_version_notice(
-        earlier_released_code, measured_revisions, strict_v011_v010_only=strict_v011
+        earlier_released_code, measured_revisions, strict_reused_v010_only=strict_reused_v010
     )
     run_times_notice = run_times_measured_on_version_notice(
-        earlier_released_code, measured_revisions, strict_v011_v010_only=strict_v011
+        earlier_released_code, measured_revisions, strict_reused_v010_only=strict_reused_v010
     )
     expected_route_ids = tuple(dict.fromkeys(row.reproduction.route for row in formatted))
     executed_route_ids = tuple(
@@ -516,13 +555,8 @@ def _read_preview_results(
             require_campaign_binding=requirement == "release",
         ),
     )
-    slow_notes = slow_engine_notes_from_design_reasons(
-        root,
-        [
-            (row.reproduction.route, row.identity.engine_id, row.engine, row.device)
-            for row in formatted
-            if not row.unranked_comparison
-        ],
+    slow_notes, pytorch_paragraph = _preview_result_limitations(
+        root, pin, formatted, strict_reused_v010=strict_reused_v010
     )
     return PreviewResults(
         pin.revision,
@@ -532,4 +566,5 @@ def _read_preview_results(
         slow_engine_limitations=slow_notes,
         measured_on_version_notice=notice,
         run_times_measured_on_version_notice=run_times_notice,
+        pytorch_limitations_paragraph=pytorch_paragraph,
     )

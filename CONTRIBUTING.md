@@ -28,7 +28,7 @@ Commit the change, then let the development build select its checks. Replace `or
 ```
 
 The hosted pull-request workflow checks both Julia CPU routes (Julia Enzyme + OpenBLAS and Julia Reactant) with
-`./kamerton check --engine julia --route cpu --no-gpu`. Julia's Reactant ROCm checks run on the
+`./kamerton check --engine julia --route cpu --no-gpu --comparison-ref BASE`, where `BASE` is the pull request's base commit. Julia's Reactant ROCm checks run on the
 project machine.
 
 If you change a block named in [copy checker exceptions](tools/quality/duplication-exceptions.md), run the copy check and ask the owning maintainer to remove the obsolete row or review its new fingerprint, package count and reason.

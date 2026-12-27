@@ -1,4 +1,4 @@
-"""Kamerton v0.1.1 reused-v0.1.0 results policy, refusals, and rendered banner controls."""
+"""Reused-v0.1.0 results policy, refusals, and rendered banner controls for 0.1.1 and 0.1.2."""
 
 from __future__ import annotations
 
@@ -15,14 +15,19 @@ from kamerton_benchmark.publication.public_rows.routes import (
     resolve_public_route,
 )
 from kamerton_benchmark.publication.public_rows.validation import (
+    REUSED_V010_RESULTS_VERSIONS,
     V010_PUBLIC_COMMIT,
     V010_PUBLIC_TREE,
     V010_PUBLIC_VERSION,
-    V011_VERSION,
     validate_public_result,
 )
 from kamerton_quality.docs_site.build import products
-from kamerton_quality.docs_site.results import ResultsPin, read_preview_results, reader, v011_policy
+from kamerton_quality.docs_site.results import (
+    ResultsPin,
+    read_preview_results,
+    reader,
+    reused_v010_policy,
+)
 from kamerton_quality.docs_site.results import reproduction as results_repro
 from kamerton_quality.docs_site.results.run_duration_summaries import (
     EngineElapsedDuration,
@@ -97,13 +102,14 @@ def _enable_julia_routes(repo: Path) -> None:
     lineage_path.write_text(json.dumps(cur_lineage), encoding="utf-8")
 
 
-def _stage_v011_history(
+def _stage_reused_history(
     tmp_path: Path,
     *,
+    release_version: str = "0.1.2",
     include_julia: bool = False,
 ) -> tuple[Path, tuple[str, str], tuple[str, str], tuple[str, str], tuple[str, str]]:
-    """Create a real Git history: ancestor -> v0.1.0 -> same-tree-other -> v0.1.1."""
-    repo = create_docs_repository(tmp_path / "v011-site-repo")
+    """Create a real Git history: ancestor -> v0.1.0 -> same-tree-other -> release_version."""
+    repo = create_docs_repository(tmp_path / f"v{release_version.replace('.', '')}-site-repo")
     if include_julia:
         _enable_julia_routes(repo)
     shutil.copy2(ROOT / "benchmarks/comparison-anchors.json", repo / "benchmarks")
@@ -146,20 +152,20 @@ def _stage_v011_history(
     same_tree_tree = git(repo, "rev-parse", f"{same_tree_rev}^{{tree}}")
     assert same_tree_rev != v010_rev and same_tree_tree == v010_tree
 
-    (repo / "VERSION").write_text(f"{V011_VERSION}\n", encoding="ascii")
-    v011_rev = pin_checkout(repo).revision
-    v011_tree = git(repo, "rev-parse", f"{v011_rev}^{{tree}}")
+    (repo / "VERSION").write_text(f"{release_version}\n", encoding="ascii")
+    release_rev = pin_checkout(repo).revision
+    release_tree = git(repo, "rev-parse", f"{release_rev}^{{tree}}")
     return (
         repo,
         (ancestor_rev, ancestor_tree),
         (v010_rev, v010_tree),
         (same_tree_rev, same_tree_tree),
-        (v011_rev, v011_tree),
+        (release_rev, release_tree),
     )
 
 
 def _bind_v010_constants(monkeypatch: pytest.MonkeyPatch, rev: str, tree: str) -> None:
-    for module in (public_validation, reader, results_repro, v011_policy):
+    for module in (public_validation, reader, results_repro, reused_v010_policy):
         if hasattr(module, "V010_PUBLIC_COMMIT"):
             monkeypatch.setattr(module, "V010_PUBLIC_COMMIT", rev)
         if hasattr(module, "V010_PUBLIC_TREE"):
@@ -179,25 +185,27 @@ def _rust_edu_row(
     return row
 
 
-def test_should_enforce_exact_live_v010_identity_and_preserve_export_when_root_is_v011() -> None:
-    # Given: live ROOT (VERSION == 0.1.1), an exact public v0.1.0 row, a current v0.1.1 export
-    # row, and mutated rows with wrong commit, wrong tree, missing context, or wrong version.
-    assert (ROOT / "VERSION").read_text(encoding="ascii").strip() == V011_VERSION
+def test_should_enforce_exact_live_v010_identity_and_preserve_export_when_root_reuses_v010() -> (
+    None
+):
+    # Given: live ROOT (VERSION in REUSED_V010_RESULTS_VERSIONS == 0.1.2), an exact public
+    # v0.1.0 row, a current export row, and mutated rows.
+    current_version = (ROOT / "VERSION").read_text(encoding="ascii").strip()
+    assert current_version == "0.1.2"
+    assert current_version in REUSED_V010_RESULTS_VERSIONS
     exact_v010 = _pinned_row()
-    current_v011 = _pinned_row(kamerton_version=V011_VERSION, revision="1" * 40, tree="2" * 40)
+    current_row = _pinned_row(kamerton_version=current_version, revision="1" * 40, tree="2" * 40)
     wrong_commit = _pinned_row(revision="3" * 40)
     wrong_tree = _pinned_row(tree="4" * 40)
     missing_identity = _pinned_row(revision=None, tree=None)
     missing_context = _pinned_row(include_context=False)
     # When: validating under strict site reused-results mode vs ordinary default export mode.
     assert validate_public_result(exact_v010, root=ROOT, require_pinned_v010=True) == exact_v010
-    assert (
-        validate_public_result(current_v011, root=ROOT, require_pinned_v010=False) == current_v011
-    )
+    assert validate_public_result(current_row, root=ROOT, require_pinned_v010=False) == current_row
     # Then: ordinary default validation rejects EVERY v0.1.0 row (including the exact pinned one)
-    # while preserving current-version 0.1.1 export validation; strict site mode admits only the
-    # exact pinned v0.1.0 triple and rejects current v0.1.1 and every mutated row.
-    for rejected in (current_v011, wrong_commit, wrong_tree, missing_identity, missing_context):
+    # while preserving current-version export validation; strict site mode admits only the
+    # exact pinned v0.1.0 triple and rejects current-version and every mutated row.
+    for rejected in (current_row, wrong_commit, wrong_tree, missing_identity, missing_context):
         with pytest.raises(BenchmarkError, match=r"admit only exact public v0\.1\.0") as caught:
             validate_public_result(rejected, root=ROOT, require_pinned_v010=True)
         assert caught.value.code == "BENCH_PUBLIC_RESULT_VERSION"
@@ -207,61 +215,64 @@ def test_should_enforce_exact_live_v010_identity_and_preserve_export_when_root_i
         assert caught.value.code == "BENCH_PUBLIC_RESULT_VERSION"
 
 
+@pytest.mark.parametrize("release_version", ["0.1.1", "0.1.2"], ids=("v011", "v012"))
 @pytest.mark.parametrize(
-    ("refusal_case", "expected_match"),
+    "case",
     [
         pytest.param(
-            "absent-earlier-pin",
-            r"require earlier_public_source_revision=",
+            ("absent-earlier-pin", r"require earlier_public_source_revision="),
             id="absent-earlier-pin",
         ),
         pytest.param(
-            "wrong-earlier-pin",
-            r"require earlier_public_source_revision=",
+            ("wrong-earlier-pin", r"require earlier_public_source_revision="),
             id="wrong-earlier-pin",
         ),
         pytest.param(
-            "another-valid-ancestor",
-            r"require earlier_public_source_revision=",
+            ("another-valid-ancestor", r"require earlier_public_source_revision="),
             id="another-valid-ancestor",
         ),
         pytest.param(
-            "current-v011-row",
-            r"results commit contains an unsupported public result version",
-            id="current-v011-row",
+            (
+                "current-release-row",
+                r"results commit contains an unsupported public result version",
+            ),
+            id="current-release-row",
         ),
         pytest.param(
-            "same-tree-other-commit",
-            r"results commit contains an unsupported public result version",
+            (
+                "same-tree-other-commit",
+                r"results commit contains an unsupported public result version",
+            ),
             id="same-tree-other-commit",
         ),
         pytest.param(
-            "wrong-tree",
-            r"results commit contains an unsupported public result version",
+            ("wrong-tree", r"results commit contains an unsupported public result version"),
             id="wrong-tree",
         ),
         pytest.param(
-            "missing-identity",
-            r"results commit contains an unsupported public result version",
+            ("missing-identity", r"results commit contains an unsupported public result version"),
             id="missing-identity",
         ),
         pytest.param(
-            "mixed-v010-and-v011",
-            r"results commit contains an unsupported public result version",
-            id="mixed-v010-and-v011",
+            (
+                "mixed-v010-and-release",
+                r"results commit contains an unsupported public result version",
+            ),
+            id="mixed-v010-and-release",
         ),
     ],
 )
-def test_should_refuse_every_non_pinned_source_or_row_when_v011_reads_results(
+def test_should_refuse_every_non_pinned_source_or_row_when_reused_release_reads_results(
     tmp_path: Path,
     checkout: Path,
     monkeypatch: pytest.MonkeyPatch,
-    refusal_case: str,
-    expected_match: str,
+    release_version: str,
+    case: tuple[str, str],
 ) -> None:
-    # Given: a real v0.1.1 Git history with ancestor, pinned v0.1.0, same-tree other, and v0.1.1.
-    repo, (ancestor_rev, _), (v010_rev, v010_tree), (same_tree_rev, _), (v011_rev, v011_tree) = (
-        _stage_v011_history(tmp_path)
+    # Given: a real reused-v0.1.0 Git history with ancestor, pinned v0.1.0, same-tree, and release.
+    refusal_case, expected_match = case
+    repo, (ancestor_rev, _), (v010_rev, v010_tree), (same_tree_rev, _), (rel_rev, rel_tree) = (
+        _stage_reused_history(tmp_path, release_version=release_version)
     )
     _bind_v010_constants(monkeypatch, v010_rev, v010_tree)
     valid_row = _rust_edu_row(V010_PUBLIC_VERSION, v010_rev, v010_tree)
@@ -275,10 +286,10 @@ def test_should_refuse_every_non_pinned_source_or_row_when_v011_reads_results(
     elif refusal_case == "another-valid-ancestor":
         put_result(checkout, canonical_json_bytes(valid_row))
         earlier_pin = ancestor_rev
-    elif refusal_case == "current-v011-row":
+    elif refusal_case == "current-release-row":
         put_result(
             checkout,
-            canonical_json_bytes(_rust_edu_row(V011_VERSION, v011_rev, v011_tree)),
+            canonical_json_bytes(_rust_edu_row(release_version, rel_rev, rel_tree)),
         )
     elif refusal_case == "same-tree-other-commit":
         put_result(
@@ -288,7 +299,7 @@ def test_should_refuse_every_non_pinned_source_or_row_when_v011_reads_results(
     elif refusal_case == "wrong-tree":
         put_result(
             checkout,
-            canonical_json_bytes(_rust_edu_row(V010_PUBLIC_VERSION, v010_rev, v011_tree)),
+            canonical_json_bytes(_rust_edu_row(V010_PUBLIC_VERSION, v010_rev, rel_tree)),
         )
     elif refusal_case == "missing-identity":
         put_result(
@@ -299,18 +310,18 @@ def test_should_refuse_every_non_pinned_source_or_row_when_v011_reads_results(
         put_result(checkout, canonical_json_bytes(valid_row))
         put_result(
             checkout,
-            canonical_json_bytes(_rust_edu_row(V011_VERSION, v011_rev, v011_tree, N2_B16K)),
+            canonical_json_bytes(_rust_edu_row(release_version, rel_rev, rel_tree, N2_B16K)),
         )
     pinned = pin_checkout(checkout)
-    # When: read_preview_results evaluates the non-pinned source or row under v0.1.1.
+    # When: read_preview_results evaluates the non-pinned source or row under 0.1.2.
     with pytest.raises(ValueError) as refusal:
         read_preview_results(
             repo,
             ResultsPin(
-                checkout, pinned.revision, v011_rev, earlier_public_source_revision=earlier_pin
+                checkout, pinned.revision, rel_rev, earlier_public_source_revision=earlier_pin
             ),
         )
-    # Then: the exact v0.1.1 policy refusal message is raised.
+    # Then: the exact reused-results policy refusal message is raised.
     assert re.search(expected_match, str(refusal.value)) is not None
 
 
@@ -366,34 +377,38 @@ def _assert_strict_notice_controls(
         read_file=lambda _path: None,
     )
     assert (
-        v011_policy.measured_on_version_notice(
-            broken_source, (v010_rev,), strict_v011_v010_only=True
+        reused_v010_policy.measured_on_version_notice(
+            broken_source, (v010_rev,), strict_reused_v010_only=True
         )
         == expected_results
     )
     assert (
-        v011_policy.run_times_measured_on_version_notice(
-            broken_source, (v010_rev,), strict_v011_v010_only=True
+        reused_v010_policy.run_times_measured_on_version_notice(
+            broken_source, (v010_rev,), strict_reused_v010_only=True
         )
         == expected_run_times
     )
-    with pytest.raises(ValueError, match=r"require the v0\.1\.0 measurement notice"):
-        v011_policy.measured_on_version_notice(None, (v010_rev,), strict_v011_v010_only=True)
-    with pytest.raises(ValueError, match=r"require the v0\.1\.0 measurement notice"):
-        v011_policy.run_times_measured_on_version_notice(
-            None, (v010_rev,), strict_v011_v010_only=True
+    with pytest.raises(ValueError, match=r"requires the v0\.1\.0 measurement notice"):
+        reused_v010_policy.measured_on_version_notice(
+            None, (v010_rev,), strict_reused_v010_only=True
+        )
+    with pytest.raises(ValueError, match=r"requires the v0\.1\.0 measurement notice"):
+        reused_v010_policy.run_times_measured_on_version_notice(
+            None, (v010_rev,), strict_reused_v010_only=True
         )
 
 
-def test_should_render_measured_on_v010_banner_and_v010_links_when_v011_site_builds(
+@pytest.mark.parametrize("release_version", ["0.1.1", "0.1.2"], ids=("v011", "v012"))
+def test_should_render_measured_on_v010_banner_and_v010_links_when_reused_site_builds(
     tmp_path: Path,
     checkout: Path,
     monkeypatch: pytest.MonkeyPatch,
+    release_version: str,
 ) -> None:
-    # Given: a real v0.1.1 docs repository and a results commit holding an exact v0.1.0 row
+    # Given: a real 0.1.1 or 0.1.2 docs repository and a results commit holding an exact v0.1.0 row
     # with pinned run-duration records bound to v0.1.0.
-    repo, _, (v010_rev, v010_tree), (same_tree_rev, _), (v011_rev, _) = _stage_v011_history(
-        tmp_path
+    repo, _, (v010_rev, v010_tree), (same_tree_rev, _), (rel_rev, _) = _stage_reused_history(
+        tmp_path, release_version=release_version
     )
     _bind_v010_constants(monkeypatch, v010_rev, v010_tree)
     put_result(
@@ -401,7 +416,7 @@ def test_should_render_measured_on_v010_banner_and_v010_links_when_v011_site_bui
     )
     put_run_durations(checkout, ("rust-educational",), source_commit=v010_rev)
     pinned = pin_checkout(checkout)
-    pin = ResultsPin(checkout, pinned.revision, v011_rev, earlier_public_source_revision=v010_rev)
+    pin = ResultsPin(checkout, pinned.revision, rel_rev, earlier_public_source_revision=v010_rev)
     # When: projecting results, rendering the full docs site, and checking direct policy notices.
     projected = read_preview_results(repo, pin)
     built = products(repo, pin)
@@ -430,21 +445,19 @@ def test_should_render_measured_on_v010_banner_and_v010_links_when_v011_site_bui
     assert expected_run_times_html in measuring_html
     assert "These benchmark results were measured on Kamerton v0.1.0" not in measuring_html
     assert v010_rev in results_html and expected_link in results_html and expected_link in readme_md
-    assert (
-        f"/tree/{v011_rev}/" not in results_html and f"/tree/{same_tree_rev}/" not in results_html
-    )
+    assert f"/tree/{rel_rev}/" not in results_html and f"/tree/{same_tree_rev}/" not in results_html
     _assert_strict_notice_controls(v010_rev, v010_tree, expected_results, expected_run_times)
 
 
-def test_should_render_julia_reactant_cpu_note_range_and_install_text_when_v011_site_builds(
+def test_should_render_julia_reactant_cpu_note_range_and_install_text_when_reused_site_builds(
     tmp_path: Path,
     checkout: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Given: a v0.1.1 docs repository with all three Julia Reactant CPU rows plus Julia OpenBLAS,
+    # Given: a v0.1.2 docs repository with all three Julia Reactant CPU rows plus Julia OpenBLAS,
     # Julia Reactant GPU, and Rust Educational rows measured on pinned v0.1.0.
-    repo, _, (v010_rev, v010_tree), _, (v011_rev, _) = _stage_v011_history(
-        tmp_path, include_julia=True
+    repo, _, (v010_rev, v010_tree), _, (rel_rev, _) = _stage_reused_history(
+        tmp_path, release_version="0.1.2", include_julia=True
     )
     _bind_v010_constants(monkeypatch, v010_rev, v010_tree)
     train_profile = "network_2_batch16384_adamw32"
@@ -459,7 +472,7 @@ def test_should_render_julia_reactant_cpu_note_range_and_install_text_when_v011_
     for row in rows:
         put_result(checkout, canonical_json_bytes(row))
     pinned = pin_checkout(checkout)
-    pin = ResultsPin(checkout, pinned.revision, v011_rev, earlier_public_source_revision=v010_rev)
+    pin = ResultsPin(checkout, pinned.revision, rel_rev, earlier_public_source_revision=v010_rev)
     # When: projecting results, building the full docs site, and probing row-note controls.
     projected = read_preview_results(repo, pin)
     built = products(repo, pin)
@@ -469,8 +482,9 @@ def test_should_render_julia_reactant_cpu_note_range_and_install_text_when_v011_
     install_html = built["install.html"].decode("utf-8")
     expected_julia_note = (
         "This row was measured with the ROCm build of Reactant's library. "
-        "The engine's build rule asks for the CPU-only build, which v0.1.1 loads, "
-        "so a rerun with v0.1.1 uses a different build of that library than this measurement."
+        "The engine's build rule asks for the CPU-only build, which Kamerton loads since v0.1.1, "
+        "so a rerun with v0.1.1 or later uses a different build of that library than this "
+        "measurement."
     )
     expected_range = (
         "The range is the spread within that one run. A rerun on another day can fall outside it."
@@ -498,22 +512,22 @@ def test_should_render_julia_reactant_cpu_note_range_and_install_text_when_v011_
     assert expected_range in " ".join(measuring_html.split())
     assert expected_install in " ".join(install_html.split())
     assert (
-        v011_policy.reused_v010_row_note(
+        reused_v010_policy.reused_v010_row_note(
             engine_id="julia",
             backend_id="reactant_xla",
             target="CPU",
             status="preview",
-            strict_v011_v010_only=False,
+            strict_reused_v010_only=False,
         )
         is None
     )
     assert (
-        v011_policy.reused_v010_row_note(
+        reused_v010_policy.reused_v010_row_note(
             engine_id="julia",
             backend_id="reactant_xla",
             target="CPU",
             status="did_not_run",
-            strict_v011_v010_only=True,
+            strict_reused_v010_only=True,
         )
         is None
     )

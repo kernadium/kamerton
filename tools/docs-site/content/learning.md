@@ -83,8 +83,11 @@ To run a single already-prepared cell directly:
   --json
 ```
 
-## Optional Fashion-MNIST cache
+## Get the Fashion-MNIST data
+
+Run this once, before `learning run` or `learning prepare`: both read the data from `--cache` and
+never download it.
 
 ```sh
-./kamerton bench learning download-fashion-mnist --cache /path/to/fashion-mnist --json
+./kamerton bench learning download --cache /path/to/fashion-mnist --json
 ```

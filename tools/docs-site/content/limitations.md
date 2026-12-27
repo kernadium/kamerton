@@ -14,9 +14,9 @@ A ready-made build environment is not provided. To run an engine locally, instal
 prerequisites using the [installation guide](install.html), then run `./kamerton doctor`
 for that engine.
 
-Correctness comes first. Every timed result is preceded by a reference check on the same route,
-with the same settings, and each published row shows the outcome of that check. A GPU result is
-published only after its correctness checks pass on that GPU.
+Correctness comes first. The benchmark compares the final outputs of a forward run with the
+reference after the timing, and each published row shows the outcome of that check. Training results
+are not compared with the reference, and each published training row says so.
 
 ## Claims are made per scenario
 
@@ -75,7 +75,7 @@ What follows from this:
   sequence or token axis), and small sizes cannot reach every tile size, split or workgroup
   threshold that a large matrix multiply may use.
 
-The check report attached to each release lists, engine by engine, which scenarios are claimed.
+No list of claimed scenarios is published for any engine, so read every scenario as not claimed.
 
 ## Numerical limits we know about
 
@@ -151,11 +151,13 @@ The table below is generated directly from `spec/engines.json`, `spec/*-package-
 - **Module and include boundaries are machine-checked across all {{fact:family_count}} language families.** The architecture
   boundary audit (`tools/quality/src/kamerton_quality/architecture_edges/`, registered in
   `spec/checker-registry.json`) checks module and include edges across every language family,
-  including C++ production `#include` directives via `architecture_edges_cpp_units.py`.
+  including C++ production `#include` directives via `architecture_edges_cpp_units.py`. A new
+  violation fails the check, except in the C++ engines, where it is only reported.
 - **Copy check scope.** The copy check covers C++, C#, Julia, Mojo, Python and Rust. JavaScript is outside it.
-- **There is no overall coverage figure.** Test coverage is measured per component, and each
-  component has its own minimum. A single number for the whole project would hide weak parts
-  behind strong ones.
+- **There is no overall coverage minimum.** Test coverage is measured per component, and each
+  measured component has its own minimum. The total is shown for information only: one number would
+  hide weak parts behind strong ones. The Mojo engine is not measured, because no usable coverage
+  tool for Mojo was found.
 
 ## What the benchmark does not measure
 

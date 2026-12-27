@@ -1,6 +1,6 @@
 //! Resident complete-graph construction over rust_burn's shared Burn primitives.
 
-use burn::tensor::{DType, Tensor};
+use burn::tensor::{Bool, DType, Tensor};
 use kamerton_configuration::ModelConfiguration;
 use kamerton_contracts::v1::TensorShape;
 
@@ -81,6 +81,8 @@ impl GraphDimensions {
 #[derive(Debug)]
 pub(super) struct GraphCandidate {
     pub(super) retained: RetainedGraph,
+    /// Whether the statistics of each row are finite in every normalization of the pass.
+    pub(super) finite_rows: Tensor<2, Bool>,
     pub(super) cache_invocations: Box<[String]>,
 }
 
@@ -297,6 +299,7 @@ impl<'engine> GraphBuilder<'engine> {
         self,
         input: Tensor<2>,
         prediction: Tensor<2>,
+        finite_rows: Tensor<2, Bool>,
         final_activation: Option<Tensor<2>>,
     ) -> GraphCandidate {
         let diagnostic_tape =
@@ -312,11 +315,13 @@ impl<'engine> GraphBuilder<'engine> {
             retained: RetainedGraph::new(
                 input,
                 prediction,
+                Some(finite_rows.clone()),
                 self.parameter_leaves.into_boxed_slice(),
                 self.matmul_failures,
                 diagnostic_tape,
                 self.cache_tape,
             ),
+            finite_rows,
             cache_invocations: self.cache_invocations.into_boxed_slice(),
         }
     }
@@ -383,6 +388,10 @@ pub(super) fn build(
             prefix: "final_normalization",
         },
     );
+    // The inverse of an infinite root is zero, so a finite row whose squares overflow leaves a
+    // normalization as zeros. The block, which has no biases, then adds nothing to that row. It
+    // arrives here as it was and overflows again, so this one comparison covers every block.
+    let finite_rows = final_normalization.finite_rows();
     graph.record("final_normalization")?;
     let final_activation = retain_diagnostics.then(|| final_normalization.normalized.clone());
     let output_weight = graph.rank_two(
@@ -395,7 +404,7 @@ pub(super) fn build(
         "output_projection",
     )?;
     let prediction = graph.prediction(projection, dimensions)?;
-    Ok(graph.finish(input, prediction, final_activation))
+    Ok(graph.finish(input, prediction, finite_rows, final_activation))
 }
 
 fn require_parameter<const RANK: usize>(

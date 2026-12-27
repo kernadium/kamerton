@@ -193,7 +193,15 @@ def test_should_accept_registry_when_approved_bytes_and_budgets_match() -> None:
     assert docs_site.gates["test"][0][-1] == "tools/quality/tests/docs_site"
     assert any("kamerton_quality.docs_site" in command for command in docs_site.gates["test"])
     assert any("node" in command for command in docs_site.gates["test"])
-    assert len(quality_tools.gates["test"]) == len(("not timing", "timing"))
+    assert len(quality_tools.gates["test"]) == len(
+        ("not timing", "timing", "package_verify")
+    ) and quality_tools.gates["test"][2][-5:] == (
+        ".venv/bin/python",
+        "-m",
+        "kamerton_build.package_verify",
+        "--repository-root",
+        ".",
+    )
     assert quality_tools.gates["test"][0][-3:] == ("-m", "not timing", "tools/quality/tests")
     assert "xdist" in quality_tools.gates["test"][0]
     assert quality_tools.gates["test"][1][-3:] == ("-m", "timing", "tools/quality/tests")

@@ -192,11 +192,11 @@ def _matching_released_code(
     recorded_revision: str | None,
     recorded_tree: str | None,
     *,
-    strict_v011_v010_only: bool = False,
+    strict_reused_v010_only: bool = False,
 ) -> ReleasedCode | None:
     if released_code is None:
         return None
-    if strict_v011_v010_only:
+    if strict_reused_v010_only:
         exact_v010 = (
             earlier_released_code is not None
             and earlier_released_code.revision == V010_PUBLIC_COMMIT
@@ -234,7 +234,7 @@ def reproduction(
     route: str,
     released_code: ReleasedCode | None,
     earlier_released_code: ReleasedCode | None = None,
-    strict_v011_v010_only: bool = False,
+    strict_reused_v010_only: bool = False,
 ) -> Reproduction:
     """Consume only context the public row validator already admitted."""
     if earlier_released_code is not None and released_code is None:
@@ -255,7 +255,7 @@ def reproduction(
         earlier_released_code,
         recorded_revision,
         recorded_tree,
-        strict_v011_v010_only=strict_v011_v010_only,
+        strict_reused_v010_only=strict_reused_v010_only,
     )
     matches_pin = matched_code is not None
     route_doc = require_object(document["route"], "public route")

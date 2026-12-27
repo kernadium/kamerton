@@ -6,7 +6,6 @@ use kamerton_configuration::{
 };
 use std::error::Error;
 
-#[cfg(feature = "cpu")]
 pub(crate) fn training_configuration_with_loss(
     variant: OptimizerVariant,
     loss: kamerton_configuration::LossIdentity,

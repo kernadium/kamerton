@@ -4,12 +4,14 @@ use super::*;
 use crate::engine::{BurnGradientSourceError, InitializedBurnEngine};
 use kamerton_configuration::OptimizerVariant;
 use kamerton_contracts::v1::TensorShape;
+#[cfg(feature = "cpu")]
+use rstest::rstest;
 
 // A complete canonical registry with one controlled value fault, not unsafe device input.
 struct Gradients<'engine> {
     engine: &'engine InitializedBurnEngine,
     tensors: Vec<RankedTensor>,
-    loss_finite: Option<Tensor<1, Bool>>,
+    pass_finite: Option<Tensor<1, Bool>>,
 }
 
 impl BurnResidentGradientSource for Gradients<'_> {
@@ -40,13 +42,13 @@ impl BurnResidentGradientSource for Gradients<'_> {
     fn resident_tensor(&self, index: usize) -> Option<&RankedTensor> {
         self.tensors.get(index)
     }
-    fn resident_loss_finite(&self) -> Option<Tensor<1, Bool>> {
-        self.loss_finite.clone()
+    fn resident_pass_finite(&self) -> Option<Tensor<1, Bool>> {
+        self.pass_finite.clone()
     }
 }
 
 #[cfg(feature = "cpu")]
-#[rstest::rstest]
+#[rstest]
 #[case::nan(f32::NAN, false)]
 #[case::infinity(f32::INFINITY, false)]
 #[case::produced_overflow(f32::MAX, false)]
@@ -104,7 +106,7 @@ fn detected_step_failure_on_engine(
     let gradients = Gradients {
         engine: &engine,
         tensors,
-        loss_finite: failed_loss
+        pass_finite: failed_loss
             .then(|| Tensor::<1>::zeros([1], (&device, DType::F32)).equal_elem(1.0)),
     };
     let port = BurnOptimizerStepPort::new(&context, &gradients)?;
@@ -195,7 +197,7 @@ fn check_allocation_keep(engine: InitializedBurnEngine) -> Result<(), Box<dyn st
     let gradients = Gradients {
         engine: &engine,
         tensors: Vec::new(),
-        loss_finite: None,
+        pass_finite: None,
     };
     let port = BurnOptimizerStepPort::new(&context, &gradients)?;
     let flag = Tensor::<1>::zeros([1], (&device, DType::F32)).equal_elem(1.0);

@@ -1,6 +1,6 @@
 //! Private rank-erased parameter leaves and resident tape retained for rust_burn reverse.
 
-use burn::tensor::{DType, Gradients, Tensor, Transaction};
+use burn::tensor::{Bool, DType, Gradients, Tensor, Transaction};
 use kamerton_contracts::v1::TensorShape;
 
 use super::super::BurnParameterRegistry;
@@ -11,6 +11,7 @@ use super::{BurnGraphForwardError, graph::GraphDimensions};
 pub(in crate::engine) struct RetainedGraph {
     input: Tensor<2>,
     prediction: Tensor<2>,
+    finite_rows: Option<Tensor<2, Bool>>,
     parameter_leaves: Box<[ParameterLeaf]>,
     matmul_failures: ProjectionContext,
     diagnostic_tape: Option<super::super::diagnostic_tape::DiagnosticTape>,
@@ -21,6 +22,7 @@ impl RetainedGraph {
     pub(super) const fn new(
         input: Tensor<2>,
         prediction: Tensor<2>,
+        finite_rows: Option<Tensor<2, Bool>>,
         parameter_leaves: Box<[ParameterLeaf]>,
         matmul_failures: ProjectionContext,
         diagnostic_tape: Option<super::super::diagnostic_tape::DiagnosticTape>,
@@ -29,6 +31,7 @@ impl RetainedGraph {
         Self {
             input,
             prediction,
+            finite_rows,
             parameter_leaves,
             matmul_failures,
             diagnostic_tape,
@@ -90,6 +93,12 @@ impl RetainedGraph {
 
     pub(in crate::engine) const fn prediction(&self) -> &Tensor<2> {
         &self.prediction
+    }
+
+    /// Whether the statistics of each row are finite; a graph restored from stored outputs has
+    /// none, because the host has read and checked every one of those outputs.
+    pub(in crate::engine) const fn finite_rows(&self) -> Option<&Tensor<2, Bool>> {
+        self.finite_rows.as_ref()
     }
 
     pub(in crate::engine) const fn parameter_leaves(&self) -> &[ParameterLeaf] {

@@ -75,7 +75,7 @@ impl BurnResidentBackward {
     }
 }
 
-/// Executes reverse without reading the scalar loss to host; device `loss_finite` still gates.
+/// Executes reverse without reading the scalar loss to host; device `pass_finite` still gates.
 pub(crate) fn backward_resident_deferred(
     engine: &mut InitializedBurnEngine,
     forward_result: &impl super::ForwardAuthority,

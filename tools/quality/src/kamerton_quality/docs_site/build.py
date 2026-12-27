@@ -139,7 +139,10 @@ def _with_results(page: Page, results: PreviewResults | None) -> Page:
         appended = (
             page.markdown.rstrip()
             + "\n\n"
-            + format_slow_engine_limitations_markdown(results.slow_engine_limitations)
+            + format_slow_engine_limitations_markdown(
+                results.slow_engine_limitations,
+                pytorch_scope_paragraph=results.pytorch_limitations_paragraph,
+            )
             + "\n"
         )
         return replace(page, markdown=appended)

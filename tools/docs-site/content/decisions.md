@@ -177,7 +177,8 @@ never counted as zero. There is no accuracy column: accuracy belongs to the refe
 
 ### How much code the tests must run (`COV-001`)
 
-Each engine is measured on its own code and must reach at least 80.00% of it, computed with whole
+No usable coverage tool for Mojo was found, so Mojo coverage is reported as not measured. For every
+other engine, the tests must run at least 80.00% of its own measurable code, computed with whole
 numbers so that nothing is rounded up, alongside protected shared and canonical subfloors
 (`protected_source_subfloors`). Generated source files (`generated_source_exclusions`) may be
 excluded only one by one, each

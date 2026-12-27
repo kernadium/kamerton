@@ -29,6 +29,78 @@
       "purpose": "Reproduce the Julia copy of independent known answers, not the original MPFR derivation."
     },
     {
+      "generator": "python -m kamerton_build.generate --write",
+      "inputs": [
+        "tools/quality/src/kamerton_build/**/*.py",
+        "spec/assets/consumed-versions.json"
+      ],
+      "path": "canonical-reference/src/kamerton_canonical/configuration/consumed-versions.json",
+      "purpose": "Byte-exact package copy of the single editable source original; ordinary build checks refuse any byte drift."
+    },
+    {
+      "generator": "python -m kamerton_build.generate --write",
+      "inputs": [
+        "tools/quality/src/kamerton_build/**/*.py",
+        "spec/optimizer-codebooks/muon-linear-momentum-f32-le-u32.hex"
+      ],
+      "path": "canonical-reference/src/kamerton_canonical/optimizer/muon/muon-linear-momentum-f32-le-u32.hex",
+      "purpose": "Byte-exact package copy of the single editable source original; ordinary build checks refuse any byte drift."
+    },
+    {
+      "generator": "python -m kamerton_build.generate --write",
+      "inputs": [
+        "tools/quality/src/kamerton_build/**/*.py",
+        "LICENSE"
+      ],
+      "path": "canonical-reference/LICENSE",
+      "purpose": "Byte-exact package copy of the single editable source original; ordinary build checks refuse any byte drift."
+    },
+    {
+      "generator": "python -m kamerton_build.generate --write",
+      "inputs": [
+        "tools/quality/src/kamerton_build/**/*.py",
+        "NOTICE"
+      ],
+      "path": "canonical-reference/NOTICE",
+      "purpose": "Byte-exact package copy of the single editable source original; ordinary build checks refuse any byte drift."
+    },
+    {
+      "generator": "python -m kamerton_build.generate --write",
+      "inputs": [
+        "tools/quality/src/kamerton_build/**/*.py",
+        "LICENSE"
+      ],
+      "path": "src/rust/determinism/LICENSE",
+      "purpose": "Byte-exact package copy of the single editable source original; ordinary build checks refuse any byte drift."
+    },
+    {
+      "generator": "python -m kamerton_build.generate --write",
+      "inputs": [
+        "tools/quality/src/kamerton_build/**/*.py",
+        "NOTICE"
+      ],
+      "path": "src/rust/determinism/NOTICE",
+      "purpose": "Byte-exact package copy of the single editable source original; ordinary build checks refuse any byte drift."
+    },
+    {
+      "generator": "python -m kamerton_build.generate --write",
+      "inputs": [
+        "tools/quality/src/kamerton_build/**/*.py",
+        "LICENSE"
+      ],
+      "path": "src/packaging/rust-kamerton/LICENSE",
+      "purpose": "Byte-exact package copy of the single editable source original; ordinary build checks refuse any byte drift."
+    },
+    {
+      "generator": "python -m kamerton_build.generate --write",
+      "inputs": [
+        "tools/quality/src/kamerton_build/**/*.py",
+        "NOTICE"
+      ],
+      "path": "src/packaging/rust-kamerton/NOTICE",
+      "purpose": "Byte-exact package copy of the single editable source original; ordinary build checks refuse any byte drift."
+    },
+    {
       "generator": "python -m kamerton_canonical.runner.suite.suite_cli",
       "inputs": [
         "canonical-reference/src/kamerton_canonical/**/*.py",

@@ -8,6 +8,13 @@ Nothing here relaxes what a fresh configure proves: reuse never runs CMake, so t
 configure record (argv with --fresh, cache, process custody) stays the one that the fresh
 configure wrote, and a tree whose digest differs or is missing is configured fresh as before.
 
+The environment can hold secrets. The record therefore keeps one digest of the whole mapping: no
+listing of it, and no digest of a single variable, from which a short value could be guessed. This
+covers the mapping, not every value in it. The paths that variables select belong to the evidence
+and stay readable: the ROCm root, the CMake program, and the tools and package folders in the CMake
+cache. The front door also prints each command with its closed environment, for replay. Only the
+file's owner can read the record.
+
 Not in the digest: the GPU that `src/cpp/configuration/cmake/gpu_target.cmake` detects with
 `amdgpu-arch` when no GPU target is named. That is machine state outside the files and tools the
 digest covers. It applies only to a configure without an explicit target, and a machine keeps its
@@ -163,22 +170,27 @@ def _cmake_program(env: Mapping[str, str]) -> dict[str, object]:
 
 
 def input_record(root: Path, argv: Sequence[str], env: Mapping[str, str]) -> dict[str, object]:
-    """Everything a fresh configure of this row reads, as plain data, with its digest."""
+    """Everything a fresh configure of this row reads, with its digest: the environment as one
+    digest; the rest, with the paths of the tools, as plain data."""
     roots = configure_roots(root, argv)
     if roots is None:
         raise ValueError("not a registered fresh configure row")
     source, build = roots
+    environment = hashlib.sha256(json.dumps(sorted(env.items())).encode()).hexdigest()
     parts: dict[str, object] = {
         "argv": list(argv),
-        "environment": dict(sorted(env.items())),
         "cmake": _cmake_program(env),
         "sdk": _sdk_version_files(env),
         "cache": hashlib.sha256(json.dumps(_cache_entries(build)).encode()).hexdigest(),
         "tools": _tool_files(root, build),
         "cmake_files": _cmake_files(root, source),
     }
-    text = json.dumps(parts, sort_keys=True)
-    return {"digest": hashlib.sha256(text.encode()).hexdigest(), "parts": parts}
+    text = json.dumps([environment, parts], sort_keys=True)
+    return {
+        "digest": hashlib.sha256(text.encode()).hexdigest(),
+        "environment_sha256": environment,
+        "parts": parts,
+    }
 
 
 def _build_folder_or_refusal(root: Path, argv: Sequence[str]) -> Path | str:
@@ -193,6 +205,22 @@ def _build_folder_or_refusal(root: Path, argv: Sequence[str]) -> Path | str:
     return roots[1]
 
 
+def _record_text(record: Mapping[str, object]) -> str:
+    return json.dumps(record, sort_keys=True)
+
+
+def _difference(stored: str, current: Mapping[str, object]) -> str | None:
+    """Why a stored record is not, to the letter, the current one, or None. A record with anything
+    more in it, such as a listing of the environment, is refused too. No variable is ever named."""
+    if stored == _record_text(current):
+        return None
+    recorded = json.loads(stored)
+    if not isinstance(recorded, dict) or recorded.keys() != current.keys():
+        return f"{RECORD} is not a complete record"
+    same = recorded["environment_sha256"] == current["environment_sha256"]
+    return "a configure input changed" if same else "the environment changed"
+
+
 def reuse_refusal(root: Path, argv: Sequence[str], env: Mapping[str, str]) -> str | None:
     """None when the row's tree may be reused as it is; otherwise why it is configured fresh."""
     build = _build_folder_or_refusal(root, argv)
@@ -201,16 +229,13 @@ def reuse_refusal(root: Path, argv: Sequence[str], env: Mapping[str, str]) -> st
     record = build / RECORD
     try:
         current = input_record(root, argv, env)
-        recorded = json.loads(record.read_text(encoding="utf-8")) if record.is_file() else None
+        if not record.is_file():
+            return f"{RECORD} is missing"
+        return _difference(record.read_text(encoding="utf-8"), current)
     except PackageTooLargeError as error:
         return str(error)
-    except (OSError, ValueError, KeyError) as error:
+    except (OSError, ValueError, KeyError, RecursionError) as error:
         return f"configure inputs unreadable ({error})"
-    if recorded is None:
-        return f"{RECORD} is missing"
-    if recorded.get("digest") != current["digest"]:
-        return "a configure input changed"
-    return None
 
 
 def record_fresh_configure(root: Path, argv: Sequence[str], env: Mapping[str, str]) -> None:
@@ -225,7 +250,9 @@ def record_fresh_configure(root: Path, argv: Sequence[str], env: Mapping[str, st
         record = input_record(root, argv, env)
     except PackageTooLargeError:
         return  # no record: the next build says why and configures fresh again
-    temporary.write_text(json.dumps(record, sort_keys=True), encoding="utf-8")
+    temporary.unlink(missing_ok=True)
+    temporary.touch(mode=0o600, exist_ok=False)
+    temporary.write_text(_record_text(record), encoding="utf-8")
     temporary.replace(target)
 
 

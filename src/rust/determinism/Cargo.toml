@@ -1,9 +1,20 @@
 [package]
 name = "kamerton-determinism"
-version = "0.1.0"
+version = "0.1.2"
 edition.workspace = true
-publish = false
-rust-version.workspace = true
+rust-version = "1.99.1"
+description = "Reproducible random number generator (Philox) from the Kamerton project (preview)"
+license = "Apache-2.0 AND MIT"
+repository = "https://github.com/kernadium/kamerton"
+documentation = "https://kamerton.kernadium.dev/"
+readme = "README.md"
+include = [
+    "/Cargo.toml",
+    "/LICENSE",
+    "/NOTICE",
+    "/README.md",
+    "/src/**",
+]
 
 [features]
 test-support = []

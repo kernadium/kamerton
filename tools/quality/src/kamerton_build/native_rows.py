@@ -145,10 +145,11 @@ def run_row_reusing_configuration(
 
     The skipped configure needs no fresh one: the tree keeps the record its last fresh configure
     wrote, and reuse is refused for any changed input (configure_reuse), so a changed compiler,
-    flag, toolchain, SDK or CMake file always configures fresh."""
+    flag, toolchain, SDK or CMake file always configures fresh. The row is judged, run and recorded
+    with one environment, which has the cache folders of the GPU slot that this run holds."""
     if configure_reuse.configure_roots(root, argv) is None:
         return run_logged(root, argv, inputs, log_stem, lease)
-    child = child_environment(root, inputs)
+    child = child_environment(root, inputs, slot=None if lease is None else lease.slot)
     refusal = configure_reuse.reuse_refusal(root, argv, child)
     if refusal is None:
         build = argv[argv.index("-B") + 1]
@@ -158,7 +159,8 @@ def run_row_reusing_configuration(
         return 0
     print(f"fresh configure: {refusal}", file=sys.stderr)
     configure_reuse.forget(root, argv)
-    code = run_logged(root, argv, inputs, log_stem, lease)
+    # The mapping is complete: neither run_logged nor the runner below it adds anything.
+    code = run_logged(root, argv, child, log_stem, lease)
     if code == 0:
         configure_reuse.record_fresh_configure(root, argv, child)
     return code

@@ -189,9 +189,9 @@ measured interval and are separately disclosed.
   it, engines keep their times and places, and the reference is re-measured.
 - **Correctness binding and wrong answers (Clause 12):** Forward points require all applicable
   numerical, warm-up, precision, fitness, memory, source, replay, and publication gates. A timed
-  training point is verified only when its three correctness records (build self-test/conformance,
-  P-step reference comparison, and Fashion-MNIST learning check) are bound; otherwise it is
-  reported `not_verified`. A wrong answer in a final run stops the release; after a fix, diffing
+  training point counts as verified only with three correctness records (build self-test/conformance,
+  P-step reference comparison, and Fashion-MNIST learning check). No command collects these records
+  for a timed point, so every training point is reported as not verified. A wrong answer in a final run stops the release; after a fix, diffing
   the frozen commits determines which engine, family, or full rerun is required, with rerun rows
   recording both commits, the reason, and the date.
 
@@ -274,7 +274,8 @@ rules differ by workload:
 library-reference probes (and the GPU memory counter pre-check whenever any GPU route is
 selected), forward batch 1 (with cold-state reference-answer generation and verification on the
 first canary route), forward batch 16,384, and training batch 16,384 (applying the forward-pass skip
-rule against the same-run forward batch 16,384 summary).
+rule against the same-run forward batch 16,384 summary). GPU routes run only under a held GPU lock
+(see [Sharing a GPU during checks](verification.html#sharing-a-gpu-during-checks)).
 
 The benchmark first measures the library references for the selected devices, then runs the engine
 points. When it continues an interrupted run, it reuses the verified references from that run.

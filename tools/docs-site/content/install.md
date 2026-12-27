@@ -6,6 +6,13 @@ Kamerton runs on Linux x86-64. You install a language's own toolchain yourself; 
 downloads everything else it needs in one explicit step. Nothing is downloaded during a build or
 a test.
 
+## Only the packages
+
+`pip install kamerton` installs the readable reference in Python (`import kamerton_canonical`,
+Python 3.14). `cargo add kamerton` adds reproducible random numbers in Rust
+(`kamerton::determinism`). They need nothing else from this page. The engines are built from the
+repository, as described below.
+
 ## The three steps
 
 On a CPU-only machine without ROCm, jump straight to
@@ -21,7 +28,8 @@ Tracel LLVM).
 ```
 
 Replace `rust` with the family you want. `doctor` names every missing or mismatched tool. Install
-it, run `doctor` again, then `setup`.
+it, run `doctor` again, then `setup`. Before `build`, download the
+[stored answers](#stored-answers) and set `KAMERTON_ANSWERS_ROOT`; without them the tests fail.
 
 ## What every family needs
 

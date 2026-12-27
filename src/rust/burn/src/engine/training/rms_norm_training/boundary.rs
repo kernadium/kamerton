@@ -4,6 +4,7 @@
 use burn::tensor::{DType, Device, FloatDType, Tensor};
 use burn::tensor::{TensorData, bf16};
 
+use crate::engine::boolean_status::read_boolean_values;
 use crate::{BurnGraphError, BurnGraphStage, BurnGraphTensorRole};
 
 #[cfg(test)]
@@ -55,6 +56,24 @@ pub(in crate::engine) fn read_binary32_values(
     gradient_role: Option<BurnGraphTensorRole>,
 ) -> Result<Vec<f32>, BurnGraphError> {
     read_finite_values(data, stage, expected, gradient_role, f32::is_finite)
+}
+
+/// Refuses the first row whose statistic the device found not to be finite.
+pub(in crate::engine) fn require_finite_rows(
+    finite_rows: &TensorData,
+    stage: BurnGraphStage,
+    expected: usize,
+) -> Result<(), BurnGraphError> {
+    let finite_rows =
+        read_boolean_values(finite_rows).ok_or_else(|| BurnGraphError::TensorRead {
+            stage,
+            detail: format!("{:?} data holds no truth values", finite_rows.dtype()),
+        })?;
+    validate_materialized_count(stage, expected, finite_rows.len())?;
+    match finite_rows.iter().position(|finite| !finite) {
+        Some(row) => Err(nonfinite_error(stage, None, row)),
+        None => Ok(()),
+    }
 }
 
 /// Copies one synchronized boundary tensor of `Element` values, refusing a wrong element count

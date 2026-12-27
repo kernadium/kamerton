@@ -25,7 +25,10 @@ Python engine implementation (`kamerton-engine-python_iree`) compiling project-d
 From the repository root:
 
 ```sh
+./kamerton setup --engine python_jax
 ./kamerton setup --engine python_iree
+# Needed only for the final check of the whole Python family:
+./kamerton setup --engine python_triton
 ./kamerton build --engine python_iree
 ./kamerton test --engine python_iree
 ./kamerton check --family python --comparison-ref main

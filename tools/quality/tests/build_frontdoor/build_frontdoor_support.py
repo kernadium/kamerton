@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from kamerton_build import doctor
-from kamerton_build.generate import copied_products, products
+from kamerton_build.generate import copied_byte_products, copied_products, products
 from kamerton_build.registry import Registry
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -25,7 +25,11 @@ PINS = (
 def repository(path: Path) -> Registry:
     files = (
         ".config/dotnet-tools.json",
+        "LICENSE",
+        "NOTICE",
+        "spec/assets/consumed-versions.json",
         "spec/dependency-obligations.json",
+        "spec/optimizer-codebooks/muon-linear-momentum-f32-le-u32.hex",
         "spec/quality-gates.json",
         "spec/development-verification.json",
         "spec/engines.json",
@@ -48,6 +52,10 @@ def repository(path: Path) -> Registry:
         destination.write_text(body)
         if relative == "kamerton":
             destination.chmod(0o755)
+    for relative, raw_body in copied_byte_products(path).items():
+        destination = path / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(raw_body)
     return registry
 
 

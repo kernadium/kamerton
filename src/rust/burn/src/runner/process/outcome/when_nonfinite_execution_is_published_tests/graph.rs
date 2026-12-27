@@ -11,6 +11,7 @@ use kamerton_cryptography::sha256_hex;
 use kamerton_tensorpack::{
     TensorPackResourceBudget, TensorRecord, decode_tensorpack, encode_tensorpack,
 };
+use rstest::rstest;
 
 fn engine() -> Result<crate::InitializedBurnEngine, Box<dyn Error>> {
     let configuration = crate::test_support::with_execution(
@@ -26,9 +27,11 @@ fn engine() -> Result<crate::InitializedBurnEngine, Box<dyn Error>> {
     )?)
 }
 
-#[rstest::rstest]
+#[rstest]
 #[case::forward_nan(false, f32::NAN)]
 #[case::forward_inf(false, f32::INFINITY)]
+// 2^100 is finite, but its square is not.
+#[case::forward_square_overflow(false, 1.267_650_6e30)]
 #[case::backward_nan(true, f32::NAN)]
 #[case::backward_inf(true, f32::INFINITY)]
 fn should_publish_exit_three_with_unchanged_parameters_when_graph_detects_nonfinite(
@@ -67,7 +70,7 @@ fn should_publish_exit_three_with_unchanged_parameters_when_graph_detects_nonfin
     Ok(())
 }
 
-#[rstest::rstest]
+#[rstest]
 #[case::dump("dump-activations")]
 #[case::reverse("backward-from-cache")]
 fn should_publish_exit_three_with_unchanged_parameters_when_cache_guard_detects_nonfinite(
@@ -91,7 +94,7 @@ fn should_publish_exit_three_with_unchanged_parameters_when_cache_guard_detects_
     Ok(())
 }
 
-#[rstest::rstest]
+#[rstest]
 #[case::nan(f32::NAN)]
 #[case::infinity(f32::INFINITY)]
 fn should_preserve_nested_load_cause_when_authenticated_checkpoint_contains_nonfinite(

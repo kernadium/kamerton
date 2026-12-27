@@ -65,7 +65,7 @@ _TEST_PASSING_DELTA: Final = 0.06
 
 def test_should_load_reference_answer_from_in_repo_benchmarks_directory_when_committed() -> None:
     # Given: the committed Network-2 BF16 reference answer in benchmarks/reference-answers/.
-    golden_dir = _ROOT / "benchmarks/reference-answers/9ebfaf7feb6d9e03024686906308e1e9"
+    golden_dir = _ROOT / "benchmarks/reference-answers/58e5d02da7a90c66cf55e864e0542062"
     document = load_json(golden_dir / "answer.json", "reference answer")
     identity = require_object(document["identity"], "identity")
 
@@ -75,14 +75,14 @@ def test_should_load_reference_answer_from_in_repo_benchmarks_directory_when_com
     # Then: answer is loaded with its reference path pointing to the committed directory.
     assert answer is not None
     assert answer.reference["path"] == str(
-        COMMITTED_ANSWER_DIRECTORY / "9ebfaf7feb6d9e03024686906308e1e9" / "answer.json"
+        COMMITTED_ANSWER_DIRECTORY / "58e5d02da7a90c66cf55e864e0542062" / "answer.json"
     )
     assert answer.output.shape == (251, 1)
 
 
 def test_should_compute_exact_smoke_threshold_when_given_network_two_reference() -> None:
     # Given: the committed Network-2 BF16 reference output with median 0.7265625.
-    golden_dir = _ROOT / "benchmarks/reference-answers/9ebfaf7feb6d9e03024686906308e1e9"
+    golden_dir = _ROOT / "benchmarks/reference-answers/58e5d02da7a90c66cf55e864e0542062"
     document = load_json(golden_dir / "answer.json", "reference answer")
     answer = load_reference_answer(_ROOT, require_object(document["identity"], "identity"))
     assert answer is not None
@@ -114,7 +114,7 @@ class _NetworkTwoFixture:
 
 
 def _setup_network_two_benchmarks(root: Path) -> _NetworkTwoFixture:
-    golden_dir = _ROOT / "benchmarks/reference-answers/9ebfaf7feb6d9e03024686906308e1e9"
+    golden_dir = _ROOT / "benchmarks/reference-answers/58e5d02da7a90c66cf55e864e0542062"
     doc = load_json(golden_dir / "answer.json", "answer")
     golden_identity = require_object(doc["identity"], "identity")
     live_source = reference_source()
@@ -341,7 +341,7 @@ def test_should_maintain_same_smoke_threshold_when_batch_size_varies(
 
 def test_should_resolve_smoke_threshold_when_network_identity_is_known() -> None:
     # Given: known Network-2 BF16 identity.
-    golden_dir = _ROOT / "benchmarks/reference-answers/9ebfaf7feb6d9e03024686906308e1e9"
+    golden_dir = _ROOT / "benchmarks/reference-answers/58e5d02da7a90c66cf55e864e0542062"
     document = load_json(golden_dir / "answer.json", "reference answer")
     identity = require_object(document["identity"], "identity")
     examples = require_object(identity["examples"], "examples")
@@ -355,11 +355,11 @@ def test_should_resolve_smoke_threshold_when_network_identity_is_known() -> None
 
 def test_should_refuse_when_answer_file_is_damaged(tmp_path: Path) -> None:
     # Given: a corrupted answer.json at the exact bound examples identity folder.
-    golden_dir = _ROOT / "benchmarks/reference-answers/9ebfaf7feb6d9e03024686906308e1e9"
+    golden_dir = _ROOT / "benchmarks/reference-answers/58e5d02da7a90c66cf55e864e0542062"
     document = load_json(golden_dir / "answer.json", "reference answer")
     identity = require_object(document["identity"], "identity")
     examples = require_object(identity["examples"], "examples")
-    corrupt_dir = tmp_path / COMMITTED_ANSWER_DIRECTORY / "9ebfaf7feb6d9e03024686906308e1e9"
+    corrupt_dir = tmp_path / COMMITTED_ANSWER_DIRECTORY / "58e5d02da7a90c66cf55e864e0542062"
     corrupt_dir.mkdir(parents=True)
     (corrupt_dir / "answer.json").write_text("{malformed_json: true", encoding="utf-8")
 

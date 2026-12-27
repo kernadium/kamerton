@@ -60,6 +60,8 @@ mod when_cpu_training_is_executed_tests;
 #[cfg(all(test, feature = "cpu"))]
 mod when_inspected_step_is_prepared_tests;
 #[cfg(all(test, any(feature = "cpu", feature = "rocm")))]
+mod when_row_statistics_overflow_tests;
+#[cfg(all(test, any(feature = "cpu", feature = "rocm")))]
 mod when_training_payloads_remain_resident_tests;
 #[cfg(all(test, feature = "rocm"))]
 mod when_training_state_is_composed_tests;
